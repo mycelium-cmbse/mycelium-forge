@@ -21,6 +21,7 @@ namespace Mycelium.Forge.Extensions
     using Mycelium.Forge.ViewModels.AccountSettings;
     using Mycelium.Forge.ViewModels.AdminAccounts;
     using Mycelium.Forge.ViewModels.ApiKeys;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
     using Mycelium.Forge.ViewModels.Documentation;
     using Mycelium.Forge.ViewModels.Home;
     using Mycelium.Forge.ViewModels.Invitations;

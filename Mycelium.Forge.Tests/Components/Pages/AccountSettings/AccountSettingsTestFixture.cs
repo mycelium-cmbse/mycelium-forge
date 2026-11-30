@@ -37,6 +37,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
     using Mycelium.Forge.Services;
     using Mycelium.Forge.Tests.TestHelpers;
     using Mycelium.Forge.ViewModels.AccountSettings;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     [TestFixture]
     public class AccountSettingsTestFixture
@@ -252,35 +253,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
         }
 
         [Test]
-        public async Task VerifyOnChangeEmail()
-        {
-            this.viewModelMock.Setup(x => x.UpdateProfile(It.IsAny<Account>())).ReturnsAsync(Result.Success);
-
-            var accountSettingsPage = this.context.Render<AccountSettings>();
-            var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
-            Assert.That(changeEmailButton, Is.Not.Null);
-
-            _ = accountSettingsPage.InvokeAsync(() => changeEmailButton!.Find("button").ClickAsync());
-
-            var dialog = this.dialogProvider.FindComponent<ChangeEmailDialog>();
-            Assert.That(dialog.Instance.CurrentEmail, Is.EqualTo("alex.rivera@example.com"));
-
-            var input = dialog.FindComponents<BbInput>().FirstOrDefault(x => x.Instance.HasId("change-email-input"));
-            var submitButton = dialog.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("change-email-submit-button"));
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(input, Is.Not.Null);
-                Assert.That(submitButton, Is.Not.Null);
-            }
-
-            await this.dialogProvider.InvokeAsync(() => input!.Instance.ValueChanged.InvokeAsync("  Alex.New@Example.com "));
-            await this.dialogProvider.InvokeAsync(() => submitButton!.Find("button").ClickAsync());
-
-            this.viewModelMock.Verify(x => x.UpdateProfile(It.Is<Account>(a => a.Id == this.testAccount.Id && a.Email == "alex.new@example.com" && !a.IsVerified)), Times.Once);
-        }
-
-        [Test]
         public async Task VerifyOnEditWebsite()
         {
             this.viewModelMock.Setup(x => x.UpdateProfile(It.IsAny<Account>())).ReturnsAsync(Result.Success);
@@ -359,12 +331,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
         {
             var accountSettingsPage = this.context.Render<AccountSettings>();
             var addressesManager = accountSettingsPage.FindComponent<AddressesManager>();
+            var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            var tooltip = accountSettingsPage.FindComponent<BbTooltip>();
+            var tooltipContent = tooltip.FindComponent<BbTooltipContent>();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(accountSettingsPage.Instance, Is.Not.Null);
                 Assert.That(addressesManager, Is.Not.Null);
                 Assert.That(addressesManager.Instance.ViewModel, Is.EqualTo(this.addressesManagerViewModelMock.Object));
+                Assert.That(changeEmailButton, Is.Not.Null);
+                Assert.That(changeEmailButton!.Instance.Disabled, Is.True);
+                Assert.That(tooltip, Is.Not.Null);
+                Assert.That(tooltipContent, Is.Not.Null);
                 this.viewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
             }
         }

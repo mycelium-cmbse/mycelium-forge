@@ -25,10 +25,10 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
     using Moq;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.AccountSettings;
-    using Mycelium.Forge.Components.Pages.AccountSettings.Dialogs;
     using Mycelium.Forge.Tests.TestHelpers;
-    using Mycelium.Forge.ViewModels.AccountSettings;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     [TestFixture]
     public class AddressesManagerTestFixture

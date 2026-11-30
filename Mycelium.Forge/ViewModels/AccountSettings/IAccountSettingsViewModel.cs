@@ -15,6 +15,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Models.DialogResults;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     /// <summary>
     /// Defines the view model contract for the user account settings and profile page.

@@ -20,6 +20,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.DialogResults;
     using Mycelium.Forge.Services;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     /// <summary>
     /// Provides view model state and operations for the user account settings and profile management page.
@@ -89,7 +90,6 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
             this.logger = logger;
 
             this.PendingRequestsManagerViewModel.OnOrganizationAccepted = acceptedOrg => { this.Organizations.Edit(innerList => innerList.AddOrReplace(acceptedOrg)); };
-            this.AddressesManagerViewModel.OnPrimaryAddressChanging = this.UpdatePrimaryAddress;
         }
 
         /// <summary>
@@ -135,7 +135,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
                 return;
             }
 
-            await this.AddressesManagerViewModel.InitializeViewModel(profile);
+            await this.AddressesManagerViewModel.InitializeViewModel(profile, this.UpdatePrimaryAddress);
 
             this.Profile = profile;
 
@@ -239,24 +239,12 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         {
             const string errorMessage = "Failed to update profile.";
 
-            if (string.Equals(updatedAccount.Email, this.Profile.Email, StringComparison.Ordinal))
-            {
-                // Remove this line once ticket #221 persists IsVerified in the domain model and Account.Clone() copies it.
-                updatedAccount.IsVerified = this.Profile.IsVerified;
-            }
-
             var updateResult = await this.accountService.UpdateAndSyncAsync(this.userContext, [updatedAccount], CancellationToken.None);
 
             if (updateResult.IsError)
             {
                 this.logger.LogError(errorMessage + " {AccountId} Errors: {Errors}", updatedAccount.Id.SanitizeForLog(), updateResult.Errors.ToJoinedDescriptions());
-
-                // Remove this Conflict branch once ticket #221 delegates email change to Keycloak (kc_action=UPDATE_EMAIL).
-                var notificationMessage = updateResult.FirstError.Type == ErrorType.Conflict
-                    ? "Unable to use this email address. Please enter a different email address."
-                    : errorMessage;
-
-                this.notificationService.AddNotification(notificationMessage, "Error", NotificationType.Error);
+                this.notificationService.AddNotification(errorMessage, "Error", NotificationType.Error);
                 return updateResult.Errors;
             }
 

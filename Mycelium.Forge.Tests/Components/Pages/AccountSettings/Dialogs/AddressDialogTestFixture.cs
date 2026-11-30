@@ -25,7 +25,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings.Dialogs
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Components.Common;
-    using Mycelium.Forge.Components.Pages.AccountSettings.Dialogs;
     using Mycelium.Forge.Tests.TestHelpers;
 
     [TestFixture]

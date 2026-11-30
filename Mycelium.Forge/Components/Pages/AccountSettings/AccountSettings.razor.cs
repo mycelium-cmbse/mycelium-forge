@@ -151,37 +151,6 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         }
 
         /// <summary>
-        /// Handles the action to change the user's primary email address.
-        /// </summary>
-        /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
-        private async Task OnChangeEmail()
-        {
-            var onResult = new EventCallbackFactory().Create(this, async (string email) =>
-            {
-                var updated = this.ViewModel.Profile.Clone();
-                updated.Email = email;
-
-                // To be done in ticket #221: Persist IsVerified and trigger Keycloak email verification on email change.
-                updated.IsVerified = false;
-
-                await this.ViewModel.UpdateProfile(updated);
-            });
-
-            var parameters = new Dictionary<string, object>
-            {
-                { nameof(ChangeEmailDialog.CurrentEmail), this.ViewModel.Profile.Email },
-                { nameof(ChangeEmailDialog.OnResult), onResult }
-            };
-
-            var options = new DialogOpenOptions
-            {
-                Title = "Change email"
-            };
-
-            await this.DialogService.OpenAsync<ChangeEmailDialog>(parameters, options);
-        }
-
-        /// <summary>
         /// Handles the action to edit the user's display name.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>

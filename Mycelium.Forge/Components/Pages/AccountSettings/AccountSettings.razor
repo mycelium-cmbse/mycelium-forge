@@ -58,14 +58,22 @@
                             Verified
                         </BbBadge>
                     }
-                    <BbButton id="account-settings-change-email-button"
-                              Variant="ButtonVariant.Outline"
-                              Size="ButtonSize.Small"
-                              Type="ButtonType.Button"
-                              OnClick="@(this.OnChangeEmail)"
-                              Class="button-sm">
-                        Change
-                    </BbButton>
+                    <BbTooltip>
+                        <BbTooltipTrigger Class="inline-flex"
+                                          Focusable="false">
+                            <BbButton id="account-settings-change-email-button"
+                                      Variant="ButtonVariant.Outline"
+                                      Size="ButtonSize.Small"
+                                      Type="ButtonType.Button"
+                                      Disabled="true"
+                                      Class="button-sm">
+                                Change
+                            </BbButton>
+                        </BbTooltipTrigger>
+                        <BbTooltipContent>
+                            Work in progress
+                        </BbTooltipContent>
+                    </BbTooltip>
                 </div>
 
                 <div class="flex items-center gap-3 py-2.25 w-full">

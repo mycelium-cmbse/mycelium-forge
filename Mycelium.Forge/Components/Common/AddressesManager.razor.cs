@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 // <copyright file="AddressesManager.razor.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -7,19 +7,18 @@
 // </copyright>
 // ------------------------------------------------------------------------------------------------
 
-namespace Mycelium.Forge.Components.Pages.AccountSettings
+namespace Mycelium.Forge.Components.Common
 {
     using BlazorBlueprint.Components;
 
     using Microsoft.AspNetCore.Components;
 
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Components.Pages.AccountSettings.Dialogs;
     using Mycelium.Forge.Extensions;
-    using Mycelium.Forge.ViewModels.AccountSettings;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     /// <summary>
-    /// Represents the addresses manager card component in the account settings page.
+    /// Represents the addresses manager card component for managing the addresses of an <see cref="IScope" />.
     /// </summary>
     public partial class AddressesManager : DisposableComponent
     {
@@ -53,7 +52,7 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         }
 
         /// <summary>
-        /// Determines whether the specified address is the primary address of the account.
+        /// Determines whether the specified address is the primary address of the scope.
         /// </summary>
         /// <param name="address">The address to evaluate.</param>
         /// <returns><c>true</c> if the address is the primary address; otherwise, <c>false</c>.</returns>

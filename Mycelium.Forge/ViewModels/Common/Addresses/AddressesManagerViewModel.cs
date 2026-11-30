@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 // <copyright file="AddressesManagerViewModel.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -7,7 +7,7 @@
 // </copyright>
 // ------------------------------------------------------------------------------------------------
 
-namespace Mycelium.Forge.ViewModels.AccountSettings
+namespace Mycelium.Forge.ViewModels.Common.Addresses
 {
     using DynamicData;
 
@@ -21,7 +21,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
     using Mycelium.Forge.Services;
 
     /// <summary>
-    /// Provides view model state and operations for managing the addresses of the user account.
+    /// Provides view model state and operations for managing the addresses of an <see cref="IScope" />.
     /// </summary>
     public class AddressesManagerViewModel : DisposableViewModel, IAddressesManagerViewModel
     {
@@ -51,9 +51,14 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         private readonly IUserService userService;
 
         /// <summary>
-        /// The current authenticated user account identifier.
+        /// The callback invoked to persist a new primary address identifier on the scope.
         /// </summary>
-        private Guid currentUserId;
+        private Func<Guid?, Task<ErrorOr<Success>>> onPrimaryAddressChanging;
+
+        /// <summary>
+        /// The identifier of the scope whose addresses are managed.
+        /// </summary>
+        private Guid scopeId;
 
         /// <summary>
         /// The authenticated user context.
@@ -79,7 +84,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Gets the collection of addresses owned by the user account.
+        /// Gets the collection of addresses owned by the scope.
         /// </summary>
         public SourceList<Address> Addresses { get; } = new();
 
@@ -89,22 +94,24 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         public IReadOnlyList<ICountry> Countries { get; private set; } = [];
 
         /// <summary>
-        /// Gets or sets the identifier of the primary address of the user account.
+        /// Gets or sets the identifier of the primary address of the scope.
         /// </summary>
         public Guid? PrimaryAddressId { get; set; }
 
         /// <summary>
-        /// Gets or sets the function invoked to persist a new primary address identifier on the user account.
+        /// Initializes the view model state asynchronously for the specified <see cref="IScope" />.
         /// </summary>
-        public Func<Guid?, Task<ErrorOr<Success>>> OnPrimaryAddressChanging { get; set; }
-
-        /// <summary>
-        /// Initializes the view model state asynchronously for the specified account profile.
-        /// </summary>
-        /// <param name="profile">The current user profile account.</param>
+        /// <param name="scope">The scope whose addresses are managed.</param>
+        /// <param name="primaryAddressChanging">The callback invoked to persist a new primary address identifier on the scope.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
-        public async Task InitializeViewModel(Account profile)
+        public async Task InitializeViewModel(IScope scope, Func<Guid?, Task<ErrorOr<Success>>> primaryAddressChanging)
         {
+            ArgumentNullException.ThrowIfNull(scope);
+            ArgumentNullException.ThrowIfNull(primaryAddressChanging);
+
+            this.onPrimaryAddressChanging = primaryAddressChanging;
+            this.scopeId = scope.Id;
+
             this.userContext = await this.userService.GetUserContext();
 
             if (!this.userContext.AccountId.HasValue)
@@ -113,13 +120,12 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
                 return;
             }
 
-            this.currentUserId = this.userContext.AccountId.Value;
-            this.PrimaryAddressId = profile.PrimaryAddress;
+            this.PrimaryAddressId = scope.PrimaryAddress;
 
             var countries = await this.countryService.ReadOrEmpty(this.userContext, emptyWhenNoIds: false);
             this.Countries = [.. countries.OrderBy(country => country.Name)];
 
-            var addresses = await this.addressService.ReadOrEmpty(this.userContext, profile.Address);
+            var addresses = await this.addressService.ReadOrEmpty(this.userContext, scope.Address);
 
             this.Addresses.Edit(innerList =>
             {
@@ -129,13 +135,13 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Creates a new address for the user account asynchronously. The address becomes the primary address when there is none.
+        /// Creates a new address for the scope asynchronously. The address becomes the primary address when there is none.
         /// </summary>
         /// <param name="address">The address to create.</param>
         /// <returns>A task indicating the success or failure of the operation.</returns>
         public async Task<ErrorOr<Success>> CreateAddress(Address address)
         {
-            address.Owner = this.currentUserId;
+            address.Owner = this.scopeId;
 
             var createResult = await this.addressService.CreateAsync(this.userContext, [address], CancellationToken.None);
 
@@ -157,7 +163,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Updates an existing address of the user account asynchronously.
+        /// Updates an existing address of the scope asynchronously.
         /// </summary>
         /// <param name="address">The updated address.</param>
         /// <returns>A task indicating the success or failure of the operation.</returns>
@@ -176,7 +182,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Sets the specified address as the primary address of the user account asynchronously.
+        /// Sets the specified address as the primary address of the scope asynchronously.
         /// </summary>
         /// <param name="addressId">The identifier of the address to mark as primary.</param>
         /// <returns>A task indicating the success or failure of the operation.</returns>
@@ -199,7 +205,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Deletes an address of the user account asynchronously, clearing the primary address first when needed.
+        /// Deletes an address of the scope asynchronously, clearing the primary address first when needed.
         /// </summary>
         /// <param name="addressId">The identifier of the address to delete.</param>
         /// <returns>A task indicating the success or failure of the operation.</returns>
@@ -231,10 +237,10 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         }
 
         /// <summary>
-        /// Updates the primary address of the user account asynchronously, only when the primary state of the address changed.
+        /// Updates the primary address of the scope asynchronously, only when the primary state of the address changed.
         /// </summary>
         /// <param name="addressId">The identifier of the address.</param>
-        /// <param name="isPrimary">A value indicating whether the address should be the primary address of the account.</param>
+        /// <param name="isPrimary">A value indicating whether the address should be the primary address of the scope.</param>
         /// <returns>A task indicating the success or failure of the operation.</returns>
         private async Task<ErrorOr<Success>> ApplyPrimaryAddress(Guid addressId, bool isPrimary)
         {
@@ -246,15 +252,11 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
             }
 
             Guid? primaryAddressId = isPrimary ? addressId : null;
+            var primaryResult = await this.onPrimaryAddressChanging(primaryAddressId);
 
-            if (this.OnPrimaryAddressChanging != null)
+            if (primaryResult.IsError)
             {
-                var primaryResult = await this.OnPrimaryAddressChanging(primaryAddressId);
-
-                if (primaryResult.IsError)
-                {
-                    return primaryResult;
-                }
+                return primaryResult;
             }
 
             this.PrimaryAddressId = primaryAddressId;
