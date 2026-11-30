@@ -46,6 +46,7 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// </summary>
         protected override void AddShortNameValidation()
         {
+            // Intentionally empty: INamespace.ShortName format rule is suppressed because ILicense.SpdxIdentifier redefines it.
         }
     }
 }

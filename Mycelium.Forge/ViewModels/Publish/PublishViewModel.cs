@@ -517,7 +517,7 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <returns>A list of matching <see cref="ILicense" /> entities, or an empty list if none are present.</returns>
         private IReadOnlyList<ILicense> ResolveExistingVersionLicenses()
         {
-            var fallbackIds = this.ExistingVersions.FirstOrDefault()?.ApplicableLicenses ?? [];
+            var fallbackIds = this.ExistingVersions.Count > 0 ? this.ExistingVersions[0].ApplicableLicenses : [];
             return [.. this.AvailableLicenses.Where(license => fallbackIds.Contains(license.Id))];
         }
 
