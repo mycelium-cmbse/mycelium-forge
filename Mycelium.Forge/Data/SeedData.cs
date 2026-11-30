@@ -366,7 +366,29 @@ namespace Mycelium.Forge.Data
                     Listed = true,
                     CheckSum = seedChecksum,
                     FileExtension = "kpar",
-                    SizeInBytes = seedSizeInBytes
+                    SizeInBytes = seedSizeInBytes,
+                    Readme = """
+                             # SysMLv2-ISQ-Quantities
+
+                             Standard International System of Quantities (ISQ) units, dimensions, and quantity kinds for **SysML v2** models.
+
+                             ## Usage
+
+                             ```sysml
+                             import ISQ::*;
+                             import SI::*;
+
+                             part spacecraft {
+                                 attribute mass :> ISQ::mass = 450 [kg];
+                             }
+                             ```
+
+                             ## Included Libraries
+
+                             - Base SI and derived units
+                             - Mechanics, thermodynamics, and electromagnetism quantities
+                             - Dimensionless ratios and conversion factors
+                             """
                 },
                 new PackageVersion
                 {
@@ -402,7 +424,24 @@ namespace Mycelium.Forge.Data
                     Listed = true,
                     CheckSum = seedChecksum,
                     FileExtension = "kpar",
-                    SizeInBytes = seedSizeInBytes
+                    SizeInBytes = seedSizeInBytes,
+                    Readme = """
+                             # ECSS-MM-PWR
+
+                             ECSS mission model for spacecraft electrical power subsystems.
+
+                             ## Contents
+
+                             | Block | Purpose |
+                             | --- | --- |
+                             | `SolarArray` | Photovoltaic generation and degradation profile |
+                             | `BatteryPack` | Depth-of-discharge and thermal limits |
+                             | `PowerControlUnit` | Bus regulation and load switching |
+
+                             ## Notes
+
+                             > Aligns with ECSS-E-ST-20C power bus requirements.
+                             """
                 },
                 new PackageVersion
                 {
@@ -438,7 +477,16 @@ namespace Mycelium.Forge.Data
                     Listed = true,
                     CheckSum = seedChecksum,
                     FileExtension = "zip",
-                    SizeInBytes = seedSizeInBytes
+                    SizeInBytes = seedSizeInBytes,
+                    Readme = """
+                             # CDP4-COMET-Core
+
+                             Reference data model and exchange definitions compliant with **ECSS-E-TM-10-25**.
+
+                             - Parameter and parameter override definitions
+                             - Iteration and option baseline snapshots
+                             - Domain of expertise ownership rules
+                             """
                 },
                 new PackageVersion
                 {
@@ -450,7 +498,12 @@ namespace Mycelium.Forge.Data
                     Listed = true,
                     CheckSum = seedChecksum,
                     FileExtension = "zip",
-                    SizeInBytes = seedSizeInBytes
+                    SizeInBytes = seedSizeInBytes,
+                    Readme = """
+                             # Capella-System-Template
+
+                             Arcadia starter template covering Operational Analysis, System Analysis, and Logical Architecture layers.
+                             """
                 },
                 new PackageVersion
                 {
@@ -510,7 +563,12 @@ namespace Mycelium.Forge.Data
                     Listed = true,
                     CheckSum = seedChecksum,
                     FileExtension = "kpar",
-                    SizeInBytes = seedSizeInBytes
+                    SizeInBytes = seedSizeInBytes,
+                    Readme = """
+                             # ECSS-MM-PWR (1.1.0)
+
+                             Initial ECSS electrical power subsystem metamodel release.
+                             """
                 },
                 new PackageVersion
                 {

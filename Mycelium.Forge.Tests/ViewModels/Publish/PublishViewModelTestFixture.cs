@@ -193,6 +193,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.ExpectedFormat, Is.Not.Null);
                 Assert.That(this.viewModel.ExpectedFormat.Name, Is.EqualTo(PackageFormatConstants.SysMlV2));
                 Assert.That(this.viewModel.ExistingVersions, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.PackageVersion.Readme, Is.Empty);
                 Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
                 Assert.That(this.viewModel.CanUpdateExistingPackage, Is.True);
             }
@@ -207,6 +208,25 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
                 Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
             }
+
+            // Case 2c: Existing package prefills PackageVersion.Readme from the latest SemVer release and falls back to empty when null
+            var olderVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "1.0.0", Owner = existingPackage.Id, Readme = "Old README" };
+            var latestVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.1.0", Owner = existingPackage.Id, Readme = "# Latest README" };
+            var middleVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.0.0", Owner = existingPackage.Id, Readme = "Middle README" };
+            existingPackage.Version = [olderVersion.Id, latestVersion.Id, middleVersion.Id];
+            this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(olderVersion, latestVersion, middleVersion));
+
+            await this.viewModel.InitializeViewModel("starion", "existing");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.ExistingVersions, Is.EqualTo(new[] { "2.1.0", "2.0.0", "1.0.0" }));
+                Assert.That(this.viewModel.PackageVersion.Readme, Is.EqualTo("# Latest README"));
+            }
+
+            latestVersion.Readme = null;
+            await this.viewModel.InitializeViewModel("starion", "existing");
+            Assert.That(this.viewModel.PackageVersion.Readme, Is.Empty);
 
             // Case 3: Package coordinate not found sets can release and can update to false
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "missing", false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.NotFound());

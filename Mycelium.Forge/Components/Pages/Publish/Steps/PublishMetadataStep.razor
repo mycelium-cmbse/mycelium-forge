@@ -307,6 +307,24 @@ else
         </BbFieldContent>
     </BbField>
 }
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackageVersion.Readme)))">
+    <BbFieldLabel For="publish-readme"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        README
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbMarkdownEditor Id="publish-readme"
+                          Value="@(this.ViewModel.PackageVersion.Readme)"
+                          ValueChanged="@(this.OnReadmeChanged)"
+                          Placeholder="Write package documentation, installation instructions, and usage examples in Markdown..."
+                          MinHeight="180px"
+                          Class="w-full"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackageVersion.Readme)])"/>
+</BbField>
 </Body>
 
 <Footer>

@@ -31,35 +31,17 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         public IPackageVersion Version { get; set; }
 
         /// <summary>
-        /// Gets the code usage import statement.
+        /// Gets a value indicating whether the selected version includes README content.
         /// </summary>
-        public string CodeUsageImport => InstallCommandHelper.GenerateSysMlV2Import(this.Package.ShortName);
+        public bool HasReadme => !string.IsNullOrWhiteSpace(this.Version?.Readme);
 
         /// <summary>
-        /// Gets the code usage example body statement.
+        /// Converts the release README Markdown content into sanitized HTML markup.
         /// </summary>
-        public static string CodeUsageBody => "part def MySystem :> BaseSystem { }";
-
-        /// <summary>
-        /// Extracts section titles from the release README markdown content.
-        /// </summary>
-        /// <returns>A comma-separated string of section titles, or an empty string.</returns>
-        public string GetReadmeContents()
+        /// <returns>The rendered and sanitized HTML markup.</returns>
+        private MarkupString GetRenderedReadme()
         {
-            if (string.IsNullOrWhiteSpace(this.Version.Readme))
-            {
-                return string.Empty;
-            }
-
-            var titles = this.Version.Readme
-                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim())
-                .Where(line => line.StartsWith('#'))
-                .Select(line => line.TrimStart('#').Trim())
-                .Where(title => !string.IsNullOrWhiteSpace(title))
-                .ToList();
-
-            return titles.Count > 0 ? string.Join(", ", titles) : string.Empty;
+            return MarkdownHelper.ToSanitizedHtml(this.Version.Readme);
         }
     }
 }

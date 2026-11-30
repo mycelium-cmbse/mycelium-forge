@@ -195,5 +195,34 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             await renderedStep.Find("#publish-review-details-button").ClickAsync(new MouseEventArgs());
             Assert.That(navigatedStep, Is.EqualTo(2));
         }
+
+        [Test]
+        public void VerifyGetRenderedReadme()
+        {
+            var emptyStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyStep.Instance.HasReadme, Is.False);
+                Assert.That(emptyStep.Instance.GetRenderedReadme().Value, Is.Empty);
+                Assert.That(emptyStep.Markup, Does.Contain("No README provided."));
+                Assert.That(emptyStep.Markup, Does.Not.Contain("README preview"));
+            }
+
+            this.packageVersion.Readme = "# Review Title\n\nSome **bold** text.";
+            var populatedStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
+            var renderedHtml = populatedStep.Instance.GetRenderedReadme().Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(populatedStep.Instance.HasReadme, Is.True);
+                Assert.That(renderedHtml, Does.Contain("<h1"));
+                Assert.That(renderedHtml, Does.Contain("Review Title</h1>"));
+                Assert.That(renderedHtml, Does.Contain("<strong>bold</strong>"));
+                Assert.That(populatedStep.Markup, Does.Contain("README preview"));
+                Assert.That(populatedStep.Markup, Does.Contain("<strong>bold</strong>"));
+                Assert.That(populatedStep.Markup, Does.Not.Contain("No README provided."));
+            }
+        }
     }
 }

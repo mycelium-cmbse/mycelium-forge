@@ -7,38 +7,26 @@
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
 
-<ForgeCard Class="p-6 gap-3">
-    <h2 class="text-xl leading-lg font-semibold text-foreground">
-        @(this.Package.Name)
-    </h2>
+@if (this.Version == null)
+{
+    return;
+}
 
-    @if (this.Version != null)
+<ForgeCard Class="p-6">
+    @if (this.HasReadme)
     {
-        <p class="text-sm leading-xs text-foreground-muted">
-            @(this.Version.Readme)
-        </p>
-
-        @if (!string.IsNullOrWhiteSpace(this.GetReadmeContents()))
-        {
-            <h3 class="text-md leading-sm font-semibold text-foreground pt-1">
-                Contents
-            </h3>
-            <p class="text-sm leading-xs text-foreground-muted">
-                @(this.GetReadmeContents())
-            </p>
-        }
-
-        <h3 class="text-md leading-sm font-semibold text-foreground pt-1">
-            Usage
-        </h3>
-        <div class="w-full p-3 px-3.5 rounded-md bg-docs-code-background font-mono text-sm leading-normal flex flex-col gap-0.5 overflow-x-auto text-docs-code-foreground">
-            <span class="select-all">
-                @(this.CodeUsageImport)
-            </span>
-            <span class="select-all">
-                @(CodeUsageBody)
-            </span>
+        <div class="select-text">
+            @(this.GetRenderedReadme())
         </div>
     }
-
+    else
+    {
+        <div class="w-full py-10 flex flex-col items-center justify-center gap-2 border border-dashed border-border rounded-xl">
+            <LucideIcon Name="book-open"
+                        Size="28"
+                        Class="text-muted-foreground shrink-0"/>
+            <p class="text-sm font-medium text-foreground">No README</p>
+            <p class="text-xs text-muted-foreground">This release does not include a README.</p>
+        </div>
+    }
 </ForgeCard>

@@ -10,6 +10,7 @@
 namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
+    using System.Linq;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -71,7 +72,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
         }
 
         [Test]
-        public void VerifyChangeHandlers()
+        public async Task VerifyChangeHandlers()
         {
             var renderedStep = this.context.Render<PublishMetadataStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
             var step = renderedStep.Instance;
@@ -98,12 +99,20 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             step.OnVisibilityChanged(VisibilityKind.PUBLIC);
             step.OnTagsChanged(["tag1", "tag2"]);
 
+            var readmeEditor = renderedStep.FindComponents<BbMarkdownEditor>().FirstOrDefault(x => string.Equals(x.Instance.Id, "publish-readme", StringComparison.Ordinal));
+            Assert.That(readmeEditor, Is.Not.Null);
+
+            step.ValidationManager.Check(nameof(IPackageVersion.Readme), false, "README error");
+            await renderedStep.InvokeAsync(() => readmeEditor!.Instance.ValueChanged.InvokeAsync("# Release README"));
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(this.package.Name, Is.EqualTo("New Name"));
                 Assert.That(this.package.ShortName, Is.EqualTo("new-short-name"));
                 Assert.That(this.packageVersion.Version, Is.EqualTo("2.3.4"));
                 Assert.That(this.packageVersion.ReleaseNotes, Is.EqualTo("Notes"));
+                Assert.That(this.packageVersion.Readme, Is.EqualTo("# Release README"));
+                Assert.That(step.ValidationManager.HasError(nameof(IPackageVersion.Readme)), Is.False);
                 Assert.That(this.package.Description, Is.EqualTo("New Description"));
                 Assert.That(this.package.HomepageUrl, Is.EqualTo("https://example.com"));
                 Assert.That(this.package.DocumentationUrl, Is.EqualTo("https://docs.example.com"));

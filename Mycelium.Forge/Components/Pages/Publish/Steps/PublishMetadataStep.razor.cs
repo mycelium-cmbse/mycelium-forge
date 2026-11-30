@@ -229,6 +229,16 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
+        /// Handles changes to the package release README Markdown content.
+        /// </summary>
+        /// <param name="readme">The new README Markdown value.</param>
+        public void OnReadmeChanged(string readme)
+        {
+            this.ViewModel.PackageVersion.Readme = readme;
+            this.ValidationManager.ClearError(nameof(IPackageVersion.Readme));
+        }
+
+        /// <summary>
         /// Handles changes to the package description input value.
         /// </summary>
         /// <param name="description">The new description value.</param>

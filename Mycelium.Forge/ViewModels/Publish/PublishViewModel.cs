@@ -268,6 +268,9 @@ namespace Mycelium.Forge.ViewModels.Publish
             var packageVersions = await this.packageVersionService.ReadOrEmpty(this.userContext, this.Package.Version);
             this.ExistingVersions = [.. packageVersions.Select(x => x.Version).OrderDescending(SemanticVersionComparer.Instance)];
 
+            var latestVersion = packageVersions.OrderByDescending(x => x.Version, SemanticVersionComparer.Instance).FirstOrDefault();
+            this.PackageVersion.Readme = latestVersion?.Readme ?? string.Empty;
+
             this.SelectedScope = await this.scopeService.ReadOrNull(this.userContext, this.Package.Owner);
 
             var versionPermissionTask = this.packageVersionPermissionService.IsAllowedToCreate(this.databaseSource, this.userContext, this.PackageVersion);
