@@ -49,6 +49,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         private Mock<IDatabaseSource> databaseSourceMock;
         private Mock<IFileUploadStagingService> fileUploadStagingServiceMock;
         private Mock<IPackagePublishService> packagePublishServiceMock;
+        private Mock<IPackagePermissionService> packagePermissionServiceMock;
         private Mock<IPackageVersionPermissionService> packageVersionPermissionServiceMock;
         private Mock<IMemoryCache> memoryCacheMock;
         private UserContext userContext;
@@ -67,6 +68,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.databaseSourceMock = new Mock<IDatabaseSource>();
             this.fileUploadStagingServiceMock = new Mock<IFileUploadStagingService>();
             this.packagePublishServiceMock = new Mock<IPackagePublishService>();
+            this.packagePermissionServiceMock = new Mock<IPackagePermissionService>();
             this.packageVersionPermissionServiceMock = new Mock<IPackageVersionPermissionService>();
             this.memoryCacheMock = new Mock<IMemoryCache>();
 
@@ -80,8 +82,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.scopeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == this.activeScope.Id))).ReturnsAsync(ImmutableList.Create<IScope>(this.activeScope));
             this.packageTypeServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<string[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == this.packageType.Id))).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<Success>>>>(), It.IsAny<CancellationToken>())).Returns<Func<NpgsqlTransaction, Task<ErrorOr<Success>>>, CancellationToken>((action, _) => action(null!));
 
-            this.viewModel = new PublishViewModel(this.userServiceMock.Object, this.scopeServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.databaseSourceMock.Object, this.fileUploadStagingServiceMock.Object, this.packagePublishServiceMock.Object, this.packageVersionPermissionServiceMock.Object, this.memoryCacheMock.Object);
+            this.viewModel = new PublishViewModel(this.userServiceMock.Object, this.scopeServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.databaseSourceMock.Object, this.fileUploadStagingServiceMock.Object, this.packagePublishServiceMock.Object, this.packageVersionPermissionServiceMock.Object, this.packagePermissionServiceMock.Object, this.memoryCacheMock.Object);
         }
 
         [TearDown]
@@ -177,7 +180,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "existing", false, It.IsAny<CancellationToken>())).ReturnsAsync(existingPackage);
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(existingVersion));
-            this.packageVersionPermissionServiceMock.Setup(x => x.IsAllowedToCreate(this.userContext, It.IsAny<PackageVersion>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+            this.packageVersionPermissionServiceMock.Setup(x => x.IsAllowedToCreate(this.userContext, It.IsAny<IPackageVersion>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
 
             await this.viewModel.InitializeViewModel("starion", "existing");
 
@@ -190,22 +194,42 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.ExpectedFormat.Name, Is.EqualTo(PackageFormatConstants.SysMlV2));
                 Assert.That(this.viewModel.ExistingVersions, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.True);
             }
 
-            // Case 3: Package coordinate not found sets can release to false
+            // Case 2b: Existing package where user can release version but cannot update package metadata
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Error.Unauthorized());
+
+            await this.viewModel.InitializeViewModel("starion", "existing");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
+
+            // Case 3: Package coordinate not found sets can release and can update to false
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "missing", false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.NotFound());
             await this.viewModel.InitializeViewModel("starion", "missing");
 
-            Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
 
-            // Case 4: Package with unresolvable package type sets can release to false
+            // Case 4: Package with unresolvable package type sets can release and can update to false
             var unknownTypePackage = new Package { Id = Guid.NewGuid(), Name = "Unknown", ShortName = "unknown", Owner = this.activeScope.Id, PackageType = Guid.NewGuid(), Version = [] };
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "unknown", false, It.IsAny<CancellationToken>())).ReturnsAsync(unknownTypePackage);
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == unknownTypePackage.PackageType))).ReturnsAsync(ImmutableList<IPackageType>.Empty);
 
             await this.viewModel.InitializeViewModel("starion", "unknown");
 
-            Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
 
             // Case 5: ScopeOptions filters out non-member organizations for regular accounts
             var personalAccount = new Account { Id = this.userContext.AccountId!.Value, Name = "Personal", ShortName = "personal", DefaultPackageVisibility = VisibilityKind.PRIVATE };

@@ -248,105 +248,18 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Persists the package and package version entities in the database during publication.
+        /// Determines whether editable package metadata fields changed compared to the persisted package.
         /// </summary>
-        /// <param name="userContext">The contextual user information.</param>
-        /// <param name="transaction">The database transaction.</param>
-        /// <param name="package">The package being created or updated.</param>
-        /// <param name="packageVersion">The package version to create.</param>
-        /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
-        /// <param name="selectedScope">The owning scope of the package.</param>
-        /// <param name="token">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
-        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, CancellationToken token)
+        /// <param name="existingPackage">The persisted package read from the database.</param>
+        /// <param name="updatedPackage">The package entity populated during publishing.</param>
+        /// <returns><c>true</c> if any editable package metadata field differs; otherwise, <c>false</c>.</returns>
+        private static bool HasPackageMetadataChanged(IPackage existingPackage, IPackage updatedPackage)
         {
-            var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
-
-            await this.databaseSource.AcquireAdvisoryLockAsync(transaction, PackageService.CoordinateLockCategory, coordinate, token);
-            await this.databaseSource.DeferConstraintsAsync(transaction, token);
-
-            if (isExistingPackage)
-            {
-                var collisionResult = await this.CheckConcurrentVersionCollisionAsync(userContext, transaction, package, packageVersion, token);
-
-                if (collisionResult.IsError)
-                {
-                    return collisionResult.Errors;
-                }
-            }
-            else
-            {
-                var packageResult = await this.packageService.CreateAsync(userContext, transaction, [package], token);
-
-                if (packageResult.IsError)
-                {
-                    return packageResult.Errors;
-                }
-            }
-
-            var versionResult = await this.packageVersionService.CreateAsync(userContext, transaction, [packageVersion], token);
-
-            if (versionResult.IsError)
-            {
-                return versionResult.Errors;
-            }
-
-            if (isExistingPackage)
-            {
-                package.Version.Add(packageVersion.Id);
-            }
-
-            return Result.Success;
-        }
-
-        /// <summary>
-        /// Validates version uniqueness under the advisory lock inside the database transaction for an existing package.
-        /// </summary>
-        /// <param name="userContext">The contextual user information.</param>
-        /// <param name="transaction">The database transaction.</param>
-        /// <param name="package">The package entity being updated.</param>
-        /// <param name="packageVersion">The package version being published.</param>
-        /// <param name="token">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether transaction validation passed or conflicted.</returns>
-        private async Task<ErrorOr<Success>> CheckConcurrentVersionCollisionAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, CancellationToken token)
-        {
-            var readResult = await this.packageService.ReadAsync(userContext, transaction, token, [package.Id]);
-
-            if (readResult.IsError || readResult.Value.Count == 0)
-            {
-                return Error.NotFound(description: $"Package '{package.ShortName}' was not found.");
-            }
-
-            var freshPackage = readResult.Value[0];
-            package.Version = freshPackage.Version;
-
-            var freshVersions = (await this.packageVersionService.ReadOrEmpty(userContext, package.Version, token: token)).Select(x => x.Version).ToList();
-            return ValidateVersion(packageVersion, true, freshVersions);
-        }
-
-        /// <summary>
-        /// Validates that the package namespace is unique within the target scope.
-        /// </summary>
-        /// <param name="userContext">The contextual user information.</param>
-        /// <param name="selectedScope">The owning scope of the package.</param>
-        /// <param name="package">The package entity being published.</param>
-        /// <param name="token">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> representing the namespace uniqueness check.</returns>
-        private async Task<ErrorOr<Success>> ValidateNamespaceAsync(IUserContext userContext, IScope selectedScope, IPackage package, CancellationToken token)
-        {
-            var existingResult = await this.packageService.ReadByCoordinateAsync(userContext, selectedScope?.ShortName ?? string.Empty, package.ShortName, true, token);
-
-            if (existingResult.IsError && existingResult.FirstError.Type != ErrorType.NotFound)
-            {
-                return Error.Failure(ValidationTypes.NamespaceUniqueness, "Could not verify namespace availability.");
-            }
-
-            if (!existingResult.IsError)
-            {
-                return Error.Conflict(ValidationTypes.NamespaceUniqueness, $"Package '{package.ShortName}' already exists in scope '@{selectedScope?.ShortName}'.");
-            }
-
-            return Result.Success;
+            return !string.Equals(existingPackage.Name, updatedPackage.Name, StringComparison.Ordinal)
+                   || !string.Equals(existingPackage.Description, updatedPackage.Description, StringComparison.Ordinal)
+                   || !string.Equals(existingPackage.DocumentationUrl ?? string.Empty, updatedPackage.DocumentationUrl ?? string.Empty, StringComparison.Ordinal)
+                   || !string.Equals(existingPackage.HomepageUrl ?? string.Empty, updatedPackage.HomepageUrl ?? string.Empty, StringComparison.Ordinal)
+                   || !string.Equals(existingPackage.RepositoryUrl ?? string.Empty, updatedPackage.RepositoryUrl ?? string.Empty, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -386,6 +299,123 @@ namespace Mycelium.Forge.Services
             if (isMajorBump && string.IsNullOrWhiteSpace(packageVersion.ReleaseNotes))
             {
                 return Error.Validation(ValidationTypes.PackageVersion, "A major-version update requires release notes.", new Dictionary<string, object> { { ValidationCheckModel.RecommendationMetadataKey, "Provide release notes for this major release." } });
+            }
+
+            return Result.Success;
+        }
+
+        /// <summary>
+        /// Persists the package and package version entities in the database during publication.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="transaction">The database transaction.</param>
+        /// <param name="package">The package being created or updated.</param>
+        /// <param name="packageVersion">The package version to create.</param>
+        /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
+        /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
+        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, CancellationToken token)
+        {
+            var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
+
+            await this.databaseSource.AcquireAdvisoryLockAsync(transaction, PackageService.CoordinateLockCategory, coordinate, token);
+            await this.databaseSource.DeferConstraintsAsync(transaction, token);
+
+            if (isExistingPackage)
+            {
+                var collisionResult = await this.CheckConcurrentVersionCollisionAsync(userContext, transaction, package, packageVersion, token);
+
+                if (collisionResult.IsError)
+                {
+                    return collisionResult.Errors;
+                }
+
+                if (HasPackageMetadataChanged(collisionResult.Value, package))
+                {
+                    var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [package], token);
+
+                    if (updateResult.IsError)
+                    {
+                        return updateResult.Errors;
+                    }
+                }
+            }
+            else
+            {
+                var packageResult = await this.packageService.CreateAsync(userContext, transaction, [package], token);
+
+                if (packageResult.IsError)
+                {
+                    return packageResult.Errors;
+                }
+            }
+
+            var versionResult = await this.packageVersionService.CreateAsync(userContext, transaction, [packageVersion], token);
+
+            if (versionResult.IsError)
+            {
+                return versionResult.Errors;
+            }
+
+            if (isExistingPackage)
+            {
+                package.Version.Add(packageVersion.Id);
+            }
+
+            return Result.Success;
+        }
+
+        /// <summary>
+        /// Validates version uniqueness under the advisory lock inside the database transaction for an existing package.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="transaction">The database transaction.</param>
+        /// <param name="package">The package entity being updated.</param>
+        /// <param name="packageVersion">The package version being published.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{IPackage}" /> containing the fresh persisted package if validation passed, or errors on
+        /// conflict.
+        /// </returns>
+        private async Task<ErrorOr<IPackage>> CheckConcurrentVersionCollisionAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, CancellationToken token)
+        {
+            var readResult = await this.packageService.ReadAsync(userContext, transaction, token, [package.Id]);
+
+            if (readResult.IsError || readResult.Value.Count == 0)
+            {
+                return Error.NotFound(description: $"Package '{package.ShortName}' was not found.");
+            }
+
+            var freshPackage = readResult.Value[0];
+            package.Version = [.. freshPackage.Version];
+
+            var freshVersions = (await this.packageVersionService.ReadOrEmpty(userContext, package.Version, token: token)).Select(x => x.Version).ToList();
+            var versionResult = ValidateVersion(packageVersion, true, freshVersions);
+
+            return versionResult.IsError ? versionResult.Errors : ErrorOrFactory.From(freshPackage);
+        }
+
+        /// <summary>
+        /// Validates that the package namespace is unique within the target scope.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="package">The package entity being published.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> representing the namespace uniqueness check.</returns>
+        private async Task<ErrorOr<Success>> ValidateNamespaceAsync(IUserContext userContext, IScope selectedScope, IPackage package, CancellationToken token)
+        {
+            var existingResult = await this.packageService.ReadByCoordinateAsync(userContext, selectedScope?.ShortName ?? string.Empty, package.ShortName, true, token);
+
+            if (existingResult.IsError && existingResult.FirstError.Type != ErrorType.NotFound)
+            {
+                return Error.Failure(ValidationTypes.NamespaceUniqueness, "Could not verify namespace availability.");
+            }
+
+            if (!existingResult.IsError)
+            {
+                return Error.Conflict(ValidationTypes.NamespaceUniqueness, $"Package '{package.ShortName}' already exists in scope '@{selectedScope?.ShortName}'.");
             }
 
             return Result.Success;

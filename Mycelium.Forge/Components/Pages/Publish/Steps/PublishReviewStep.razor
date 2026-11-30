@@ -120,6 +120,33 @@
 
         <div class="w-full flex items-start gap-4 py-3 border-t border-border">
             <span class="w-40 shrink-0 text-xs leading-2xs font-normal text-muted-foreground">
+                Homepage
+            </span>
+            <span class="flex-1 min-w-0 text-sm leading-normal text-foreground break-all">
+                @(this.GetHomepageUrlText())
+            </span>
+        </div>
+
+        <div class="w-full flex items-start gap-4 py-3 border-t border-border">
+            <span class="w-40 shrink-0 text-xs leading-2xs font-normal text-muted-foreground">
+                Documentation
+            </span>
+            <span class="flex-1 min-w-0 text-sm leading-normal text-foreground break-all">
+                @(this.GetDocumentationUrlText())
+            </span>
+        </div>
+
+        <div class="w-full flex items-start gap-4 py-3 border-t border-border">
+            <span class="w-40 shrink-0 text-xs leading-2xs font-normal text-muted-foreground">
+                Repository
+            </span>
+            <span class="flex-1 min-w-0 text-sm leading-normal text-foreground break-all">
+                @(this.GetRepositoryUrlText())
+            </span>
+        </div>
+
+        <div class="w-full flex items-start gap-4 py-3 border-t border-border">
+            <span class="w-40 shrink-0 text-xs leading-2xs font-normal text-muted-foreground">
                 Dependencies
             </span>
             <span class="flex-1 min-w-0 text-sm leading-normal text-foreground">

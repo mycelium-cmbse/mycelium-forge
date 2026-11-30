@@ -129,7 +129,34 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>The license display string.</returns>
         public string GetLicenseText()
         {
-            return string.IsNullOrWhiteSpace(this.ViewModel.License) ? "None" : this.ViewModel.License;
+            return GetOptionalText(this.ViewModel.License);
+        }
+
+        /// <summary>
+        /// Gets the formatted homepage URL text or "None" when unspecified.
+        /// </summary>
+        /// <returns>The homepage URL display string.</returns>
+        public string GetHomepageUrlText()
+        {
+            return GetOptionalText(this.ViewModel.Package.HomepageUrl);
+        }
+
+        /// <summary>
+        /// Gets the formatted documentation URL text or "None" when unspecified.
+        /// </summary>
+        /// <returns>The documentation URL display string.</returns>
+        public string GetDocumentationUrlText()
+        {
+            return GetOptionalText(this.ViewModel.Package.DocumentationUrl);
+        }
+
+        /// <summary>
+        /// Gets the formatted repository URL text or "None" when unspecified.
+        /// </summary>
+        /// <returns>The repository URL display string.</returns>
+        public string GetRepositoryUrlText()
+        {
+            return GetOptionalText(this.ViewModel.Package.RepositoryUrl);
         }
 
         /// <summary>
@@ -205,6 +232,16 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public async Task HandleViewValidationDetails()
         {
             await this.OnNavigateToStep.InvokeAsync(2);
+        }
+
+        /// <summary>
+        /// Formats an optional text value for review display, returning "None" when blank.
+        /// </summary>
+        /// <param name="value">The text value to format.</param>
+        /// <returns>The original value or "None" when null or whitespace.</returns>
+        private static string GetOptionalText(string value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? "None" : value;
         }
     }
 }

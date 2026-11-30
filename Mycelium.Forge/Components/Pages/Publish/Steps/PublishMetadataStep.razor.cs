@@ -12,6 +12,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
     using Microsoft.AspNetCore.Components;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Common.Helpers;
     using Mycelium.Forge.Dal.AutoGenDtoValidator;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Extractors.Enums;
@@ -96,9 +97,14 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public bool IsKpar => this.ViewModel.StagedArtefact.Kind == ArtifactKind.Kpar;
 
         /// <summary>
+        /// Gets a value indicating whether package metadata fields are read-only for the current user.
+        /// </summary>
+        public bool IsPackageMetadataReadOnly => this.ViewModel.IsExistingPackage && !this.ViewModel.CanUpdateExistingPackage;
+
+        /// <summary>
         /// Gets a value indicating whether the package name field is disabled.
         /// </summary>
-        public bool IsPackageNameDisabled => this.IsKpar;
+        public bool IsPackageNameDisabled => this.IsKpar || this.IsPackageMetadataReadOnly;
 
         /// <summary>
         /// Gets a value indicating whether the selected scope is verified.
@@ -135,36 +141,30 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task HandleContinue()
         {
-            var isVersionValid = !string.IsNullOrWhiteSpace(this.ViewModel.PackageVersion.Version) &&
-                                 SemanticVersion.VersionFormatRegex().IsMatch(this.ViewModel.PackageVersion.Version);
+            var isVersionValid = !string.IsNullOrWhiteSpace(this.ViewModel.PackageVersion.Version) && SemanticVersion.VersionFormatRegex().IsMatch(this.ViewModel.PackageVersion.Version);
 
-            if (this.ViewModel.IsExistingPackage)
+            this.ValidationManager.Check(nameof(IPackageVersion.Version), isVersionValid, "Version must follow SemVer 2.0.0 format (e.g. 1.0.0).");
+
+            if (!this.ViewModel.IsExistingPackage)
             {
-                var isExistingValid = this.ValidationManager
-                    .Check(nameof(IPackageVersion.Version), isVersionValid, "Version must follow SemVer 2.0.0 format (e.g. 1.0.0).")
-                    .IsValid;
+                var isShortNameValid = !string.IsNullOrWhiteSpace(this.ViewModel.Package.ShortName) && PackageValidator.ShortNameFormatRegex().IsMatch(this.ViewModel.Package.ShortName);
 
-                if (!isExistingValid)
-                {
-                    return;
-                }
-
-                await this.OnContinue.InvokeAsync();
-                return;
+                this.ValidationManager
+                    .Check(nameof(IScope), this.ViewModel.SelectedScope != null, "Scope selection is required.")
+                    .Check(nameof(IPackage.ShortName), isShortNameValid, "Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
             }
 
-            var isShortNameValid = !string.IsNullOrWhiteSpace(this.ViewModel.Package.ShortName) &&
-                                   PackageValidator.ShortNameFormatRegex().IsMatch(this.ViewModel.Package.ShortName);
+            if (!this.IsPackageMetadataReadOnly)
+            {
+                this.ValidationManager
+                    .Check(nameof(IPackage.Name), !string.IsNullOrWhiteSpace(this.ViewModel.Package.Name), "Package name is required.")
+                    .Check(nameof(IPackage.Description), !string.IsNullOrWhiteSpace(this.ViewModel.Package.Description), "Description is required.")
+                    .Check(nameof(IPackage.HomepageUrl), IsValidOptionalHttpUrl(this.ViewModel.Package.HomepageUrl), "Homepage URL must be a valid absolute http or https URL.")
+                    .Check(nameof(IPackage.DocumentationUrl), IsValidOptionalHttpUrl(this.ViewModel.Package.DocumentationUrl), "Documentation URL must be a valid absolute http or https URL.")
+                    .Check(nameof(IPackage.RepositoryUrl), IsValidOptionalHttpUrl(this.ViewModel.Package.RepositoryUrl), "Repository URL must be a valid absolute http or https URL.");
+            }
 
-            var isValid = this.ValidationManager
-                .Check(nameof(IScope), this.ViewModel.SelectedScope != null, "Scope selection is required.")
-                .Check(nameof(IPackage.Name), !string.IsNullOrWhiteSpace(this.ViewModel.Package.Name), "Package name is required.")
-                .Check(nameof(IPackage.ShortName), isShortNameValid, "Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.")
-                .Check(nameof(IPackageVersion.Version), isVersionValid, "Version must follow SemVer 2.0.0 format (e.g. 1.0.0).")
-                .Check(nameof(IPackage.Description), !string.IsNullOrWhiteSpace(this.ViewModel.Package.Description), "Description is required.")
-                .IsValid;
-
-            if (!isValid)
+            if (!this.ValidationManager.IsValid)
             {
                 return;
             }
@@ -239,6 +239,36 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
+        /// Handles changes to the package homepage URL input value.
+        /// </summary>
+        /// <param name="homepageUrl">The new homepage URL value.</param>
+        public void OnHomepageUrlChanged(string homepageUrl)
+        {
+            this.ViewModel.Package.HomepageUrl = homepageUrl;
+            this.ValidationManager.ClearError(nameof(IPackage.HomepageUrl));
+        }
+
+        /// <summary>
+        /// Handles changes to the package documentation URL input value.
+        /// </summary>
+        /// <param name="documentationUrl">The new documentation URL value.</param>
+        public void OnDocumentationUrlChanged(string documentationUrl)
+        {
+            this.ViewModel.Package.DocumentationUrl = documentationUrl;
+            this.ValidationManager.ClearError(nameof(IPackage.DocumentationUrl));
+        }
+
+        /// <summary>
+        /// Handles changes to the package repository URL input value.
+        /// </summary>
+        /// <param name="repositoryUrl">The new repository URL value.</param>
+        public void OnRepositoryUrlChanged(string repositoryUrl)
+        {
+            this.ViewModel.Package.RepositoryUrl = repositoryUrl;
+            this.ValidationManager.ClearError(nameof(IPackage.RepositoryUrl));
+        }
+
+        /// <summary>
         /// Handles changes to the package license selection.
         /// </summary>
         /// <param name="license">The selected license identifier.</param>
@@ -263,6 +293,16 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public void OnTagsChanged(IReadOnlyList<string> tags)
         {
             this.ViewModel.Tags = [.. tags ?? []];
+        }
+
+        /// <summary>
+        /// Determines whether an optional URL value is empty or a valid absolute HTTP or HTTPS URL.
+        /// </summary>
+        /// <param name="url">The URL value to validate.</param>
+        /// <returns><c>true</c> if the URL is null/empty or valid; otherwise, <c>false</c>.</returns>
+        private static bool IsValidOptionalHttpUrl(string url)
+        {
+            return string.IsNullOrEmpty(url) || UrlValidator.IsValidHttpUrl(url);
         }
 
         /// <summary>

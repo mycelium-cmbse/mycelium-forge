@@ -192,15 +192,44 @@
                     <span class="font-medium text-foreground text-right">@(this.ViewModel.PackageType.Name)</span>
                 </div>
 
-                <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
-                    <span class="text-muted-foreground min-w-fit">Repository</span>
-                    <a href="@(this.ViewModel.Package.RepositoryUrl)"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="font-medium text-primary hover:underline text-right truncate">
-                        @(this.ViewModel.Package.RepositoryUrl)
-                    </a>
-                </div>
+                @if (this.HasHomepageUrl)
+                {
+                    <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
+                        <span class="text-muted-foreground min-w-fit">Homepage</span>
+                        <a href="@(this.ViewModel.Package.HomepageUrl)"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="font-medium text-primary hover:underline text-right truncate">
+                            @(this.ViewModel.Package.HomepageUrl)
+                        </a>
+                    </div>
+                }
+
+                @if (this.HasDocumentationUrl)
+                {
+                    <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
+                        <span class="text-muted-foreground min-w-fit">Documentation</span>
+                        <a href="@(this.ViewModel.Package.DocumentationUrl)"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="font-medium text-primary hover:underline text-right truncate">
+                            @(this.ViewModel.Package.DocumentationUrl)
+                        </a>
+                    </div>
+                }
+
+                @if (this.HasRepositoryUrl)
+                {
+                    <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
+                        <span class="text-muted-foreground min-w-fit">Repository</span>
+                        <a href="@(this.ViewModel.Package.RepositoryUrl)"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="font-medium text-primary hover:underline text-right truncate">
+                            @(this.ViewModel.Package.RepositoryUrl)
+                        </a>
+                    </div>
+                }
 
                 <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
                     <span class="text-muted-foreground min-w-fit">Package URL</span>

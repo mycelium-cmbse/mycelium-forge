@@ -75,6 +75,21 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         private bool CanAccessSettings => this.ViewModel.IsUserAdmin || this.ViewModel.CanManageVersions || this.ViewModel.CanManagePackageTeam;
 
         /// <summary>
+        /// Gets a value indicating whether the package defines a homepage URL.
+        /// </summary>
+        private bool HasHomepageUrl => !string.IsNullOrWhiteSpace(this.ViewModel.Package.HomepageUrl);
+
+        /// <summary>
+        /// Gets a value indicating whether the package defines a documentation URL.
+        /// </summary>
+        private bool HasDocumentationUrl => !string.IsNullOrWhiteSpace(this.ViewModel.Package.DocumentationUrl);
+
+        /// <summary>
+        /// Gets a value indicating whether the package defines a repository URL.
+        /// </summary>
+        private bool HasRepositoryUrl => !string.IsNullOrWhiteSpace(this.ViewModel.Package.RepositoryUrl);
+
+        /// <summary>
         /// Selects a main content navigation tab and navigates to its route.
         /// </summary>
         /// <param name="tab">The name of the content tab.</param>

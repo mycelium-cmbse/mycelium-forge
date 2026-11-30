@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PublishViewModel.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -45,6 +45,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// The (injected) <see cref="IMemoryCache" /> cache instance used for invalidating cached package details.
         /// </summary>
         private readonly IMemoryCache memoryCache;
+
+        /// <summary>
+        /// The (injected) <see cref="IPackagePermissionService" /> used to validate package update permissions.
+        /// </summary>
+        private readonly IPackagePermissionService packagePermissionService;
 
         /// <summary>
         /// The (injected) <see cref="IPackagePublishService" /> package publishing coordinator service.
@@ -103,10 +108,9 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <param name="fileUploadStagingService">The (injected) <see cref="IFileUploadStagingService" />.</param>
         /// <param name="packagePublishService">The (injected) <see cref="IPackagePublishService" />.</param>
         /// <param name="packageVersionPermissionService">The (injected) <see cref="IPackageVersionPermissionService" />.</param>
+        /// <param name="packagePermissionService">The (injected) <see cref="IPackagePermissionService" />.</param>
         /// <param name="memoryCache">The (injected) <see cref="IMemoryCache" />.</param>
-        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService,
-            IPackageTypeService packageTypeService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService,
-            IPackageVersionPermissionService packageVersionPermissionService, IMemoryCache memoryCache)
+        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService, IPackageVersionPermissionService packageVersionPermissionService, IPackagePermissionService packagePermissionService, IMemoryCache memoryCache)
         {
             this.userService = userService;
             this.scopeService = scopeService;
@@ -117,6 +121,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.fileUploadStagingService = fileUploadStagingService;
             this.packagePublishService = packagePublishService;
             this.packageVersionPermissionService = packageVersionPermissionService;
+            this.packagePermissionService = packagePermissionService;
             this.memoryCache = memoryCache;
         }
 
@@ -160,6 +165,12 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// package.
         /// </summary>
         public bool CanUserReleaseExistingPackageVersion { get; private set; } = true;
+
+        /// <summary>
+        /// Gets a value indicating whether the current authenticated user has permission to update metadata of the existing
+        /// package.
+        /// </summary>
+        public bool CanUpdateExistingPackage { get; private set; } = true;
 
         /// <summary>
         /// Gets the list of previously published version strings for the existing package.
@@ -237,6 +248,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             if (existingResult.IsError)
             {
                 this.CanUserReleaseExistingPackageVersion = false;
+                this.CanUpdateExistingPackage = false;
                 return;
             }
 
@@ -249,6 +261,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             if (this.ExpectedFormat == null)
             {
                 this.CanUserReleaseExistingPackageVersion = false;
+                this.CanUpdateExistingPackage = false;
                 return;
             }
 
@@ -257,8 +270,13 @@ namespace Mycelium.Forge.ViewModels.Publish
 
             this.SelectedScope = await this.scopeService.ReadOrNull(this.userContext, this.Package.Owner);
 
-            var permissionResult = await this.packageVersionPermissionService.IsAllowedToCreate(this.databaseSource, this.userContext, this.PackageVersion);
-            this.CanUserReleaseExistingPackageVersion = !permissionResult.IsError;
+            var versionPermissionTask = this.packageVersionPermissionService.IsAllowedToCreate(this.databaseSource, this.userContext, this.PackageVersion);
+            var packagePermissionTask = this.packagePermissionService.IsAllowedToUpdate(this.databaseSource, this.userContext, this.Package);
+
+            await Task.WhenAll(versionPermissionTask, packagePermissionTask);
+
+            this.CanUserReleaseExistingPackageVersion = !versionPermissionTask.Result.IsError;
+            this.CanUpdateExistingPackage = !packagePermissionTask.Result.IsError;
         }
 
         /// <summary>
@@ -298,31 +316,6 @@ namespace Mycelium.Forge.ViewModels.Publish
             }
 
             return true;
-        }
-
-        /// <summary>
-        /// Maps the license and tags declared by the extracted manifest onto the package being published.
-        /// </summary>
-        /// <param name="manifest">The extracted artefact manifest.</param>
-        private void ApplyManifestMetadata(IArtifactManifest manifest)
-        {
-            switch (manifest)
-            {
-                case KparManifest kpar:
-                    this.License = kpar.License;
-                    this.Tags = kpar.Topics ?? [];
-                    break;
-
-                case EcssC3Manifest ecss:
-                    this.License = ecss.Copyright;
-                    this.Tags = [];
-                    break;
-
-                default:
-                    this.License = string.Empty;
-                    this.Tags = [];
-                    break;
-            }
         }
 
         /// <summary>
@@ -403,6 +396,31 @@ namespace Mycelium.Forge.ViewModels.Publish
             }
 
             base.Dispose(disposing);
+        }
+
+        /// <summary>
+        /// Maps the license and tags declared by the extracted manifest onto the package being published.
+        /// </summary>
+        /// <param name="manifest">The extracted artefact manifest.</param>
+        private void ApplyManifestMetadata(IArtifactManifest manifest)
+        {
+            switch (manifest)
+            {
+                case KparManifest kpar:
+                    this.License = kpar.License;
+                    this.Tags = kpar.Topics ?? [];
+                    break;
+
+                case EcssC3Manifest ecss:
+                    this.License = ecss.Copyright;
+                    this.Tags = [];
+                    break;
+
+                default:
+                    this.License = string.Empty;
+                    this.Tags = [];
+                    break;
+            }
         }
 
         /// <summary>

@@ -72,6 +72,7 @@ namespace Mycelium.Forge.Tests.Services
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), It.IsAny<string>(), It.IsAny<string>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(Error.NotFound());
             this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync((IUserContext _, NpgsqlTransaction _, CancellationToken _, Guid[] ids) => ImmutableList.Create<IPackage>(new Package { Id = ids?.FirstOrDefault() ?? Guid.NewGuid(), ShortName = "existing", Version = [] }));
             this.packageServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageServiceMock.Setup(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Updated);
             this.packageVersionServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
             this.service = new PackagePublishService(this.artifactStoreMock.Object, this.databaseSourceMock.Object, this.manifestExtractors, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.loggerMock.Object);
@@ -374,6 +375,55 @@ namespace Mycelium.Forge.Tests.Services
                     Assert.That(collisionResult.IsError, Is.True);
                     Assert.That(collisionResult.FirstError.Type, Is.EqualTo(ErrorType.Conflict));
                     Assert.That(collisionResult.FirstError.Code, Is.EqualTo(ValidationTypes.PackageVersion));
+                }
+            }
+
+            // Case 13: Existing package with unchanged metadata skips package update
+            this.packageServiceMock.Invocations.Clear();
+            var unchangedPersisted = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Version = [] };
+            var unchangedUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Version = [] };
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(unchangedPersisted));
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-unchanged", true));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var unchangedResult = await this.service.PublishReleaseAsync(this.userContext, stream, unchangedUpdated, newVersion, true, scope, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(unchangedResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            // Case 14: Existing package with changed metadata updates package inside transaction
+            this.packageServiceMock.Invocations.Clear();
+            var changedUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Updated desc", DocumentationUrl = "https://docs.example.com/v2", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Version = [] };
+
+            using (var stream = new MemoryStream(content))
+            {
+                var changedResult = await this.service.PublishReleaseAsync(this.userContext, stream, changedUpdated, newVersion, true, scope, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(changedResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IPackage>>(pkgs => pkgs.Contains(changedUpdated)), It.IsAny<CancellationToken>()), Times.Once);
+                }
+            }
+
+            // Case 15: Existing package update failure aborts and rolls back newly stored artifact
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-update-fail", true));
+            this.packageServiceMock.Setup(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Package update failed"));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var updateFailResult = await this.service.PublishReleaseAsync(this.userContext, stream, changedUpdated, newVersion, true, scope, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(updateFailResult.IsError, Is.True);
+                    Assert.That(updateFailResult.FirstError.Description, Is.EqualTo("Package update failed"));
+                    this.artifactStoreMock.Verify(x => x.DeleteArtifactAsync("hash-update-fail", It.IsAny<CancellationToken>()), Times.Once);
                 }
             }
         }

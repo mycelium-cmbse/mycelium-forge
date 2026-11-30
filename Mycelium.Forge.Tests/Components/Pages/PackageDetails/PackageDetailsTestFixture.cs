@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PackageDetailsTestFixture.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -261,7 +261,26 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             this.SetupAccessFlags(false, false);
             var readerPackageDetailsPage = this.context.Render<PackageDetails>();
             var readerSettingsButton = readerPackageDetailsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("package-details-settings-button"));
-            Assert.That(readerSettingsButton, Is.Null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(readerSettingsButton, Is.Null);
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Homepage"));
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Documentation"));
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Repository"));
+            }
+
+            this.package.HomepageUrl = "https://example.com";
+            this.package.DocumentationUrl = "https://docs.example.com";
+            this.package.RepositoryUrl = "https://github.com/org/repo";
+            var urlsPackageDetailsPage = this.context.Render<PackageDetails>();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(urlsPackageDetailsPage.FindAll("a[href='https://example.com']"), Has.Count.EqualTo(1));
+                Assert.That(urlsPackageDetailsPage.FindAll("a[href='https://docs.example.com']"), Has.Count.EqualTo(1));
+                Assert.That(urlsPackageDetailsPage.FindAll("a[href='https://github.com/org/repo']"), Has.Count.EqualTo(1));
+            }
         }
 
         [Test]

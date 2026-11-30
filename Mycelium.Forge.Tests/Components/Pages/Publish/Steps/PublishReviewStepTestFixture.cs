@@ -49,7 +49,16 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.context.Services.AddBlazorBlueprintComponents();
             this.context.JSInterop.Mode = JSRuntimeMode.Loose;
 
-            this.package = new Package { Name = "test-pkg", ShortName = "test-pkg", Description = "A test package" };
+            this.package = new Package
+            {
+                Name = "test-pkg",
+                ShortName = "test-pkg",
+                Description = "A test package",
+                HomepageUrl = "https://example.com",
+                DocumentationUrl = "https://docs.example.com",
+                RepositoryUrl = "https://github.com/org/repo"
+            };
+
             this.packageVersion = new PackageVersion { Version = "1.0.0" };
             this.scope = new Organization { Id = Guid.NewGuid(), Name = "Org", ShortName = "org" };
             this.validationChecks = [];
@@ -83,6 +92,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             {
                 Assert.That(step.GetScopePackageCoordinate(), Is.EqualTo("@org/test-pkg"));
                 Assert.That(step.GetLicenseText(), Is.EqualTo("MIT"));
+                Assert.That(step.GetHomepageUrlText(), Is.EqualTo("https://example.com"));
+                Assert.That(step.GetDocumentationUrlText(), Is.EqualTo("https://docs.example.com"));
+                Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("https://github.com/org/repo"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("tag1, tag2"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("dep1 >=1.0.0"));
                 Assert.That(step.GetValidationStatusText(), Is.EqualTo("Passed all validation checks"));
@@ -92,10 +104,16 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.viewModelMock.Setup(x => x.License).Returns(string.Empty);
             this.viewModelMock.Setup(x => x.Tags).Returns([]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([]);
+            this.package.HomepageUrl = string.Empty;
+            this.package.DocumentationUrl = "   ";
+            this.package.RepositoryUrl = null;
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(step.GetLicenseText(), Is.EqualTo("None"));
+                Assert.That(step.GetHomepageUrlText(), Is.EqualTo("None"));
+                Assert.That(step.GetDocumentationUrlText(), Is.EqualTo("None"));
+                Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("None"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("None"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("None"));
             }
