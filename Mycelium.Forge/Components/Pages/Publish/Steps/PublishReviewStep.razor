@@ -173,9 +173,7 @@
                             Class="text-muted-foreground shrink-0"/>
             </BbCollapsibleTrigger>
             <BbCollapsibleContent Class="px-4 pb-4 pt-3 border-t border-border">
-                <div>
-                    @(this.GetRenderedReadme())
-                </div>
+                <ForgeMarkdown Content="@(this.ViewModel.PackageVersion.Readme)"/>
             </BbCollapsibleContent>
         </BbCollapsible>
     }

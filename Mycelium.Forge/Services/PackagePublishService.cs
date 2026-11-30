@@ -393,7 +393,7 @@ namespace Mycelium.Forge.Services
             var freshVersions = (await this.packageVersionService.ReadOrEmpty(userContext, package.Version, token: token)).Select(x => x.Version).ToList();
             var versionResult = ValidateVersion(packageVersion, true, freshVersions);
 
-            return versionResult.IsError ? versionResult.Errors : ErrorOrFactory.From(freshPackage);
+            return versionResult.IsError ? versionResult.Errors : freshPackage.ToErrorOr();
         }
 
         /// <summary>

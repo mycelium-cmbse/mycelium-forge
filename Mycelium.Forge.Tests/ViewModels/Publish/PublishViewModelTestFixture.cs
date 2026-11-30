@@ -41,6 +41,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
     [TestFixture]
     public class PublishViewModelTestFixture
     {
+        private static readonly string[] ExpectedExistingVersions = ["2.1.0", "2.0.0", "1.0.0"];
+
         private Mock<IUserService> userServiceMock;
         private Mock<IScopeService> scopeServiceMock;
         private Mock<IPackageService> packageServiceMock;
@@ -220,7 +222,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(this.viewModel.ExistingVersions, Is.EqualTo(new[] { "2.1.0", "2.0.0", "1.0.0" }));
+                Assert.That(this.viewModel.ExistingVersions, Is.EqualTo(ExpectedExistingVersions));
                 Assert.That(this.viewModel.PackageVersion.Readme, Is.EqualTo("# Latest README"));
             }
 

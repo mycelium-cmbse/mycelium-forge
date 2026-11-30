@@ -11,7 +11,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
 {
     using Microsoft.AspNetCore.Components;
 
-    using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.Publish;
@@ -86,15 +85,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// Gets a value indicating whether the staged release defines README content.
         /// </summary>
         public bool HasReadme => !string.IsNullOrWhiteSpace(this.ViewModel.PackageVersion.Readme);
-
-        /// <summary>
-        /// Converts the staged release README Markdown content into sanitized HTML markup.
-        /// </summary>
-        /// <returns>The rendered and sanitized HTML markup.</returns>
-        public MarkupString GetRenderedReadme()
-        {
-            return MarkdownHelper.ToSanitizedHtml(this.ViewModel.PackageVersion.Readme);
-        }
 
         /// <summary>
         /// Handles changes to the registry compliance acknowledgment checkbox.

@@ -15,9 +15,8 @@
 <ForgeCard Class="p-6">
     @if (this.HasReadme)
     {
-        <div class="select-text">
-            @(this.GetRenderedReadme())
-        </div>
+        <ForgeMarkdown Content="@(this.Version.Readme)"
+                       Class="select-text"/>
     }
     else
     {

@@ -34,14 +34,5 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         /// Gets a value indicating whether the selected version includes README content.
         /// </summary>
         public bool HasReadme => !string.IsNullOrWhiteSpace(this.Version?.Readme);
-
-        /// <summary>
-        /// Converts the release README Markdown content into sanitized HTML markup.
-        /// </summary>
-        /// <returns>The rendered and sanitized HTML markup.</returns>
-        private MarkupString GetRenderedReadme()
-        {
-            return MarkdownHelper.ToSanitizedHtml(this.Version.Readme);
-        }
     }
 }

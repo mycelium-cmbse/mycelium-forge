@@ -11,6 +11,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -24,6 +25,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
     using Moq;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.Publish.Steps;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Publish;
@@ -197,29 +199,32 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
         }
 
         [Test]
-        public void VerifyGetRenderedReadme()
+        public void VerifyReadmePreview()
         {
             var emptyStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(emptyStep.Instance.HasReadme, Is.False);
-                Assert.That(emptyStep.Instance.GetRenderedReadme().Value, Is.Empty);
+                Assert.That(emptyStep.FindComponents<ForgeMarkdown>(), Is.Empty);
                 Assert.That(emptyStep.Markup, Does.Contain("No README provided."));
                 Assert.That(emptyStep.Markup, Does.Not.Contain("README preview"));
             }
 
             this.packageVersion.Readme = "# Review Title\n\nSome **bold** text.";
             var populatedStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
-            var renderedHtml = populatedStep.Instance.GetRenderedReadme().Value;
+            var collapsible = populatedStep.FindComponents<BbCollapsible>().FirstOrDefault();
+            var markdown = populatedStep.FindComponents<ForgeMarkdown>().FirstOrDefault();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(populatedStep.Instance.HasReadme, Is.True);
-                Assert.That(renderedHtml, Does.Contain("<h1"));
-                Assert.That(renderedHtml, Does.Contain("Review Title</h1>"));
-                Assert.That(renderedHtml, Does.Contain("<strong>bold</strong>"));
+                Assert.That(collapsible, Is.Not.Null);
+                Assert.That(markdown, Is.Not.Null);
+                Assert.That(markdown!.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
                 Assert.That(populatedStep.Markup, Does.Contain("README preview"));
+                Assert.That(populatedStep.Markup, Does.Contain("<h1"));
+                Assert.That(populatedStep.Markup, Does.Contain("Review Title</h1>"));
                 Assert.That(populatedStep.Markup, Does.Contain("<strong>bold</strong>"));
                 Assert.That(populatedStep.Markup, Does.Not.Contain("No README provided."));
             }
