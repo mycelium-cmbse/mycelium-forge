@@ -21,6 +21,7 @@ namespace Mycelium.Forge.Extensions
     using Mycelium.Forge.ViewModels.AccountSettings;
     using Mycelium.Forge.ViewModels.AdminAccounts;
     using Mycelium.Forge.ViewModels.ApiKeys;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
     using Mycelium.Forge.ViewModels.Documentation;
     using Mycelium.Forge.ViewModels.Home;
     using Mycelium.Forge.ViewModels.Invitations;
@@ -105,6 +106,7 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddTransient<ITransferPackageOwnershipDialogViewModel, TransferPackageOwnershipDialogViewModel>();
                 builder.Services.AddTransient<IAccountSettingsViewModel, AccountSettingsViewModel>();
                 builder.Services.AddTransient<IPendingRequestsManagerViewModel, PendingRequestsManagerViewModel>();
+                builder.Services.AddTransient<IAddressesManagerViewModel, AddressesManagerViewModel>();
                 builder.Services.AddTransient(typeof(IInvitationManagerViewModel<>), typeof(InvitationManagerViewModel<>));
                 builder.Services.AddTransient<IOrganizationSettingsViewModel, OrganizationSettingsViewModel>();
                 builder.Services.AddTransient<IAdminAccountsViewModel, AdminAccountsViewModel>();
