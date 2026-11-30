@@ -15,6 +15,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Models.DialogResults;
+    using Mycelium.Forge.ViewModels.Common.Addresses;
 
     /// <summary>
     /// Defines the view model contract for the user account settings and profile page.
@@ -37,9 +38,9 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         IPendingRequestsManagerViewModel PendingRequestsManagerViewModel { get; }
 
         /// <summary>
-        /// Gets or sets the primary address location string.
+        /// Gets the view model for managing the addresses.
         /// </summary>
-        string Location { get; set; }
+        IAddressesManagerViewModel AddressesManagerViewModel { get; }
 
         /// <summary>
         /// Initializes the view model state and populates initial user profile and organization data asynchronously.
