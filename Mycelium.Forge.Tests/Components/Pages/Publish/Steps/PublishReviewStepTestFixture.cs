@@ -64,6 +64,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.viewModelMock.Setup(x => x.Package).Returns(this.package);
             this.viewModelMock.Setup(x => x.PackageVersion).Returns(this.packageVersion);
             this.viewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
+            this.viewModelMock.SetupProperty(x => x.SelectedLicenses, [this.mitLicense]);
             this.viewModelMock.Setup(x => x.Tags).Returns(["tag1", "tag2"]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([("dep1", ">=1.0.0", true)]);
             this.viewModelMock.Setup(x => x.SelectedScope).Returns(this.scope);
@@ -94,11 +95,11 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             }
 
             // Case 2: Multiple applicable licenses are joined with comma separator
-            this.packageVersion.ApplicableLicenses = [this.apacheLicense.Id, this.mitLicense.Id];
+            this.viewModelMock.Object.SelectedLicenses = [this.apacheLicense, this.mitLicense];
             Assert.That(step.GetLicenseText(), Is.EqualTo("Apache-2.0, MIT"));
 
             // Case 3: Empty metadata fields fall back to None
-            this.packageVersion.ApplicableLicenses = [];
+            this.viewModelMock.Object.SelectedLicenses = [];
             this.viewModelMock.Setup(x => x.Tags).Returns([]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([]);
 

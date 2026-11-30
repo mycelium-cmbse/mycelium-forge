@@ -64,6 +64,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.viewModelMock.Setup(x => x.Package).Returns(this.package);
             this.viewModelMock.Setup(x => x.PackageVersion).Returns(this.packageVersion);
             this.viewModelMock.SetupProperty(x => x.SelectedScope, this.organizationScope);
+            this.viewModelMock.SetupProperty(x => x.SelectedLicenses, []);
             this.viewModelMock.SetupProperty(x => x.Tags, []);
             this.viewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
             this.viewModelMock.Setup(x => x.StagedArtefact).Returns(this.stagedArtefact);
@@ -100,10 +101,10 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             step.OnVisibilityChanged(VisibilityKind.PUBLIC);
             step.OnTagsChanged(["tag1", "tag2"]);
 
-            var licenseSelector = renderedStep.FindComponents<BbMultiSelect<Guid>>().FirstOrDefault(x => x.Instance.HasId("publish-license"));
+            var licenseSelector = renderedStep.FindComponents<BbMultiSelect<ILicense>>().FirstOrDefault(x => x.Instance.HasId("publish-license"));
             Assert.That(licenseSelector, Is.Not.Null);
             Assert.That(licenseSelector!.Instance.Options!.Select(x => x.Text), Is.EqualTo((string[])["Apache License 2.0", "MIT License"]));
-            await renderedStep.InvokeAsync(() => licenseSelector.Instance.ValuesChanged.InvokeAsync([this.mitLicense.Id, this.apacheLicense.Id]));
+            await renderedStep.InvokeAsync(() => licenseSelector.Instance.ValuesChanged.InvokeAsync([this.mitLicense, this.apacheLicense]));
 
             using (Assert.EnterMultipleScope())
             {
@@ -112,14 +113,14 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(this.packageVersion.Version, Is.EqualTo("2.3.4"));
                 Assert.That(this.packageVersion.ReleaseNotes, Is.EqualTo("Notes"));
                 Assert.That(this.package.Description, Is.EqualTo("New Description"));
-                Assert.That(this.packageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id, this.apacheLicense.Id]));
+                Assert.That(this.viewModelMock.Object.SelectedLicenses, Is.EqualTo((ILicense[])[this.mitLicense, this.apacheLicense]));
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));
                 Assert.That(this.viewModelMock.Object.Tags, Has.Count.EqualTo(2));
             }
 
-            // Case 3: Passing null license selection clears ApplicableLicenses
+            // Case 3: Passing null license selection clears SelectedLicenses
             step.OnLicensesChanged(null);
-            Assert.That(this.packageVersion.ApplicableLicenses, Is.Empty);
+            Assert.That(this.viewModelMock.Object.SelectedLicenses, Is.Empty);
         }
 
         [Test]
@@ -239,12 +240,11 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(step.IsVisibilityItemDisabled(VisibilityKind.INTERNAL), Is.True);
                 Assert.That(step.IsVisibilityItemDisabled(VisibilityKind.PUBLIC), Is.False);
                 Assert.That(step.HasSelectedLicenses, Is.False);
-                Assert.That(step.GetSelectedLicenses(), Is.Empty);
                 Assert.That(renderedStep.FindComponents<LicenseBadges>(), Is.Empty);
             }
 
-            // Case 3: Selecting applicable licenses exposes HasSelectedLicenses, GetSelectedLicenses, and LicenseBadges
-            this.packageVersion.ApplicableLicenses = [this.mitLicense.Id];
+            // Case 3: Selecting applicable licenses exposes HasSelectedLicenses and LicenseBadges
+            this.viewModelMock.Object.SelectedLicenses = [this.mitLicense];
             renderedStep.Render();
 
             var licenseBadges = renderedStep.FindComponents<LicenseBadges>();
@@ -252,7 +252,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(step.HasSelectedLicenses, Is.True);
-                Assert.That(step.GetSelectedLicenses(), Is.EqualTo((ILicense[])[this.mitLicense]));
                 Assert.That(licenseBadges, Has.Count.EqualTo(1));
                 Assert.That(licenseBadges[0].Instance.Licenses, Is.EqualTo((ILicense[])[this.mitLicense]));
                 Assert.That(renderedStep.Markup, Does.Contain("Click a badge to view the full license text."));

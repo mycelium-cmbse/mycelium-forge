@@ -16,7 +16,8 @@ namespace Mycelium.Forge.Components.Common
     using Mycelium.Forge.Common;
 
     /// <summary>
-    /// Displays one or more interactive license badges that open <see cref="LicenseTextDialog" /> on click.
+    /// Displays one or more interactive license badges that open <see cref="LicenseTextDialog" /> on click,
+    /// or render as navigation links when <see cref="HrefSelector" /> is supplied.
     /// </summary>
     public partial class LicenseBadges : ComponentBase
     {
@@ -43,6 +44,13 @@ namespace Mycelium.Forge.Components.Common
         /// </summary>
         [Parameter]
         public string ContainerClass { get; set; } = "flex flex-wrap items-center justify-end gap-1.5";
+
+        /// <summary>
+        /// Gets or sets an optional URL selector for each license badge.
+        /// When provided, badges render as anchor links instead of buttons opening <see cref="LicenseTextDialog" />.
+        /// </summary>
+        [Parameter]
+        public Func<ILicense, string> HrefSelector { get; set; }
 
         /// <summary>
         /// Opens the <see cref="LicenseTextDialog" /> showing the full legal text for the selected <see cref="ILicense" />.

@@ -188,9 +188,9 @@ else
     </BbFieldLabel>
     <BbFieldContent>
         <BbMultiSelect id="publish-license"
-                       TValue="Guid"
-                       Options="@(this.ViewModel.AvailableLicenses.Select(license => new SelectOption<Guid>(license.Id, license.Name)))"
-                       Values="@(this.ViewModel.PackageVersion.ApplicableLicenses)"
+                       TValue="ILicense"
+                       Options="@(this.ViewModel.AvailableLicenses.Select(license => new SelectOption<ILicense>(license, license.Name)))"
+                       Values="@(this.ViewModel.SelectedLicenses)"
                        ValuesChanged="@(this.OnLicensesChanged)"
                        Placeholder="Select applicable licenses..."
                        SearchPlaceholder="Search SPDX licenses..."
@@ -201,7 +201,7 @@ else
     </BbFieldContent>
     @if (this.HasSelectedLicenses)
     {
-        <LicenseBadges Licenses="@(this.GetSelectedLicenses())"
+        <LicenseBadges Licenses="@(this.ViewModel.SelectedLicenses)"
                        ContainerClass="flex flex-wrap items-center gap-1.5 pt-1"/>
         <BbFieldDescription Class="text-2xs leading-3xs font-normal text-muted-foreground">
             Click a badge to view the full license text.

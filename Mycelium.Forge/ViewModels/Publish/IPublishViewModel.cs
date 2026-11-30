@@ -57,9 +57,9 @@ namespace Mycelium.Forge.ViewModels.Publish
         bool CanUserReleaseExistingPackageVersion { get; }
 
         /// <summary>
-        /// Gets the list of previously published version strings for the existing package.
+        /// Gets the list of previously published versions for the existing package, ordered from newest to oldest.
         /// </summary>
-        IReadOnlyList<string> ExistingVersions { get; }
+        IReadOnlyList<IPackageVersion> ExistingVersions { get; }
 
         /// <summary>
         /// Gets or sets the list of pre-publishing validation rule evaluation results.
@@ -85,6 +85,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// Gets the closed set of supported licenses available for selection.
         /// </summary>
         IReadOnlyList<ILicense> AvailableLicenses { get; }
+
+        /// <summary>
+        /// Gets or sets the selected applicable licenses for the package version being published.
+        /// </summary>
+        IReadOnlyList<ILicense> SelectedLicenses { get; set; }
 
         /// <summary>
         /// Gets or sets the temporary collection of tags associated with the package being published.

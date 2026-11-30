@@ -100,7 +100,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <summary>
         /// Gets a value indicating whether at least one applicable license has been selected.
         /// </summary>
-        public bool HasSelectedLicenses => this.ViewModel.PackageVersion.ApplicableLicenses.Count > 0;
+        public bool HasSelectedLicenses => this.ViewModel.SelectedLicenses is { Count: > 0 };
 
         /// <summary>
         /// Gets the formatted `@scope/packageName` coordinate string for display.
@@ -231,25 +231,12 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
-        /// Resolves the selected <see cref="ILicense" /> entities matching the current package version's applicable license identifiers.
+        /// Handles changes to the selected package licenses.
         /// </summary>
-        /// <returns>A read-only list of selected <see cref="ILicense" /> entities.</returns>
-        public IReadOnlyList<ILicense> GetSelectedLicenses()
+        /// <param name="licenses">The updated collection of selected <see cref="ILicense" /> entities.</param>
+        public void OnLicensesChanged(IEnumerable<ILicense> licenses)
         {
-            return
-            [
-                .. this.ViewModel.AvailableLicenses
-                    .Where(license => this.ViewModel.PackageVersion.ApplicableLicenses.Contains(license.Id))
-            ];
-        }
-
-        /// <summary>
-        /// Handles changes to the selected package license identifiers.
-        /// </summary>
-        /// <param name="licenseIds">The updated collection of selected license identifiers.</param>
-        public void OnLicensesChanged(IEnumerable<Guid> licenseIds)
-        {
-            this.ViewModel.PackageVersion.ApplicableLicenses = [.. licenseIds ?? []];
+            this.ViewModel.SelectedLicenses = [.. licenses ?? []];
         }
 
         /// <summary>
@@ -277,7 +264,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         private string GetVersionDescription()
         {
             return this.ViewModel.IsExistingPackage && this.ViewModel.ExistingVersions is { Count: > 0 }
-                ? $"SemVer 2.0.0 format. Latest published version is {this.ViewModel.ExistingVersions[0]}"
+                ? $"SemVer 2.0.0 format. Latest published version is {this.ViewModel.ExistingVersions[0].Version}"
                 : "SemVer 2.0.0 format (e.g. 1.0.0).";
         }
     }

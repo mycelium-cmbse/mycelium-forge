@@ -152,6 +152,15 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
         }
 
         [Test]
+        public void VerifyGetLicenseHref()
+        {
+            var packageDetailsPage = this.context.Render<PackageDetails>();
+            var licenseHref = packageDetailsPage.Instance.GetLicenseHref(this.apacheLicense);
+
+            Assert.That(licenseHref, Is.EqualTo(PageRoutes.GetPackageRoute("starion", "ecss-mm-pwr", PackageTabConstants.Licenses, "Apache-2.0")));
+        }
+
+        [Test]
         public void VerifyGetLicenseSummary()
         {
             var packageDetailsPage = this.context.Render<PackageDetails>();

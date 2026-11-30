@@ -16,17 +16,31 @@ else
     <div class="@(this.ContainerClass)">
         @foreach (var license in this.Licenses)
         {
-            <BbButton @key="license.Id"
-                      Variant="ButtonVariant.Ghost"
-                      Type="ButtonType.Button"
-                      OnClick="@(() => this.OpenLicenseTextDialog(license))"
-                      title="@($"View {license.SpdxIdentifier} license text")"
-                      Class="p-0 h-auto min-h-0 hover:bg-transparent">
-                <BbBadge Variant="BadgeVariant.Outline"
-                         Class="badge-format hover:border-primary hover:text-primary transition-colors cursor-pointer">
-                    @(license.SpdxIdentifier)
-                </BbBadge>
-            </BbButton>
+            @if (this.HrefSelector != null)
+            {
+                <a @key="license.Id"
+                   href="@(this.HrefSelector(license))"
+                   title="@($"View {license.SpdxIdentifier} license text")">
+                    <BbBadge Variant="BadgeVariant.Outline"
+                             Class="badge-format hover:border-primary hover:text-primary transition-colors">
+                        @(license.SpdxIdentifier)
+                    </BbBadge>
+                </a>
+            }
+            else
+            {
+                <BbButton @key="license.Id"
+                          Variant="ButtonVariant.Ghost"
+                          Type="ButtonType.Button"
+                          OnClick="@(() => this.OpenLicenseTextDialog(license))"
+                          title="@($"View {license.SpdxIdentifier} license text")"
+                          Class="p-0 h-auto min-h-0 hover:bg-transparent">
+                    <BbBadge Variant="BadgeVariant.Outline"
+                             Class="badge-format hover:border-primary hover:text-primary transition-colors cursor-pointer">
+                        @(license.SpdxIdentifier)
+                    </BbBadge>
+                </BbButton>
+            }
         }
     </div>
 }

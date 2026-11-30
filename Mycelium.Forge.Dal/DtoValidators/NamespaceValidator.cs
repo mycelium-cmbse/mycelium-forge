@@ -33,7 +33,16 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// </summary>
         partial void AddCustomValidation()
         {
-            this.RuleFor(x => x.ShortName).Matches(ShortNameFormatRegex()).When(x => x is not ILicense).WithMessage("Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
+            this.AddShortNameValidation();
+        }
+
+        /// <summary>
+        /// Adds the format validation rule for <see cref="INamespace.ShortName" />.
+        /// Subtypes that redefine <see cref="INamespace.ShortName" /> can override this hook to supply their own rule.
+        /// </summary>
+        protected virtual void AddShortNameValidation()
+        {
+            this.RuleFor(x => x.ShortName).Matches(ShortNameFormatRegex()).WithMessage("Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
         }
     }
 }

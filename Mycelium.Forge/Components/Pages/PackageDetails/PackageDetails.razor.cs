@@ -101,6 +101,16 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         }
 
         /// <summary>
+        /// Computes the route URL pointing to the licenses tab anchored at the specified license.
+        /// </summary>
+        /// <param name="license">The <see cref="ILicense" /> to link to.</param>
+        /// <returns>The package licenses tab route with the license SPDX anchor.</returns>
+        public string GetLicenseHref(ILicense license)
+        {
+            return PageRoutes.GetPackageRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, PackageTabConstants.Licenses, license.SpdxIdentifier);
+        }
+
+        /// <summary>
         /// Computes the formatted summary of applicable SPDX license identifiers for the current release.
         /// </summary>
         /// <returns>The joined SPDX identifiers, or "No license" when none are declared.</returns>

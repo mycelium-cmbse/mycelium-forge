@@ -129,14 +129,9 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>The license display string.</returns>
         public string GetLicenseText()
         {
-            List<string> identifiers =
-            [
-                .. this.ViewModel.AvailableLicenses
-                    .Where(license => this.ViewModel.PackageVersion.ApplicableLicenses.Contains(license.Id))
-                    .Select(license => license.SpdxIdentifier)
-            ];
-
-            return identifiers.Count > 0 ? string.Join(", ", identifiers) : "None";
+            return this.ViewModel.SelectedLicenses is { Count: > 0 }
+                ? string.Join(", ", this.ViewModel.SelectedLicenses.Select(license => license.SpdxIdentifier))
+                : "None";
         }
 
         /// <summary>

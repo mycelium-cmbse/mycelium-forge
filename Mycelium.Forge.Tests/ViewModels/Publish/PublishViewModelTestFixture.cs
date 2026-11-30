@@ -142,11 +142,12 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(success, Is.True);
                 Assert.That(artefact.IsManifestValid, Is.True);
                 Assert.That(this.viewModel.StagedArtefact, Is.EqualTo(artefact));
+                Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.mitLicense]));
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id]));
                 Assert.That(this.viewModel.Tags, Is.EqualTo((string[])["sysml"]));
             }
 
-            // Case 2: Unmatched declared license preserves existing ApplicableLicenses
+            // Case 2: Unmatched declared license clears SelectedLicenses and ApplicableLicenses for a new package
             var unmatchedArtefact = new PublishArtefactModel { StagingToken = "token-unmatched", Kind = ArtifactKind.Kpar, Format = PackageFormatConstants.SysMlV2, FileName = "unmatched.kpar" };
             this.fileUploadStagingServiceMock.Setup(x => x.OpenStagedFile("token-unmatched")).Returns(new MemoryStream([.. "unmatched"u8]));
             var unmatchedManifest = new KparManifest { Name = "kpar-package", Version = "1.0.0", License = "Unknown-License-1.0" };
@@ -157,27 +158,30 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(unmatchedSuccess, Is.True);
-                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id]));
+                Assert.That(this.viewModel.SelectedLicenses, Is.Empty);
+                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.Empty);
             }
 
-            // Case 3: Package extraction failure marks manifest invalid, preserves ApplicableLicenses, and returns false
+            // Case 3: Package extraction failure marks manifest invalid, clears SelectedLicenses and ApplicableLicenses, and returns false
             var invalidArtefact = new PublishArtefactModel { StagingToken = "token-fail", Kind = ArtifactKind.Kpar, Format = "UnknownType", FileName = "test.kpar" };
             this.fileUploadStagingServiceMock.Setup(x => x.OpenStagedFile("token-fail")).Returns(new MemoryStream([.. "corrupt"u8]));
             this.packagePublishServiceMock.Setup(x => x.ExtractManifestAsync(this.userContext, It.IsAny<Stream>(), ArtifactKind.Kpar, "UnknownType", this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Validation(ValidationTypes.SchemaValidation, "Package type unknown"));
 
             this.packagePublishServiceMock.Setup(x => x.ValidateReleaseAsync(this.userContext, this.activeScope, this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IReadOnlyList<string>>(), It.IsAny<IReadOnlyList<Error>>(), It.IsAny<CancellationToken>())).ReturnsAsync([new ValidationCheckModel(ValidationTypes.SchemaValidation, ValidationStatus.Fail, "Package type unknown")]);
 
+            await this.viewModel.ExtractManifest(artefact);
             var failResult = await this.viewModel.ExtractManifest(invalidArtefact);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(failResult, Is.False);
                 Assert.That(invalidArtefact.IsManifestValid, Is.False);
-                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id]));
+                Assert.That(this.viewModel.SelectedLicenses, Is.Empty);
+                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.Empty);
                 Assert.That(this.viewModel.Tags, Is.Empty);
             }
 
-            // Case 4: Existing package ignores declared KparManifest.License and preserves pre-filled ApplicableLicenses
+            // Case 4: Existing package resolves matching KparManifest.License while ignoring Topics, and falls back to previous version licenses when unmatched
             var existingPackage = new Package { Id = Guid.NewGuid(), Name = "Existing", ShortName = "existing", Owner = this.activeScope.Id, PackageType = this.packageType.Id, Version = [Guid.NewGuid()] };
             var existingVersion = new PackageVersion { Id = existingPackage.Version[0], Version = "1.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.apacheLicense.Id] };
 
@@ -197,6 +201,22 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(existingSuccess, Is.True);
+                Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.mitLicense]));
+                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id]));
+                Assert.That(this.viewModel.Tags, Is.Empty);
+            }
+
+            var existingUnmatchedArtefact = new PublishArtefactModel { StagingToken = "token-existing-unmatched", Kind = ArtifactKind.Kpar, Format = PackageFormatConstants.SysMlV2, FileName = "existing-unmatched.kpar" };
+            this.fileUploadStagingServiceMock.Setup(x => x.OpenStagedFile("token-existing-unmatched")).Returns(new MemoryStream([.. "existing-unmatched"u8]));
+            var existingUnmatchedManifest = new KparManifest { Name = "existing", Version = "1.2.0", License = "Unknown-License", Topics = ["ignored"] };
+            this.packagePublishServiceMock.Setup(x => x.ExtractManifestAsync(this.userContext, It.IsAny<Stream>(), ArtifactKind.Kpar, PackageFormatConstants.SysMlV2, this.viewModel.Package, this.viewModel.PackageVersion, true, It.IsAny<CancellationToken>())).ReturnsAsync(existingUnmatchedManifest);
+
+            var existingUnmatchedSuccess = await this.viewModel.ExtractManifest(existingUnmatchedArtefact);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(existingUnmatchedSuccess, Is.True);
+                Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.apacheLicense]));
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.apacheLicense.Id]));
                 Assert.That(this.viewModel.Tags, Is.Empty);
             }
@@ -216,6 +236,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Package, Is.Not.Null);
                 Assert.That(this.viewModel.PackageVersion, Is.Not.Null);
                 Assert.That(this.viewModel.PackageVersion.Owner, Is.EqualTo(this.viewModel.Package.Id));
+                Assert.That(this.viewModel.SelectedLicenses, Is.Empty);
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.Empty);
                 Assert.That(this.viewModel.AvailableLicenses, Has.Count.EqualTo(2));
                 Assert.That(this.viewModel.AvailableLicenses[0].SpdxIdentifier, Is.EqualTo("Apache-2.0"));
@@ -243,7 +264,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Package, Is.EqualTo(existingPackage));
                 Assert.That(this.viewModel.ExpectedFormat, Is.Not.Null);
                 Assert.That(this.viewModel.ExpectedFormat.Name, Is.EqualTo(PackageFormatConstants.SysMlV2));
-                Assert.That(this.viewModel.ExistingVersions, Is.EqualTo((string[])["2.0.0", "1.0.0"]));
+                Assert.That(this.viewModel.ExistingVersions, Is.EqualTo((IPackageVersion[])[latestVersion, olderVersion]));
+                Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.apacheLicense]));
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.apacheLicense.Id]));
                 Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
             }
@@ -342,6 +364,28 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(artifactFailResult.IsError, Is.True);
                 Assert.That(artifactFailResult.FirstError.Description, Is.EqualTo("Upload failed"));
                 this.memoryCacheMock.Verify(x => x.Remove(expectedCacheKey), Times.Once);
+            }
+        }
+
+        [Test]
+        public async Task VerifySelectedLicenses()
+        {
+            await this.viewModel.InitializeViewModel();
+
+            this.viewModel.SelectedLicenses = [this.apacheLicense, this.mitLicense];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.apacheLicense, this.mitLicense]));
+                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.apacheLicense.Id, this.mitLicense.Id]));
+            }
+
+            this.viewModel.SelectedLicenses = null!;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.SelectedLicenses, Is.Null);
+                Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.Empty);
             }
         }
 

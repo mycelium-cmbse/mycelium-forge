@@ -75,8 +75,10 @@ namespace Mycelium.Forge.Tests.Components.Common
             var emptyBadgesComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, []));
             var nullCustomEmptyComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, null!).Add(x => x.EmptyText, "Unspecified"));
             var populatedComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, [this.apacheLicense, this.mitLicense, this.proprietaryLicense]).Add(x => x.ContainerClass, "custom-license-container"));
+            var linkedComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, [this.apacheLicense, this.mitLicense, this.proprietaryLicense]).Add(x => x.HrefSelector, license => $"/licenses/{license.SpdxIdentifier}"));
 
             var badges = populatedComponent.FindComponents<BbBadge>();
+            var links = linkedComponent.FindAll("a");
 
             using (Assert.EnterMultipleScope())
             {
@@ -85,12 +87,20 @@ namespace Mycelium.Forge.Tests.Components.Common
                 Assert.That(nullCustomEmptyComponent.Markup, Does.Contain("Unspecified"));
                 Assert.That(populatedComponent.Find("div").ClassName, Is.EqualTo("custom-license-container"));
                 Assert.That(badges, Has.Count.EqualTo(3));
+                Assert.That(populatedComponent.FindComponents<BbButton>(), Has.Count.EqualTo(3));
                 Assert.That(populatedComponent.Markup, Does.Contain("Apache-2.0"));
                 Assert.That(populatedComponent.Markup, Does.Contain("MIT"));
                 Assert.That(populatedComponent.Markup, Does.Contain("Proprietary"));
                 Assert.That(populatedComponent.Markup, Does.Contain("View Apache-2.0 license text"));
                 Assert.That(populatedComponent.Markup, Does.Contain("View MIT license text"));
                 Assert.That(populatedComponent.Markup, Does.Contain("View Proprietary license text"));
+                Assert.That(linkedComponent.FindComponents<BbButton>(), Is.Empty);
+                Assert.That(linkedComponent.FindComponents<BbBadge>(), Has.Count.EqualTo(3));
+                Assert.That(links, Has.Count.EqualTo(3));
+                Assert.That(links[0].GetAttribute("href"), Is.EqualTo("/licenses/Apache-2.0"));
+                Assert.That(links[0].GetAttribute("title"), Is.EqualTo("View Apache-2.0 license text"));
+                Assert.That(links[1].GetAttribute("href"), Is.EqualTo("/licenses/MIT"));
+                Assert.That(links[2].GetAttribute("href"), Is.EqualTo("/licenses/Proprietary"));
             }
         }
 

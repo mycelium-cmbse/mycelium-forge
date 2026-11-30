@@ -40,5 +40,12 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         {
             this.RuleFor(x => x.SpdxIdentifier).Matches(SpdxIdentifierFormatRegex()).WithMessage("SPDX identifier must start with an alphanumeric character and contain only ASCII letters, digits, dots, and hyphens.");
         }
+
+        /// <summary>
+        /// Suppresses the inherited <see cref="INamespace.ShortName" /> format rule because <see cref="ILicense.SpdxIdentifier" /> redefines it.
+        /// </summary>
+        protected override void AddShortNameValidation()
+        {
+        }
     }
 }
