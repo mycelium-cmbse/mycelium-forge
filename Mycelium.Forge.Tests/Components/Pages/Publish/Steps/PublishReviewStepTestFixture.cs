@@ -223,8 +223,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 
             this.packageVersion.Readme = "# Review Title\n\nSome **bold** text.";
             var populatedStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
-            var collapsible = populatedStep.FindComponents<BbCollapsible>().FirstOrDefault();
-            var markdown = populatedStep.FindComponents<ForgeMarkdown>().FirstOrDefault();
+            var collapsible = populatedStep.FindComponents<BbCollapsible>()[0];
+            var markdown = populatedStep.FindComponents<ForgeMarkdown>()[0];
 
             using (Assert.EnterMultipleScope())
             {

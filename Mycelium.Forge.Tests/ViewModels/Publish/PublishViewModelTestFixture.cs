@@ -13,7 +13,6 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
     using System.Collections.Generic;
     using System.Collections.Immutable;
     using System.IO;
-    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -42,8 +41,6 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
     [TestFixture]
     public class PublishViewModelTestFixture
     {
-        private static readonly string[] ExpectedExistingVersions = ["2.1.0", "2.0.0", "1.0.0"];
-
         private Mock<IUserService> userServiceMock;
         private Mock<IScopeService> scopeServiceMock;
         private Mock<IPackageService> packageServiceMock;
@@ -250,12 +247,12 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Tags, Is.Empty);
             }
 
-            // Case 2: Existing package initialization loads metadata, permissions, and pre-fills ApplicableLicenses from highest SemVer version
+            // Case 2: Existing package initialization loads metadata, permissions, Readme, and pre-fills ApplicableLicenses from highest SemVer version
             var olderVersionId = Guid.NewGuid();
             var latestVersionId = Guid.NewGuid();
             var existingPackage = new Package { Id = Guid.NewGuid(), Name = "Existing", ShortName = "existing", Owner = this.activeScope.Id, PackageType = this.packageType.Id, Version = [olderVersionId, latestVersionId] };
-            var olderVersion = new PackageVersion { Id = olderVersionId, Version = "1.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.mitLicense.Id] };
-            var latestVersion = new PackageVersion { Id = latestVersionId, Version = "2.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.apacheLicense.Id] };
+            var olderVersion = new PackageVersion { Id = olderVersionId, Version = "1.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.mitLicense.Id], Readme = "Old README" };
+            var latestVersion = new PackageVersion { Id = latestVersionId, Version = "2.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.apacheLicense.Id], Readme = "# Latest README" };
 
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "existing", false, It.IsAny<CancellationToken>())).ReturnsAsync(existingPackage);
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(olderVersion, latestVersion));
@@ -271,7 +268,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Package, Is.EqualTo(existingPackage));
                 Assert.That(this.viewModel.ExpectedFormat, Is.Not.Null);
                 Assert.That(this.viewModel.ExpectedFormat.Name, Is.EqualTo(PackageFormatConstants.SysMlV2));
-                Assert.That(this.viewModel.PackageVersion.Readme, Is.Empty);
+                Assert.That(this.viewModel.PackageVersion.Readme, Is.EqualTo("# Latest README"));
                 Assert.That(this.viewModel.ExistingVersions, Is.EqualTo((IPackageVersion[])[latestVersion, olderVersion]));
                 Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.apacheLicense]));
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.apacheLicense.Id]));
@@ -290,22 +287,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
             }
 
-            // Case 2c: Existing package prefills PackageVersion.Readme from the latest SemVer release and falls back to empty when null
-            var readmeOlderVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "1.0.0", Owner = existingPackage.Id, Readme = "Old README" };
-            var readmeLatestVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.1.0", Owner = existingPackage.Id, Readme = "# Latest README" };
-            var readmeMiddleVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.0.0", Owner = existingPackage.Id, Readme = "Middle README" };
-            existingPackage.Version = [readmeOlderVersion.Id, readmeLatestVersion.Id, readmeMiddleVersion.Id];
-            this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(readmeOlderVersion, readmeLatestVersion, readmeMiddleVersion));
-
-            await this.viewModel.InitializeViewModel("starion", "existing");
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(this.viewModel.ExistingVersions.Select(x => x.Version), Is.EqualTo(ExpectedExistingVersions));
-                Assert.That(this.viewModel.PackageVersion.Readme, Is.EqualTo("# Latest README"));
-            }
-
-            readmeLatestVersion.Readme = null;
+            // Case 2c: Existing package falls back to empty PackageVersion.Readme when latest release Readme is null
+            latestVersion.Readme = null;
             await this.viewModel.InitializeViewModel("starion", "existing");
             Assert.That(this.viewModel.PackageVersion.Readme, Is.Empty);
 

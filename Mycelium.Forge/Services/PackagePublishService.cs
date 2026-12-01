@@ -298,7 +298,7 @@ namespace Mycelium.Forge.Services
             {
                 var sourceValue = accessor.Get(sourcePackage);
 
-                if (AreNormalizedStringsEqual(accessor.Get(initialPackage), sourceValue) || 
+                if (AreNormalizedStringsEqual(accessor.Get(initialPackage), sourceValue) ||
                     AreNormalizedStringsEqual(accessor.Get(targetPackage), sourceValue))
                 {
                     continue;
