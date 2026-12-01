@@ -17,6 +17,8 @@ namespace Mycelium.Forge.Tests.TestHelpers
 
     using Microsoft.AspNetCore.Components;
 
+    using Mycelium.Forge.Common;
+
     /// <summary>
     /// Provides helper extension methods for querying rendered Blazor components in tests.
     /// </summary>
@@ -45,6 +47,7 @@ namespace Mycelium.Forge.Tests.TestHelpers
                 BbButton { AdditionalAttributes: not null } button => button.AdditionalAttributes,
                 BbBadge { AdditionalAttributes: not null } badge => badge.AdditionalAttributes,
                 BbDropdownMenuItem { AdditionalAttributes: not null } menuItem => menuItem.AdditionalAttributes,
+                BbMultiSelect<ILicense> { AdditionalAttributes: not null } licenseMultiSelect => licenseMultiSelect.AdditionalAttributes,
                 _ => ImmutableDictionary<string, object>.Empty
             };
         }

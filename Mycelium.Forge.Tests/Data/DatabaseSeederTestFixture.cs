@@ -47,6 +47,7 @@ namespace Mycelium.Forge.Tests.Data
         private Mock<IForgeService> forgeServiceMock;
         private Mock<ICountryService> countryServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<ILicenseService> licenseServiceMock;
         private Mock<IAccountService> accountServiceMock;
         private Mock<IOrganizationService> organizationServiceMock;
         private Mock<IOrganizationInvitationService> organizationInvitationServiceMock;
@@ -69,6 +70,7 @@ namespace Mycelium.Forge.Tests.Data
             this.forgeServiceMock = new Mock<IForgeService>();
             this.countryServiceMock = new Mock<ICountryService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.licenseServiceMock = new Mock<ILicenseService>();
             this.accountServiceMock = new Mock<IAccountService>();
             this.organizationServiceMock = new Mock<IOrganizationService>();
             this.organizationInvitationServiceMock = new Mock<IOrganizationInvitationService>();
@@ -112,6 +114,9 @@ namespace Mycelium.Forge.Tests.Data
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<IPackageType>.Empty);
             this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<ILicense>.Empty);
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.organizationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.organizationInvitationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
@@ -122,7 +127,7 @@ namespace Mycelium.Forge.Tests.Data
 
             this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", true));
 
-            this.databaseSeeder = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.artifactStoreMock.Object);
+            this.databaseSeeder = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.artifactStoreMock.Object);
         }
 
         [Test]
@@ -169,23 +174,25 @@ namespace Mycelium.Forge.Tests.Data
         [Test]
         public void VerifyConstructor()
         {
-            Assert.That(() => new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions), Throws.Nothing);
+            Assert.That(() => new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions), Throws.Nothing);
         }
 
         [Test]
         public async Task VerifySeedAsync()
         {
-            // Case 1: Fresh database creates baseline Forge, bootstrap admin Account, Countries, and PackageTypes without reset or dev entities
+            // Case 1: Fresh database creates baseline Forge, bootstrap admin Account, Countries, PackageTypes, and Licenses without reset or dev entities
             List<IForge> createdForges = [];
             List<IAccount> createdAccounts = [];
             List<ICountry> createdCountries = [];
             List<IPackageType> createdPackageTypes = [];
+            List<ILicense> createdLicenses = [];
             IUserContext? capturedUserContext = null;
 
             this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((context, _, items, _) => { capturedUserContext = context; createdForges.AddRange(items); }).ReturnsAsync(Result.Created);
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IAccount>, CancellationToken>((_, _, items, _) => createdAccounts.AddRange(items)).ReturnsAsync(Result.Created);
             this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ICountry>, CancellationToken>((_, _, items, _) => createdCountries.AddRange(items)).ReturnsAsync(Result.Created);
             this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IPackageType>, CancellationToken>((_, _, items, _) => createdPackageTypes.AddRange(items)).ReturnsAsync(Result.Created);
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ILicense>, CancellationToken>((_, _, items, _) => createdLicenses.AddRange(items)).ReturnsAsync(Result.Created);
 
             var freshResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
 
@@ -203,6 +210,8 @@ namespace Mycelium.Forge.Tests.Data
                 this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
                 this.packageTypeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
                 this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.licenseServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>()), Times.Once);
                 Assert.That(createdForges, Has.Count.EqualTo(1));
                 Assert.That(createdForges[0].Id, Is.Not.EqualTo(Guid.Empty));
                 Assert.That(createdAccounts, Has.Count.EqualTo(1));
@@ -216,6 +225,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(createdCountries.All(country => country.Owner == createdForges[0].Id), Is.True);
                 Assert.That(createdPackageTypes, Has.Count.EqualTo(SeedData.PackageTypes.Count));
                 Assert.That(createdPackageTypes.All(packageType => packageType.Owner == createdForges[0].Id), Is.True);
+                Assert.That(createdLicenses, Has.Count.EqualTo(SeedData.Licenses.Count));
                 this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.databaseSourceMock.Verify(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -229,18 +239,20 @@ namespace Mycelium.Forge.Tests.Data
                 this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAPIKey>>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
-            // Case 2: Repeat run with existing Forge, partial Country rows, and complete PackageType rows reuses Forge Id and skips duplicates
+            // Case 2: Repeat run with existing Forge, partial Country rows, complete PackageType rows, and complete License rows reuses Forge Id and skips duplicates
             this.ClearInvocations();
             var existingForgeId = Guid.NewGuid();
             var existingForge = new Forge { Id = existingForgeId, Name = "Existing Forge", ShortName = "forge" };
             var existingCountries = ImmutableList.Create<ICountry>(SeedData.Countries[0], SeedData.Countries[1]);
             var existingPackageTypes = ImmutableList.CreateRange<IPackageType>(SeedData.PackageTypes);
+            var existingLicenses = ImmutableList.CreateRange<ILicense>(SeedData.Licenses);
             List<ICountry> addedCountries = [];
 
             this.forgeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList.Create<IForge>(existingForge));
             this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingCountries);
             this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ICountry>, CancellationToken>((_, _, items, _) => addedCountries.AddRange(items)).ReturnsAsync(Result.Created);
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingPackageTypes);
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingLicenses);
 
             var repeatPartialResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
 
@@ -253,24 +265,30 @@ namespace Mycelium.Forge.Tests.Data
                 this.accountServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
                 this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
                 Assert.That(addedCountries, Has.Count.EqualTo(SeedData.Countries.Count - 2));
                 Assert.That(addedCountries.Exists(c => c.Alpha2Code == SeedData.Countries[0].Alpha2Code || c.Alpha2Code == SeedData.Countries[1].Alpha2Code), Is.False);
                 Assert.That(addedCountries.All(c => c.Owner == existingForgeId), Is.True);
             }
 
-            // Case 2b: Case-insensitive deduplication skips lowercase existing Alpha2Code and PackageType.Name while seeding partial PackageTypes
+            // Case 2b: Case-insensitive deduplication skips lowercase existing Alpha2Code, PackageType.Name, and License.SpdxIdentifier while seeding partial PackageTypes and Licenses
             this.ClearInvocations();
             addedCountries.Clear();
             List<IPackageType> addedPackageTypes = [];
+            List<ILicense> addedLicenses = [];
             var lowerCountry = new Country { Id = Guid.NewGuid(), Owner = existingForgeId, Alpha2Code = SeedData.Countries[0].Alpha2Code.ToLowerInvariant(), Alpha3Code = SeedData.Countries[0].Alpha3Code, NumericCode = SeedData.Countries[0].NumericCode, Name = SeedData.Countries[0].Name };
             var caseInsensitiveCountries = ImmutableList.CreateRange<ICountry>(new ICountry[] { lowerCountry }.Concat(SeedData.Countries.Skip(2)));
             var lowerPackageType = new PackageType { Id = Guid.NewGuid(), Owner = existingForgeId, Name = SeedData.PackageTypes[0].Name.ToLowerInvariant(), Description = SeedData.PackageTypes[0].Description };
             var partialPackageTypes = ImmutableList.Create<IPackageType>(lowerPackageType);
+            var lowerLicense = new License { Id = Guid.NewGuid(), Name = SeedData.Licenses[0].Name, SpdxIdentifier = SeedData.Licenses[0].SpdxIdentifier.ToLowerInvariant(), LicenseText = SeedData.Licenses[0].LicenseText };
+            var partialLicenses = ImmutableList.Create<ILicense>(lowerLicense);
 
             this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(caseInsensitiveCountries);
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(partialPackageTypes);
             this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IPackageType>, CancellationToken>((_, _, items, _) => addedPackageTypes.AddRange(items)).ReturnsAsync(Result.Created);
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(partialLicenses);
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ILicense>, CancellationToken>((_, _, items, _) => addedLicenses.AddRange(items)).ReturnsAsync(Result.Created);
 
             var caseInsensitiveResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
 
@@ -286,12 +304,15 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(addedPackageTypes.Exists(packageType => packageType.Name == PackageFormatConstants.Cdp4Comet), Is.True);
                 Assert.That(addedPackageTypes.Exists(packageType => packageType.Name == PackageFormatConstants.Capella), Is.True);
                 Assert.That(addedPackageTypes.All(packageType => packageType.Owner == existingForgeId), Is.True);
+                Assert.That(addedLicenses, Has.Count.EqualTo(SeedData.Licenses.Count - 1));
+                Assert.That(addedLicenses.Exists(license => string.Equals(license.SpdxIdentifier, SeedData.Licenses[0].SpdxIdentifier, StringComparison.OrdinalIgnoreCase)), Is.False);
             }
 
-            // Case 3: Repeat run when all Countries and PackageTypes already exist skips all writes
+            // Case 3: Repeat run when all Countries, PackageTypes, and Licenses already exist skips all writes
             this.ClearInvocations();
             this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList.CreateRange<ICountry>(SeedData.Countries));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingPackageTypes);
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingLicenses);
 
             var repeatCompleteResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
 
@@ -301,6 +322,7 @@ namespace Mycelium.Forge.Tests.Data
                 this.AssertTransactionResult(true);
                 this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
             // Case 4: Failure and exception paths return false and return ErrorOr error to trigger transaction rollback
@@ -345,7 +367,19 @@ namespace Mycelium.Forge.Tests.Data
             Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
             this.AssertTransactionResult(false);
 
+            this.lastTransactionResult = null;
             this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(Error.Failure(description: "Failed to read licenses"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+            this.AssertTransactionResult(false);
+
+            this.lastTransactionResult = null;
+            this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<ILicense>.Empty);
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create licenses"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+            this.AssertTransactionResult(false);
+
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
             Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
 
@@ -382,6 +416,7 @@ namespace Mycelium.Forge.Tests.Data
                 this.forgeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IForge>>(forges => forges.First().Id == SeedData.Forge.Id), It.IsAny<CancellationToken>()), Times.Once);
                 this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.Countries, It.IsAny<CancellationToken>()), Times.Once);
                 this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.PackageTypes, It.IsAny<CancellationToken>()), Times.Once);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.Licenses, It.IsAny<CancellationToken>()), Times.Once);
                 this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.Accounts, It.IsAny<CancellationToken>()), Times.Once);
                 this.organizationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.Organizations, It.IsAny<CancellationToken>()), Times.Once);
                 this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, SeedData.RegisAccount.Id, SeedData.RegisAccount.ShortName)), It.IsAny<NpgsqlTransaction>(), SeedData.OrganizationInvitations, It.IsAny<CancellationToken>()), Times.Once);
@@ -410,6 +445,12 @@ namespace Mycelium.Forge.Tests.Data
             // Case 5: Dev entity failure returns ErrorOr error and exception returns false
             this.lastTransactionResult = null;
             this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create licenses"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
+            this.AssertTransactionResult(false);
+
+            this.lastTransactionResult = null;
+            this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create dev accounts"));
             Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
             this.AssertTransactionResult(false);
@@ -429,7 +470,7 @@ namespace Mycelium.Forge.Tests.Data
             // Case 7: Null artifact store returns false in SeedDevAsync while still allowing baseline SeedAsync
             this.SetupExecuteInTransaction();
             this.lastTransactionResult = null;
-            var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions);
+            var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions);
 
             using (Assert.EnterMultipleScope())
             {
@@ -475,6 +516,7 @@ namespace Mycelium.Forge.Tests.Data
             this.forgeServiceMock.Invocations.Clear();
             this.countryServiceMock.Invocations.Clear();
             this.packageTypeServiceMock.Invocations.Clear();
+            this.licenseServiceMock.Invocations.Clear();
             this.accountServiceMock.Invocations.Clear();
             this.organizationServiceMock.Invocations.Clear();
             this.organizationInvitationServiceMock.Invocations.Clear();

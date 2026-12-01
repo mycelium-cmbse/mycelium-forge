@@ -74,6 +74,11 @@ namespace Mycelium.Forge.Data
         private readonly IForgeService forgeService;
 
         /// <summary>
+        /// The domain service for <see cref="ILicense" /> entities.
+        /// </summary>
+        private readonly ILicenseService licenseService;
+
+        /// <summary>
         /// The logger for diagnostic messages.
         /// </summary>
         private readonly ILogger<DatabaseSeeder> logger;
@@ -114,6 +119,7 @@ namespace Mycelium.Forge.Data
         /// <param name="forgeService">The domain service for <see cref="IForge" /> entities.</param>
         /// <param name="countryService">The domain service for <see cref="ICountry" /> entities.</param>
         /// <param name="packageTypeService">The domain service for <see cref="IPackageType" /> entities.</param>
+        /// <param name="licenseService">The domain service for <see cref="ILicense" /> entities.</param>
         /// <param name="accountService">The domain service for <see cref="IAccount" /> entities.</param>
         /// <param name="organizationService">The domain service for <see cref="IOrganization" /> entities.</param>
         /// <param name="organizationInvitationService">The domain service for <see cref="IOrganizationInvitation" /> entities.</param>
@@ -127,11 +133,12 @@ namespace Mycelium.Forge.Data
         /// <param name="databaseSource">The database connection provider.</param>
         /// <param name="bootstrapAdminOptions">The bootstrap administrator configuration options.</param>
         /// <param name="artifactStore">The optional artifact storage service for seed archive blobs.</param>
-        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, IArtifactStore artifactStore = null)
+        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, IArtifactStore artifactStore = null)
         {
             ArgumentNullException.ThrowIfNull(forgeService);
             ArgumentNullException.ThrowIfNull(countryService);
             ArgumentNullException.ThrowIfNull(packageTypeService);
+            ArgumentNullException.ThrowIfNull(licenseService);
             ArgumentNullException.ThrowIfNull(accountService);
             ArgumentNullException.ThrowIfNull(organizationService);
             ArgumentNullException.ThrowIfNull(organizationInvitationService);
@@ -148,6 +155,7 @@ namespace Mycelium.Forge.Data
             this.forgeService = forgeService;
             this.countryService = countryService;
             this.packageTypeService = packageTypeService;
+            this.licenseService = licenseService;
             this.accountService = accountService;
             this.organizationService = organizationService;
             this.organizationInvitationService = organizationInvitationService;
@@ -240,7 +248,7 @@ namespace Mycelium.Forge.Data
         /// <returns>A task resolving to <see langword="true" /> if the transaction succeeded; otherwise <see langword="false" />.</returns>
         private async Task<bool> RunInTransactionAsync(Func<NpgsqlTransaction, Task<bool>> operation, CancellationToken cancellationToken)
         {
-            var seedingResult = await this.databaseSource.ExecuteInTransactionAsync<bool>(transaction => this.ExecuteDeferredOperationAsync(transaction, operation, cancellationToken), cancellationToken);
+            var seedingResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.ExecuteDeferredOperationAsync(transaction, operation, cancellationToken), cancellationToken);
             return seedingResult is { IsError: false, Value: true };
         }
 
@@ -264,7 +272,8 @@ namespace Mycelium.Forge.Data
 
         /// <summary>
         /// Idempotently seeds the baseline <see cref="Forge" />, bootstrap administrator <see cref="Account" />,
-        /// <see cref="Country" /> reference entries, and <see cref="PackageType" /> reference entries within an active transaction.
+        /// <see cref="Country" /> reference entries, <see cref="PackageType" /> reference entries, and
+        /// <see cref="License" /> reference entries within an active transaction.
         /// </summary>
         /// <param name="systemUserContext">The system user context with installation administrator roles.</param>
         /// <param name="transaction">The active database transaction.</param>
@@ -299,7 +308,8 @@ namespace Mycelium.Forge.Data
             }
 
             return await this.SeedMissingAsync(systemUserContext, transaction, this.countryService, SeedData.CreateCountries(forgeId), country => country.Alpha2Code, cancellationToken) &&
-                   await this.SeedMissingAsync(systemUserContext, transaction, this.packageTypeService, SeedData.CreatePackageTypes(forgeId), packageType => packageType.Name, cancellationToken);
+                   await this.SeedMissingAsync(systemUserContext, transaction, this.packageTypeService, SeedData.CreatePackageTypes(forgeId), packageType => packageType.Name, cancellationToken) &&
+                   await this.SeedMissingAsync(systemUserContext, transaction, this.licenseService, SeedData.Licenses, license => license.SpdxIdentifier, cancellationToken);
         }
 
         /// <summary>
@@ -314,6 +324,7 @@ namespace Mycelium.Forge.Data
             return await this.SeedThing(userContext, transaction, this.forgeService, [SeedData.Forge], cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.countryService, SeedData.Countries, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageTypeService, SeedData.PackageTypes, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.licenseService, SeedData.Licenses, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.accountService, SeedData.Accounts, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationService, SeedData.Organizations, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationInvitationService, SeedData.OrganizationInvitations, cancellationToken) &&
