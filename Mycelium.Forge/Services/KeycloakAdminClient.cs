@@ -32,6 +32,11 @@ namespace Mycelium.Forge.Services
         public const string SyncFailedErrorCode = "Keycloak.SyncFailed";
 
         /// <summary>
+        /// The endpoint template used when logging failures for single-user Keycloak requests.
+        /// </summary>
+        private const string UserByIdEndpoint = "users/{id}";
+
+        /// <summary>
         /// The injected <see cref="HttpClient" /> used to communicate with Keycloak.
         /// </summary>
         private readonly HttpClient httpClient;
@@ -84,7 +89,7 @@ namespace Mycelium.Forge.Services
             {
                 var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
                 using var getResponse = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
-                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, "users/{id}");
+                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, UserByIdEndpoint);
 
                 if (getStatusResult.IsError)
                 {
@@ -105,7 +110,7 @@ namespace Mycelium.Forge.Services
                 using var content = JsonContent.Create(user);
                 using var putResponse = await this.SendAuthenticatedAsync(HttpMethod.Put, requestUri, accessToken, content, cancellationToken);
 
-                return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, "users/{id}");
+                return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, UserByIdEndpoint);
             }, "update Keycloak user", cancellationToken);
         }
 
@@ -135,7 +140,7 @@ namespace Mycelium.Forge.Services
                     return false;
                 }
 
-                var statusResult = this.EnsureSuccessStatus(response, HttpMethod.Get, "users/{id}");
+                var statusResult = this.EnsureSuccessStatus(response, HttpMethod.Get, UserByIdEndpoint);
                 return statusResult.Errors;
             }, "check Keycloak user existence", cancellationToken);
         }
@@ -300,7 +305,7 @@ namespace Mycelium.Forge.Services
             var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
             using var response = await this.SendAuthenticatedAsync(HttpMethod.Delete, requestUri, accessToken, null, cancellationToken);
 
-            return this.EnsureSuccessStatus(response, HttpMethod.Delete, "users/{id}");
+            return this.EnsureSuccessStatus(response, HttpMethod.Delete, UserByIdEndpoint);
         }
 
         /// <summary>

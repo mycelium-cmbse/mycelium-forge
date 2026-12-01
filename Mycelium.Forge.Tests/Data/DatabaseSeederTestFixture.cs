@@ -439,21 +439,33 @@ namespace Mycelium.Forge.Tests.Data
             this.lastTransactionResult = null;
             this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", false));
             this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create root Forge"));
-            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
-            this.AssertTransactionResult(false);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
+                this.AssertTransactionResult(false);
+            }
 
             // Case 5: Dev entity failure returns ErrorOr error and exception returns false
             this.lastTransactionResult = null;
             this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create licenses"));
-            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
-            this.AssertTransactionResult(false);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
+                this.AssertTransactionResult(false);
+            }
 
             this.lastTransactionResult = null;
             this.licenseServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create dev accounts"));
-            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
-            this.AssertTransactionResult(false);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
+                this.AssertTransactionResult(false);
+            }
 
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.packageServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("Simulated unexpected exception during package seeding"));

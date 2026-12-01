@@ -197,7 +197,7 @@ namespace Mycelium.Forge.Data
         /// A task resolving to <see langword="true" /> if import and role assignment succeeded; otherwise
         /// <see langword="false" />.
         /// </returns>
-        private async Task<bool> ImportUsersAsync(IReadOnlyList<(IAccount Account, string Password, string[] Roles)> accountsToSeed, bool overwriteExisting, CancellationToken cancellationToken)
+        private async Task<bool> ImportUsersAsync(List<(IAccount Account, string Password, string[] Roles)> accountsToSeed, bool overwriteExisting, CancellationToken cancellationToken)
         {
             var createdTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var users = accountsToSeed.Select(item => CreateKeycloakUserPayload(item.Account, item.Password, item.Roles, createdTimestamp));

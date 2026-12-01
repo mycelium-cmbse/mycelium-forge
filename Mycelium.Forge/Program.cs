@@ -233,7 +233,7 @@ namespace Mycelium.Forge
         /// <see langword="false" /> to execute idempotent baseline seeding.
         /// </param>
         /// <returns>A task resolving to <c>0</c> if seeding succeeded; otherwise <c>1</c>.</returns>
-        private static async Task<int> RunSeedAsync(string[] args, bool isDevelopmentSeed)
+        public static async Task<int> RunSeedAsync(string[] args, bool isDevelopmentSeed)
         {
             var hostBuilder = Host.CreateDefaultBuilder(args)
                 .UseEnvironment(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development")

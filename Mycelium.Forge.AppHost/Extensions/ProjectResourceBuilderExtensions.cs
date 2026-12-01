@@ -71,7 +71,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production");
                 }
 
-                return project.PublishAsDockerComposeService((_, service) => { service.DependsOn[AppHostConstants.Postgres].Condition = "service_healthy"; });
+                return project.PublishAsDockerComposeService((_, service) => { service.DependsOn[AppHostConstants.Postgres].Condition = ServiceConditionConstants.ServiceHealthy; });
             }
 
             /// <summary>
@@ -90,17 +90,17 @@ namespace Mycelium.Forge.AppHost.Extensions
                 {
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
                     {
-                        Condition = "service_completed_successfully"
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
                     };
 
                     service.DependsOn[AppHostConstants.Postgres] = new ServiceDependency
                     {
-                        Condition = "service_healthy"
+                        Condition = ServiceConditionConstants.ServiceHealthy
                     };
 
                     service.DependsOn[AppHostConstants.Keycloak] = new ServiceDependency
                     {
-                        Condition = "service_healthy"
+                        Condition = ServiceConditionConstants.ServiceHealthy
                     };
                 });
             }
@@ -161,16 +161,16 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
                     {
-                        Condition = "service_completed_successfully"
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
                     };
 
                     service.DependsOn[AppHostConstants.Seeder] = new ServiceDependency
                     {
-                        Condition = "service_completed_successfully"
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
                     };
 
-                    service.DependsOn[AppHostConstants.Garage].Condition = "service_healthy";
-                    service.DependsOn[AppHostConstants.Keycloak].Condition = "service_healthy";
+                    service.DependsOn[AppHostConstants.Garage].Condition = ServiceConditionConstants.ServiceHealthy;
+                    service.DependsOn[AppHostConstants.Keycloak].Condition = ServiceConditionConstants.ServiceHealthy;
                 });
             }
         }

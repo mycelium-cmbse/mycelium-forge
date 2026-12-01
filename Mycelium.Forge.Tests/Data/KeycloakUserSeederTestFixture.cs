@@ -215,7 +215,7 @@ namespace Mycelium.Forge.Tests.Data
             Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
         }
 
-        private static void AssertUserPayload(JsonElement payload, IAccount account, string expectedPassword, IEnumerable<string> expectedRoles)
+        private static void AssertUserPayload(JsonElement payload, Account account, string expectedPassword, IEnumerable<string> expectedRoles)
         {
             var (expectedFirstName, expectedLastName) = account.Name.SplitFullName();
             var credentials = payload.GetProperty("credentials").EnumerateArray().ToList();
