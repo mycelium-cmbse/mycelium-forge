@@ -20,11 +20,12 @@ namespace Mycelium.Forge.ViewModels.Publish
     using Mycelium.Forge.Dal.Services;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Extractors.Models;
-    using Mycelium.Forge.Extractors.Models.EcssC3;
     using Mycelium.Forge.Extractors.Models.Kpar;
     using Mycelium.Forge.Models.Publish;
     using Mycelium.Forge.Models.Validation;
     using Mycelium.Forge.Services;
+
+    using ReactiveUI;
 
     /// <summary>
     /// Provides view model state and operations for the Mycelium Forge package publishing wizard page.
@@ -40,6 +41,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// The (injected) <see cref="IFileUploadStagingService" /> upload staging service.
         /// </summary>
         private readonly IFileUploadStagingService fileUploadStagingService;
+
+        /// <summary>
+        /// The (injected) <see cref="ILicenseService" /> domain service.
+        /// </summary>
+        private readonly ILicenseService licenseService;
 
         /// <summary>
         /// The (injected) <see cref="IMemoryCache" /> cache instance used for invalidating cached package details.
@@ -109,25 +115,29 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="licenseService">The (injected) <see cref="ILicenseService" />.</param>
         /// <param name="databaseSource">The (injected) <see cref="IDatabaseSource" />.</param>
         /// <param name="fileUploadStagingService">The (injected) <see cref="IFileUploadStagingService" />.</param>
         /// <param name="packagePublishService">The (injected) <see cref="IPackagePublishService" />.</param>
         /// <param name="packageVersionPermissionService">The (injected) <see cref="IPackageVersionPermissionService" />.</param>
         /// <param name="packagePermissionService">The (injected) <see cref="IPackagePermissionService" />.</param>
         /// <param name="memoryCache">The (injected) <see cref="IMemoryCache" />.</param>
-        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService, IPackageVersionPermissionService packageVersionPermissionService, IPackagePermissionService packagePermissionService, IMemoryCache memoryCache)
+        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService, IPackageVersionPermissionService packageVersionPermissionService, IPackagePermissionService packagePermissionService, IMemoryCache memoryCache)
         {
             this.userService = userService;
             this.scopeService = scopeService;
             this.packageService = packageService;
             this.packageVersionService = packageVersionService;
             this.packageTypeService = packageTypeService;
+            this.licenseService = licenseService;
             this.databaseSource = databaseSource;
             this.fileUploadStagingService = fileUploadStagingService;
             this.packagePublishService = packagePublishService;
             this.packageVersionPermissionService = packageVersionPermissionService;
             this.packagePermissionService = packagePermissionService;
             this.memoryCache = memoryCache;
+
+            this.Disposables.Add(this.WhenAnyValue(x => x.SelectedLicenses).Subscribe(this.SyncApplicableLicenses));
         }
 
         /// <summary>
@@ -178,9 +188,9 @@ namespace Mycelium.Forge.ViewModels.Publish
         public bool CanUpdateExistingPackage { get; private set; } = true;
 
         /// <summary>
-        /// Gets the list of previously published version strings for the existing package.
+        /// Gets the list of previously published versions for the existing package, ordered from newest to oldest.
         /// </summary>
-        public IReadOnlyList<string> ExistingVersions { get; private set; } = [];
+        public IReadOnlyList<IPackageVersion> ExistingVersions { get; private set; } = [];
 
         /// <summary>
         /// Gets or sets the list of pre-publishing validation rule evaluation results.
@@ -198,9 +208,18 @@ namespace Mycelium.Forge.ViewModels.Publish
         public bool IsPublishing { get; set; }
 
         /// <summary>
-        /// Gets or sets the temporary SPDX license identifier for the package being published.
+        /// Gets the closed set of supported licenses available for selection.
         /// </summary>
-        public string License { get; set; } = string.Empty;
+        public IReadOnlyList<ILicense> AvailableLicenses { get; private set; } = [];
+
+        /// <summary>
+        /// Gets or sets the selected applicable licenses for the package version being published.
+        /// </summary>
+        public IReadOnlyList<ILicense> SelectedLicenses
+        {
+            get;
+            set => this.RaiseAndSetIfChanged(ref field, value);
+        } = [];
 
         /// <summary>
         /// Gets or sets the temporary collection of tags associated with the package being published.
@@ -272,7 +291,8 @@ namespace Mycelium.Forge.ViewModels.Publish
             }
 
             var packageVersions = await this.packageVersionService.ReadOrEmpty(this.userContext, this.Package.Version);
-            this.ExistingVersions = [.. packageVersions.Select(x => x.Version).OrderDescending(SemanticVersionComparer.Instance)];
+            this.ExistingVersions = [.. packageVersions.OrderByDescending(x => x.Version, SemanticVersionComparer.Instance)];
+            this.SelectedLicenses = this.ResolveExistingVersionLicenses();
 
             var latestVersion = packageVersions.OrderByDescending(x => x.Version, SemanticVersionComparer.Instance).FirstOrDefault();
             this.PackageVersion.Readme = latestVersion?.Readme ?? string.Empty;
@@ -311,18 +331,14 @@ namespace Mycelium.Forge.ViewModels.Publish
             if (extractResult.IsError)
             {
                 this.Dependencies = [];
-                this.License = string.Empty;
                 this.Tags = [];
+                this.ResetManifestDerivedLicenses();
                 await this.Validate(extractResult.Errors);
                 return false;
             }
 
             this.Dependencies = extractResult.Value.GetDependencies();
-
-            if (!this.IsExistingPackage)
-            {
-                this.ApplyManifestMetadata(extractResult.Value);
-            }
+            this.ApplyManifestMetadata(extractResult.Value);
 
             return true;
         }
@@ -339,7 +355,8 @@ namespace Mycelium.Forge.ViewModels.Publish
         {
             this.ValidationChecks.Clear();
 
-            var checks = await this.packagePublishService.ValidateReleaseAsync(this.userContext, this.SelectedScope, this.Package, this.PackageVersion, this.IsExistingPackage, this.ExistingVersions, beforeValidationErrors);
+            IReadOnlyList<string> existingVersionStrings = [.. this.ExistingVersions.Select(x => x.Version)];
+            var checks = await this.packagePublishService.ValidateReleaseAsync(this.userContext, this.SelectedScope, this.Package, this.PackageVersion, this.IsExistingPackage, existingVersionStrings, beforeValidationErrors);
 
             this.ValidationChecks.AddRange(checks);
         }
@@ -361,7 +378,8 @@ namespace Mycelium.Forge.ViewModels.Publish
                 }
 
                 await using var stagedStream = this.fileUploadStagingService.OpenStagedFile(this.StagedArtefact.StagingToken);
-                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, this.initialPackage, this.ExistingVersions, token);
+                IReadOnlyList<string> existingVersionStrings = [.. this.ExistingVersions.Select(x => x.Version)];
+                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, this.initialPackage, existingVersionStrings, token);
 
                 if (!result.IsError)
                 {
@@ -408,31 +426,6 @@ namespace Mycelium.Forge.ViewModels.Publish
         }
 
         /// <summary>
-        /// Maps the license and tags declared by the extracted manifest onto the package being published.
-        /// </summary>
-        /// <param name="manifest">The extracted artefact manifest.</param>
-        private void ApplyManifestMetadata(IArtifactManifest manifest)
-        {
-            switch (manifest)
-            {
-                case KparManifest kpar:
-                    this.License = kpar.License;
-                    this.Tags = kpar.Topics ?? [];
-                    break;
-
-                case EcssC3Manifest ecss:
-                    this.License = ecss.Copyright;
-                    this.Tags = [];
-                    break;
-
-                default:
-                    this.License = string.Empty;
-                    this.Tags = [];
-                    break;
-            }
-        }
-
-        /// <summary>
         /// Initializes the user context and new version instance shared by both initialization paths.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
@@ -454,8 +447,10 @@ namespace Mycelium.Forge.ViewModels.Publish
                 SizeInBytes = 0
             };
 
+            var licenses = await this.licenseService.ReadOrEmpty(this.userContext, emptyWhenNoIds: false);
+            this.AvailableLicenses = [.. licenses.OrderBy(x => x.SpdxIdentifier, StringComparer.OrdinalIgnoreCase)];
+            this.SelectedLicenses = [];
             this.Dependencies = [];
-            this.License = string.Empty;
             this.Tags = [];
             this.initialPackage = null;
         }
@@ -482,6 +477,87 @@ namespace Mycelium.Forge.ViewModels.Publish
                                               || (canPublish && (organization.Member.Contains(accountId) || organization.Administrator.Contains(accountId))),
                 _ => false
             };
+        }
+
+        /// <summary>
+        /// Maps the license and tags declared by the extracted manifest onto the package and version being published.
+        /// </summary>
+        /// <param name="manifest">The extracted artefact manifest.</param>
+        private void ApplyManifestMetadata(IArtifactManifest manifest)
+        {
+            switch (manifest)
+            {
+                case KparManifest kpar:
+                    this.ApplyDeclaredManifestLicense(kpar.License);
+
+                    if (!this.IsExistingPackage)
+                    {
+                        this.Tags = kpar.Topics ?? [];
+                    }
+
+                    break;
+
+                default:
+                    this.ApplyDeclaredManifestLicense(null);
+
+                    if (!this.IsExistingPackage)
+                    {
+                        this.Tags = [];
+                    }
+
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Resolves a license string declared in a manifest against the supported Forge licenses, resetting to the latest
+        /// published version's licenses for existing packages or clearing the selection for new packages when missing or
+        /// unmatched.
+        /// </summary>
+        /// <param name="declaredLicense">The raw license identifier declared by the manifest.</param>
+        private void ApplyDeclaredManifestLicense(string declaredLicense)
+        {
+            if (!string.IsNullOrWhiteSpace(declaredLicense))
+            {
+                var trimmed = declaredLicense.Trim();
+                var matched = this.AvailableLicenses.FirstOrDefault(license => license.SpdxIdentifier.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+
+                if (matched != null)
+                {
+                    this.SelectedLicenses = [matched];
+                    return;
+                }
+            }
+
+            this.ResetManifestDerivedLicenses();
+        }
+
+        /// <summary>
+        /// Resets <see cref="SelectedLicenses" /> to the latest published version's licenses for existing packages or clears
+        /// the selection for new packages.
+        /// </summary>
+        private void ResetManifestDerivedLicenses()
+        {
+            this.SelectedLicenses = this.IsExistingPackage ? this.ResolveExistingVersionLicenses() : [];
+        }
+
+        /// <summary>
+        /// Resolves the supported <see cref="ILicense" /> entities matching the latest entry in <see cref="ExistingVersions" />.
+        /// </summary>
+        /// <returns>A list of matching <see cref="ILicense" /> entities, or an empty list if none are present.</returns>
+        private IReadOnlyList<ILicense> ResolveExistingVersionLicenses()
+        {
+            var fallbackIds = this.ExistingVersions.Count > 0 ? this.ExistingVersions[0].ApplicableLicenses : [];
+            return [.. this.AvailableLicenses.Where(license => fallbackIds.Contains(license.Id))];
+        }
+
+        /// <summary>
+        /// Synchronizes <see cref="IPackageVersion.ApplicableLicenses" /> whenever <see cref="SelectedLicenses" /> changes.
+        /// </summary>
+        /// <param name="licenses">The updated collection of selected licenses.</param>
+        private void SyncApplicableLicenses(IReadOnlyList<ILicense> licenses)
+        {
+            this.PackageVersion?.ApplicableLicenses = [.. (licenses ?? []).Select(license => license.Id)];
         }
     }
 }

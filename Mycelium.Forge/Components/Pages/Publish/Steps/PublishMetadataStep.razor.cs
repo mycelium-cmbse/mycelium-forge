@@ -26,19 +26,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
     public partial class PublishMetadataStep : ComponentBase
     {
         /// <summary>
-        /// The available SPDX license identifier options.
-        /// </summary>
-        private static readonly IReadOnlyList<string> LicenseOptions =
-        [
-            "Apache-2.0",
-            "MIT",
-            "BSD-3-Clause",
-            "GPL-3.0",
-            "EPL-2.0",
-            "Proprietary"
-        ];
-
-        /// <summary>
         /// The available package visibility options.
         /// </summary>
         private static readonly IReadOnlyList<VisibilityKind> VisibilityOptions = Enum.GetValues<VisibilityKind>();
@@ -115,6 +102,11 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// Gets a value indicating whether the selected scope is an organization.
         /// </summary>
         public bool IsScopeOrganization => this.ViewModel.SelectedScope is IOrganization;
+
+        /// <summary>
+        /// Gets a value indicating whether at least one applicable license has been selected.
+        /// </summary>
+        public bool HasSelectedLicenses => this.ViewModel.SelectedLicenses is { Count: > 0 };
 
         /// <summary>
         /// Gets the formatted `@scope/packageName` coordinate string for display.
@@ -281,10 +273,10 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <summary>
         /// Handles changes to the package license selection.
         /// </summary>
-        /// <param name="license">The selected license identifier.</param>
-        public void OnLicenseChanged(string license)
+        /// <param name="licenses">The updated collection of selected <see cref="ILicense" /> entities.</param>
+        public void OnLicensesChanged(IEnumerable<ILicense> licenses)
         {
-            this.ViewModel.License = license;
+            this.ViewModel.SelectedLicenses = [.. licenses ?? []];
         }
 
         /// <summary>
@@ -322,7 +314,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         private string GetVersionDescription()
         {
             return this.ViewModel.IsExistingPackage && this.ViewModel.ExistingVersions is { Count: > 0 }
-                ? $"SemVer 2.0.0 format. Latest published version is {this.ViewModel.ExistingVersions[0]}"
+                ? $"SemVer 2.0.0 format. Latest published version is {this.ViewModel.ExistingVersions[0].Version}"
                 : "SemVer 2.0.0 format (e.g. 1.0.0).";
         }
     }
