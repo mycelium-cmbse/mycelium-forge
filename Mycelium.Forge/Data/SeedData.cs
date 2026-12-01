@@ -16,7 +16,7 @@ namespace Mycelium.Forge.Data
     using Nager.Country;
 
     /// <summary>
-    /// Provides centralized development seed data entities for database persistence.
+    /// Provides centralized baseline and development seed data entities for database persistence.
     /// </summary>
     [ExcludeFromCodeCoverage]
     public static class SeedData
@@ -115,7 +115,7 @@ namespace Mycelium.Forge.Data
             };
 
             Forge = CreateBaselineForge(forgeId, RegisAccount.Id);
-            
+
             Forge.Account =
             [
                 RegisAccount.Id,

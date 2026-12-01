@@ -173,18 +173,6 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Asynchronously imports a collection of user representations into the configured Keycloak realm using partial import,
-        /// overwriting any existing users.
-        /// </summary>
-        /// <param name="users">The user representation payloads to import.</param>
-        /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the import succeeded.</returns>
-        public Task<ErrorOr<Success>> PartialImportUsersAsync(IEnumerable<object> users, CancellationToken cancellationToken = default)
-        {
-            return this.PartialImportUsersAsync(users, true, cancellationToken);
-        }
-
-        /// <summary>
         /// Asynchronously imports a collection of user representations into the configured Keycloak realm using partial import.
         /// </summary>
         /// <param name="users">The user representation payloads to import.</param>
@@ -242,7 +230,7 @@ namespace Mycelium.Forge.Services
 
         /// <summary>
         /// Acquires an administrator access token, runs the supplied Keycloak operation, and translates failures into
-        /// <see cref="ErrorOr{TValue}" /> errors.
+        /// <see cref="ErrorOr{Success}" /> errors.
         /// </summary>
         /// <param name="operation">The operation to execute with the acquired bearer token.</param>
         /// <param name="operationDescription">A short description of the operation for error logging.</param>

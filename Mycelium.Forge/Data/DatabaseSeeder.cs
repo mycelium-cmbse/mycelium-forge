@@ -9,6 +9,8 @@
 
 namespace Mycelium.Forge.Data
 {
+    using ErrorOr;
+
     using Microsoft.Extensions.Options;
 
     using Mycelium.Forge.Common;
@@ -191,8 +193,8 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Asynchronously drops existing schema, applies migrations, and seeds development entities within a single
-        /// database transaction.
+        /// Asynchronously drops existing schema, applies migrations, uploads the seed artifact, and seeds baseline and
+        /// development entities.
         /// </summary>
         /// <param name="cancellationToken">The cancellation token to abort the seeding operation.</param>
         /// <returns>
@@ -238,16 +240,26 @@ namespace Mycelium.Forge.Data
         /// <returns>A task resolving to <see langword="true" /> if the transaction succeeded; otherwise <see langword="false" />.</returns>
         private async Task<bool> RunInTransactionAsync(Func<NpgsqlTransaction, Task<bool>> operation, CancellationToken cancellationToken)
         {
-            var seedingResult = await this.databaseSource.ExecuteInTransactionAsync<bool>(
-                async transaction =>
-                {
-                    // Defer foreign key constraints until transaction commit to resolve circular references (e.g., Forge <-> Account) during seeding.
-                    await this.databaseSource.DeferConstraintsAsync(transaction, cancellationToken);
-                    return await operation.Invoke(transaction);
-                },
-                cancellationToken);
-
+            var seedingResult = await this.databaseSource.ExecuteInTransactionAsync<bool>(transaction => this.ExecuteDeferredOperationAsync(transaction, operation, cancellationToken), cancellationToken);
             return seedingResult is { IsError: false, Value: true };
+        }
+
+        /// <summary>
+        /// Defers foreign key constraints on the active transaction and executes the seeding operation, returning an
+        /// error when the operation returns <see langword="false" /> so the transaction rolls back.
+        /// </summary>
+        /// <param name="transaction">The active database transaction.</param>
+        /// <param name="operation">The asynchronous seeding operation to execute within the transaction.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{TValue}" /> containing <see langword="true" /> if the operation succeeded, or an error
+        /// triggering transaction rollback.
+        /// </returns>
+        private async Task<ErrorOr<bool>> ExecuteDeferredOperationAsync(NpgsqlTransaction transaction, Func<NpgsqlTransaction, Task<bool>> operation, CancellationToken cancellationToken)
+        {
+            // Defer foreign key constraints until transaction commit to resolve circular references (e.g., Forge <-> Account) during seeding.
+            await this.databaseSource.DeferConstraintsAsync(transaction, cancellationToken);
+            return await operation.Invoke(transaction) ? true : Error.Failure(description: "Database seeding operation failed.");
         }
 
         /// <summary>
@@ -293,22 +305,22 @@ namespace Mycelium.Forge.Data
         /// <summary>
         /// Seeds the development sample entities within an active transaction.
         /// </summary>
-        /// <param name="systemUserContext">The system user context with installation administrator roles.</param>
+        /// <param name="userContext">The user context with installation administrator roles.</param>
         /// <param name="transaction">The active database transaction.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A task resolving to <see langword="true" /> if development seeding succeeded; otherwise <see langword="false" />.</returns>
-        private async Task<bool> SeedDevelopmentInTransactionAsync(IUserContext systemUserContext, NpgsqlTransaction transaction, CancellationToken cancellationToken)
+        private async Task<bool> SeedDevelopmentInTransactionAsync(IUserContext userContext, NpgsqlTransaction transaction, CancellationToken cancellationToken)
         {
-            return await this.SeedThing(systemUserContext, transaction, this.forgeService, [SeedData.Forge], cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.countryService, SeedData.Countries, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.packageTypeService, SeedData.PackageTypes, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.accountService, SeedData.Accounts, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.organizationService, SeedData.Organizations, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.organizationInvitationService, SeedData.OrganizationInvitations, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.packageService, SeedData.Packages, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.packageVersionService, SeedData.PackageVersions, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.packageInvitationService, SeedData.PackageInvitations, cancellationToken) &&
-                   await this.SeedThing(systemUserContext, transaction, this.apiKeyService, SeedData.ApiKeys, cancellationToken);
+            return await this.SeedThing(userContext, transaction, this.forgeService, [SeedData.Forge], cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.countryService, SeedData.Countries, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageTypeService, SeedData.PackageTypes, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.accountService, SeedData.Accounts, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.organizationService, SeedData.Organizations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.organizationInvitationService, SeedData.OrganizationInvitations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageService, SeedData.Packages, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageVersionService, SeedData.PackageVersions, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageInvitationService, SeedData.PackageInvitations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.apiKeyService, SeedData.ApiKeys, cancellationToken);
         }
 
         /// <summary>

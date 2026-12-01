@@ -170,7 +170,7 @@ namespace Mycelium.Forge.Tests.Services
                 return new HttpResponseMessage { StatusCode = HttpStatusCode.OK };
             });
 
-            var importResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var importResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using var jsonDocument = JsonDocument.Parse(capturedBody!);
             var root = jsonDocument.RootElement;
@@ -200,7 +200,7 @@ namespace Mycelium.Forge.Tests.Services
             var unconfiguredHandlerMock = new Mock<HttpMessageHandler>();
             var unconfiguredClient = new KeycloakAdminClient(new HttpClient(unconfiguredHandlerMock.Object), Options.Create(new KeycloakOptions { BaseUrl = string.Empty, Realm = "forge" }), this.loggerMock.Object);
 
-            var unconfiguredResult = await unconfiguredClient.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var unconfiguredResult = await unconfiguredClient.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -213,7 +213,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 3: Non-success status returns Validation error
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/partialImport")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
 
-            var errorResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var errorResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {

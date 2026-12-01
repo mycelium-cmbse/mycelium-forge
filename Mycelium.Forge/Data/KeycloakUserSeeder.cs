@@ -79,10 +79,16 @@ namespace Mycelium.Forge.Data
                 var systemUserContext = SeedData.CreateSystemUserContext();
                 var accountResult = await this.accountService.ReadByShortNameAsync(systemUserContext, cancellationToken, [this.bootstrapAdminOptions.ShortName]);
 
-                if (accountResult.IsError || accountResult.Value.Count == 0)
+                if (accountResult.IsError)
                 {
-                    this.logger.LogError("Bootstrap administrator account '{ShortName}' was not found in the database.", this.bootstrapAdminOptions.ShortName.SanitizeForLog());
+                    this.logger.LogError("Failed to read bootstrap administrator account '{ShortName}' from the database: {Errors}", this.bootstrapAdminOptions.ShortName.SanitizeForLog(), accountResult.Errors.ToJoinedDescriptions());
                     return false;
+                }
+
+                if (accountResult.Value.Count == 0)
+                {
+                    this.logger.LogWarning("Bootstrap administrator account '{ShortName}' does not exist in the database; skipping Keycloak bootstrap user creation.", this.bootstrapAdminOptions.ShortName.SanitizeForLog());
+                    return true;
                 }
 
                 var bootstrapAccount = accountResult.Value[0];
@@ -196,9 +202,7 @@ namespace Mycelium.Forge.Data
             var createdTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var users = accountsToSeed.Select(item => CreateKeycloakUserPayload(item.Account, item.Password, item.Roles, createdTimestamp));
 
-            var importResult = overwriteExisting
-                ? await this.keycloakAdminClient.PartialImportUsersAsync(users, cancellationToken)
-                : await this.keycloakAdminClient.PartialImportUsersAsync(users, false, cancellationToken);
+            var importResult = await this.keycloakAdminClient.PartialImportUsersAsync(users, overwriteExisting, cancellationToken);
 
             if (importResult.IsError)
             {

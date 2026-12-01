@@ -25,7 +25,8 @@ namespace Mycelium.Forge.Data
         Task<bool> SeedAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Asynchronously drops existing schema, applies migrations, and seeds baseline and development entities.
+        /// Asynchronously drops existing schema, applies migrations, uploads the seed artifact, and seeds baseline and
+        /// development entities.
         /// </summary>
         /// <param name="cancellationToken">The cancellation token to abort the seeding operation.</param>
         /// <returns>

@@ -65,7 +65,6 @@ namespace Mycelium.Forge.AppHost
             var authenticationDatabaseUsername = builder.AddParameter("authentication-database-username", AppHostConstants.KeycloakDatabase);
             var authenticationDatabasePassword = builder.AddSecretParameter("keycloak-db-password", "keycloak-dev-password");
             var keycloakAdminPassword = builder.AddSecretParameter("keycloak-admin-password", "admin");
-            var bootstrapAdminPassword = builder.AddSecretParameter("bootstrap-admin-password", "admin");
             var clientSecret = builder.AddSecretParameter("forge-client-secret", "forge-dev-client-secret");
             var spiApiKey = builder.AddSecretParameter("keycloak-spi-api-key", "forge-dev-keycloak-spi-key");
             var storageAccessKey = builder.AddSecretParameter("artifact-store-access-key", "GKdevlocal000000000");
@@ -132,13 +131,15 @@ namespace Mycelium.Forge.AppHost
 
             var seeder = builder.AddProject<Mycelium_Forge>(AppHostConstants.Seeder, options => options.ExcludeLaunchProfile = true)
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
+                .WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword)
                 .WaitForCompletion(migrator)
                 .WaitFor(keycloak);
 
             if (builder.ExecutionContext.IsPublishMode)
             {
+                var bootstrapAdminPassword = builder.AddSecretParameter("bootstrap-admin-password", "admin");
+
                 seeder.WithArgs("seed")
-                    .WithKeycloakAdminEnvironment(true, keycloakAdminPassword)
                     .WithEnvironment("BootstrapAdmin__Password", bootstrapAdminPassword)
                     .WithSeederPublishConfiguration(builder);
             }
@@ -146,7 +147,6 @@ namespace Mycelium.Forge.AppHost
             {
                 seeder.WithArgs("seed", "dev")
                     .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
-                    .WithKeycloakAdminEnvironment(false, keycloakAdminPassword)
                     .WaitFor(garage);
             }
 
