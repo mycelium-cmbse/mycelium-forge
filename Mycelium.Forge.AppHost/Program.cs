@@ -24,8 +24,9 @@ namespace Mycelium.Forge.AppHost
     /// production Docker Compose manifest.
     /// </summary>
     /// <remarks>
-    /// In run mode, every credential defaults to a fixed, checked-in, dev-only value. In publish mode,
-    /// secrets are emitted as unpopulated parameters and the seeder is excluded.
+    /// In run mode, every credential defaults to a fixed, checked-in, dev-only value and the <c>seeder</c> runs
+    /// <c>seed dev</c> to reset and populate development sample data. In publish mode, secrets are emitted as unpopulated
+    /// parameters and the <c>seeder</c> runs <c>seed</c> idempotently on startup.
     /// </remarks>
     [ExcludeFromCodeCoverage]
     public static class Program
@@ -64,6 +65,7 @@ namespace Mycelium.Forge.AppHost
             var authenticationDatabaseUsername = builder.AddParameter("authentication-database-username", AppHostConstants.KeycloakDatabase);
             var authenticationDatabasePassword = builder.AddSecretParameter("keycloak-db-password", "keycloak-dev-password");
             var keycloakAdminPassword = builder.AddSecretParameter("keycloak-admin-password", "admin");
+            var bootstrapAdminPassword = builder.AddSecretParameter("bootstrap-admin-password", "admin");
             var clientSecret = builder.AddSecretParameter("forge-client-secret", "forge-dev-client-secret");
             var spiApiKey = builder.AddSecretParameter("keycloak-spi-api-key", "forge-dev-keycloak-spi-key");
             var storageAccessKey = builder.AddSecretParameter("artifact-store-access-key", "GKdevlocal000000000");
@@ -129,14 +131,24 @@ namespace Mycelium.Forge.AppHost
                 .WithMigratorPublishConfiguration(builder);
 
             var seeder = builder.AddProject<Mycelium_Forge>(AppHostConstants.Seeder, options => options.ExcludeLaunchProfile = true)
-                .WithArgs("seed")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
-                .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
-                .WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword)
                 .WaitForCompletion(migrator)
-                .WaitFor(garage)
-                .WaitFor(keycloak)
-                .ExcludeFromManifest();
+                .WaitFor(keycloak);
+
+            if (builder.ExecutionContext.IsPublishMode)
+            {
+                seeder.WithArgs("seed")
+                    .WithKeycloakAdminEnvironment(true, keycloakAdminPassword)
+                    .WithEnvironment("BootstrapAdmin__Password", bootstrapAdminPassword)
+                    .WithSeederPublishConfiguration(builder);
+            }
+            else
+            {
+                seeder.WithArgs("seed", "dev")
+                    .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
+                    .WithKeycloakAdminEnvironment(false, keycloakAdminPassword)
+                    .WaitFor(garage);
+            }
 
             var forge = builder.AddProject<Mycelium_Forge>(AppHostConstants.Forge, "http")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)

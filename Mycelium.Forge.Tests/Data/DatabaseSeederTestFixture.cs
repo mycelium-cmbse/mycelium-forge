@@ -11,13 +11,16 @@ namespace Mycelium.Forge.Tests.Data
 {
     using System;
     using System.Collections.Generic;
+    using System.Collections.Immutable;
     using System.IO;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
 
     using ErrorOr;
 
     using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
@@ -48,6 +51,7 @@ namespace Mycelium.Forge.Tests.Data
         private Mock<IDatabaseSource> databaseSourceMock;
         private Mock<ILogger<DatabaseSeeder>> loggerMock;
         private DatabaseConfig databaseConfig;
+        private IOptions<BootstrapAdminOptions> bootstrapAdminOptions;
         private DatabaseSeeder databaseSeeder;
 
         [SetUp]
@@ -77,171 +81,256 @@ namespace Mycelium.Forge.Tests.Data
                 Password = "testpassword"
             };
 
-            this.databaseMigratorMock
-                .Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
+            this.bootstrapAdminOptions = Options.Create(new BootstrapAdminOptions
+            {
+                ShortName = "forge-admin",
+                Name = "Forge Administrator",
+                Email = "admin@forge.local",
+                Password = "SecureBootstrapPassword123!"
+            });
 
-            this.databaseSourceMock
-                .Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>()))
-                .Returns<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>, CancellationToken>((action, _) => action(null!));
+            this.databaseMigratorMock.Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).Returns<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>, CancellationToken>((action, _) => action(null!));
+            this.databaseSourceMock.Setup(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-            this.databaseSourceMock
-                .Setup(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
+            this.forgeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<IForge>.Empty);
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
-            this.forgeServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<ICountry>.Empty);
+            this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
-            this.countryServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<IPackageType>.Empty);
+            this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
-            this.packageTypeServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.organizationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.organizationInvitationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageVersionServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageInvitationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageInvitation>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.apiKeyServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAPIKey>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
 
-            this.accountServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", true));
 
-            this.organizationServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.databaseSeeder = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.artifactStoreMock.Object);
+        }
 
-            this.organizationInvitationServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.packageServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.packageVersionServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.packageInvitationServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageInvitation>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.apiKeyServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAPIKey>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.artifactStoreMock
-                .Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", true));
-
-            this.databaseSeeder = new DatabaseSeeder(
-                this.forgeServiceMock.Object,
-                this.countryServiceMock.Object,
-                this.packageTypeServiceMock.Object,
-                this.accountServiceMock.Object,
-                this.organizationServiceMock.Object,
-                this.organizationInvitationServiceMock.Object,
-                this.packageServiceMock.Object,
-                this.packageVersionServiceMock.Object,
-                this.packageInvitationServiceMock.Object,
-                this.apiKeyServiceMock.Object,
-                this.databaseConfig,
-                this.loggerMock.Object,
-                this.databaseMigratorMock.Object,
-                this.databaseSourceMock.Object,
-                this.artifactStoreMock.Object);
+        [Test]
+        public void VerifyConstructor()
+        {
+            Assert.That(() => new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions), Throws.Nothing);
         }
 
         [Test]
         public async Task VerifySeedAsync()
         {
-            var successResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
+            // Case 1: Fresh database creates baseline Forge, bootstrap admin Account, Countries, and PackageTypes without reset or dev entities
+            List<IForge> createdForges = [];
+            List<IAccount> createdAccounts = [];
+            List<ICountry> createdCountries = [];
+            List<IPackageType> createdPackageTypes = [];
+
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((_, _, items, _) => createdForges.AddRange(items)).ReturnsAsync(Result.Created);
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IAccount>, CancellationToken>((_, _, items, _) => createdAccounts.AddRange(items)).ReturnsAsync(Result.Created);
+            this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ICountry>, CancellationToken>((_, _, items, _) => createdCountries.AddRange(items)).ReturnsAsync(Result.Created);
+            this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IPackageType>, CancellationToken>((_, _, items, _) => createdPackageTypes.AddRange(items)).ReturnsAsync(Result.Created);
+
+            var freshResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(freshResult, Is.True);
+                Assert.That(createdForges, Has.Count.EqualTo(1));
+                Assert.That(createdForges[0].Id, Is.Not.EqualTo(Guid.Empty));
+                Assert.That(createdAccounts, Has.Count.EqualTo(1));
+                Assert.That(createdAccounts[0].ShortName, Is.EqualTo(this.bootstrapAdminOptions.Value.ShortName));
+                Assert.That(createdAccounts[0].Name, Is.EqualTo(this.bootstrapAdminOptions.Value.Name));
+                Assert.That(createdAccounts[0].Email, Is.EqualTo(this.bootstrapAdminOptions.Value.Email));
+                Assert.That(createdAccounts[0].Owner, Is.EqualTo(createdForges[0].Id));
+                Assert.That(createdForges[0].Administrator, Is.EquivalentTo([createdAccounts[0].Id]));
+                Assert.That(createdForges[0].Account, Is.EquivalentTo([createdAccounts[0].Id]));
+                Assert.That(createdCountries, Has.Count.EqualTo(SeedData.Countries.Count));
+                Assert.That(createdCountries.All(country => country.Owner == createdForges[0].Id), Is.True);
+                Assert.That(createdPackageTypes, Has.Count.EqualTo(SeedData.PackageTypes.Count));
+                Assert.That(createdPackageTypes.All(packageType => packageType.Owner == createdForges[0].Id), Is.True);
+                this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.databaseSourceMock.Verify(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
+                this.forgeServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.organizationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.packageInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageInvitation>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAPIKey>>(), It.IsAny<CancellationToken>()), Times.Never);
+            }
+
+            // Case 2: Repeat run with existing Forge, partial Country rows, and complete PackageType rows reuses Forge Id and skips duplicates
+            this.ClearInvocations();
+            var existingForgeId = Guid.NewGuid();
+            var existingForge = new Forge { Id = existingForgeId, Name = "Existing Forge", ShortName = "forge" };
+            var existingCountries = ImmutableList.Create<ICountry>(SeedData.Countries[0], SeedData.Countries[1]);
+            var existingPackageTypes = ImmutableList.CreateRange<IPackageType>(SeedData.PackageTypes);
+            List<ICountry> addedCountries = [];
+
+            this.forgeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList.Create<IForge>(existingForge));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingCountries);
+            this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ICountry>, CancellationToken>((_, _, items, _) => addedCountries.AddRange(items)).ReturnsAsync(Result.Created);
+            this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(existingPackageTypes);
+
+            var repeatPartialResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(repeatPartialResult, Is.True);
+                this.forgeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.forgeServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.accountServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
+                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
+                Assert.That(addedCountries, Has.Count.EqualTo(SeedData.Countries.Count - 2));
+                Assert.That(addedCountries.Exists(c => c.Alpha2Code == SeedData.Countries[0].Alpha2Code || c.Alpha2Code == SeedData.Countries[1].Alpha2Code), Is.False);
+                Assert.That(addedCountries.All(c => c.Owner == existingForgeId), Is.True);
+            }
+
+            // Case 3: Repeat run when all Countries and PackageTypes already exist skips all writes
+            this.ClearInvocations();
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList.CreateRange<ICountry>(SeedData.Countries));
+
+            var repeatCompleteResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(repeatCompleteResult, Is.True);
+                this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Never);
+            }
+
+            // Case 4: Failure and exception paths return false
+            this.forgeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(Error.Failure(description: "Failed to read Forge"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.forgeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<IForge>.Empty);
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create Forge"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create bootstrap admin"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(Error.Failure(description: "Failed to read countries"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<ICountry>.Empty);
+            this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create countries"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(Error.Failure(description: "Failed to read package types"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null)).ReturnsAsync(ImmutableList<IPackageType>.Empty);
+            this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create package types"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("Simulated transaction error"));
+            Assert.That(await this.databaseSeeder.SeedAsync(CancellationToken.None), Is.False);
+        }
+
+        [Test]
+        public async Task VerifySeedDevAsync()
+        {
+            // Case 1: Resets DB, uploads seed_model.kpar, and seeds SeedData.Forge, reference data, and dev sample entities
+            long uploadedStreamLength = 0;
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), "application/zip", It.IsAny<CancellationToken>())).Callback<Stream, string, CancellationToken>((stream, _, _) => uploadedStreamLength = stream.Length).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", true));
+
+            var successResult = await this.databaseSeeder.SeedDevAsync(CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(successResult, Is.True);
+                Assert.That(uploadedStreamLength, Is.GreaterThan(0));
                 this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), "application/zip", It.IsAny<CancellationToken>()), Times.Once);
                 this.databaseSourceMock.Verify(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.forgeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.accountServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.organizationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.packageInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageInvitation>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAPIKey>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.forgeServiceMock.Verify(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Never);
+                this.forgeServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.forgeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IForge>>(forges => forges.First().Id == SeedData.Forge.Id), It.IsAny<CancellationToken>()), Times.Once);
+                this.countryServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.Countries, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.PackageTypes, It.IsAny<CancellationToken>()), Times.Once);
+                this.accountServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.Accounts, It.IsAny<CancellationToken>()), Times.Once);
+                this.organizationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.Organizations, It.IsAny<CancellationToken>()), Times.Once);
+                this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.OrganizationInvitations, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.Packages, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.PackageVersions, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.PackageInvitations, It.IsAny<CancellationToken>()), Times.Once);
+                this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), SeedData.ApiKeys, It.IsAny<CancellationToken>()), Times.Once);
             }
 
-            this.forgeServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Error.Failure(description: "Failed to create root Forge"));
+            // Case 2: Reset database failure returns false
+            this.databaseMigratorMock.Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            var forgeFailureResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(forgeFailureResult, Is.False);
+            // Case 3: Artifact upload failure returns false
+            this.databaseMigratorMock.Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to upload seed artifact"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            this.forgeServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            // Case 4: Forge creation failure returns false
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", false));
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create root Forge"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            this.accountServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Error.Failure(description: "Failed to create accounts"));
+            // Case 5: Dev entity failure and exception return false
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to create dev accounts"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            var accountFailureResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(accountFailureResult, Is.False);
+            this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("Simulated unexpected exception during package seeding"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            this.accountServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            // Case 6: Transaction failure and exception return false
+            this.packageServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            this.packageServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new InvalidOperationException("Simulated unexpected exception during package seeding"));
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("Simulated transaction error"));
+            Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            var exceptionResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(exceptionResult, Is.False);
+            // Case 7: Null artifact store returns false in SeedDevAsync while still allowing baseline SeedAsync
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>())).Returns<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>, CancellationToken>((action, _) => action(null!));
+            var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions);
 
-            this.databaseMigratorMock
-                .Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await seederWithoutArtifactStore.SeedDevAsync(CancellationToken.None), Is.False);
+                Assert.That(await seederWithoutArtifactStore.SeedAsync(CancellationToken.None), Is.True);
+            }
+        }
 
-            var resetFailureResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(resetFailureResult, Is.False);
-
-            this.databaseMigratorMock
-                .Setup(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            this.artifactStoreMock
-                .Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Error.Failure(description: "Failed to upload seed artifact"));
-
-            var artifactFailureResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(artifactFailureResult, Is.False);
-
-            this.artifactStoreMock
-                .Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", false));
-
-            this.packageServiceMock
-                .Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
-
-            this.databaseSourceMock
-                .Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
-
-            var transactionFalseResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(transactionFalseResult, Is.False);
-
-            this.databaseSourceMock
-                .Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<bool>>>>(), It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new InvalidOperationException("Simulated transaction error"));
-
-            var transactionExceptionResult = await this.databaseSeeder.SeedAsync(CancellationToken.None);
-            Assert.That(transactionExceptionResult, Is.False);
+        private void ClearInvocations()
+        {
+            this.forgeServiceMock.Invocations.Clear();
+            this.countryServiceMock.Invocations.Clear();
+            this.packageTypeServiceMock.Invocations.Clear();
+            this.accountServiceMock.Invocations.Clear();
+            this.organizationServiceMock.Invocations.Clear();
+            this.organizationInvitationServiceMock.Invocations.Clear();
+            this.packageServiceMock.Invocations.Clear();
+            this.packageVersionServiceMock.Invocations.Clear();
+            this.packageInvitationServiceMock.Invocations.Clear();
+            this.apiKeyServiceMock.Invocations.Clear();
+            this.artifactStoreMock.Invocations.Clear();
+            this.databaseMigratorMock.Invocations.Clear();
+            this.databaseSourceMock.Invocations.Clear();
         }
     }
 }

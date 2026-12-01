@@ -27,7 +27,8 @@ namespace Mycelium.Forge.AppHost.Extensions
     public static partial class DockerComposeEnvironmentResourceBuilderExtensions
     {
         /// <summary>
-        /// The container image expression for Forge and the migrator, requiring an explicit release <c>TAG</c> in <c>.env</c>.
+        /// The container image expression for Forge, the migrator, and the seeder, requiring an explicit release <c>TAG</c> in
+        /// <c>.env</c>.
         /// </summary>
         private const string ForgeImageExpression = "${IMAGE:-ghcr.io/mycelium-cmbse/mycelium-forge}:${TAG:?set TAG in .env}";
 
@@ -40,6 +41,7 @@ namespace Mycelium.Forge.AppHost.Extensions
             "FORGE_RUNTIME_PASSWORD",
             "KEYCLOAK_DB_PASSWORD",
             "KEYCLOAK_ADMIN_PASSWORD",
+            "BOOTSTRAP_ADMIN_PASSWORD",
             "KEYCLOAK_PUBLIC_URL",
             "FORGE_PUBLIC_URL",
             "FORGE_CLIENT_SECRET",
@@ -118,6 +120,11 @@ namespace Mycelium.Forge.AppHost.Extensions
                 migratorService.Image = ForgeImageExpression;
             }
 
+            if (composeFile.Services.TryGetValue(AppHostConstants.Seeder, out var seederService))
+            {
+                seederService.Image = ForgeImageExpression;
+            }
+
             if (composeFile.Services.TryGetValue(AppHostConstants.Forge, out var forgeService))
             {
                 forgeService.Image = ForgeImageExpression;
@@ -154,6 +161,7 @@ namespace Mycelium.Forge.AppHost.Extensions
 
             envVars.Remove("FORGE_IMAGE");
             envVars.Remove("MIGRATOR_IMAGE");
+            envVars.Remove("SEEDER_IMAGE");
             envVars.Remove("KEYCLOAK_IMAGE");
             envVars.Remove("POSTGRES_BINDMOUNT_0");
             envVars.Remove("GARAGE_BINDMOUNT_0");

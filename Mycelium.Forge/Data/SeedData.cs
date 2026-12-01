@@ -25,6 +25,21 @@ namespace Mycelium.Forge.Data
         {
             var forgeId = Guid.NewGuid();
 
+            // ------------------------------------------------------------------------------------
+            // Baseline reference data
+            // ------------------------------------------------------------------------------------
+
+            Countries = CreateCountries(forgeId);
+
+            PackageTypes = CreatePackageTypes(forgeId);
+            SysmlV2PackageType = PackageTypes[0];
+            Cdp4CometPackageType = PackageTypes[1];
+            CapellaPackageType = PackageTypes[2];
+
+            // ------------------------------------------------------------------------------------
+            // Development sample data
+            // ------------------------------------------------------------------------------------
+
             RegisAccount = new Account
             {
                 Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331601"),
@@ -99,65 +114,15 @@ namespace Mycelium.Forge.Data
                 { NovakAccount.Id, [RoleKind.Account] }
             };
 
-            Forge = new Forge
-            {
-                Id = forgeId,
-                Name = "Mycelium Forge",
-                ShortName = "forge",
-                Description = "The central package registry and distribution platform for MBSE model libraries.",
-                Administrator = [RegisAccount.Id],
-                Account =
-                [
-                    RegisAccount.Id,
-                    StefanAccount.Id,
-                    KleinAccount.Id,
-                    BlancAccount.Id,
-                    NovakAccount.Id
-                ]
-            };
-
-            Countries =
+            Forge = CreateBaselineForge(forgeId, RegisAccount.Id);
+            
+            Forge.Account =
             [
-                .. new CountryProvider().GetCountries().Select(country => new Country
-                {
-                    Id = Guid.NewGuid(),
-                    Owner = forgeId,
-                    Alpha2Code = country.Alpha2Code.ToString(),
-                    Alpha3Code = country.Alpha3Code.ToString(),
-                    NumericCode = country.NumericCode.ToString("D3"),
-                    Name = country.CommonName
-                }).Where(country => !string.IsNullOrWhiteSpace(country.Alpha2Code) && !string.IsNullOrWhiteSpace(country.Alpha3Code) && !string.IsNullOrWhiteSpace(country.NumericCode) && !string.IsNullOrWhiteSpace(country.Name))
-            ];
-
-            SysmlV2PackageType = new PackageType
-            {
-                Id = Guid.NewGuid(),
-                Owner = forgeId,
-                Name = PackageFormatConstants.SysMlV2,
-                Description = "Systems Modeling Language v2 package format."
-            };
-
-            Cdp4CometPackageType = new PackageType
-            {
-                Id = Guid.NewGuid(),
-                Owner = forgeId,
-                Name = PackageFormatConstants.Cdp4Comet,
-                Description = "Concurrent Design Platform COMET data definitions."
-            };
-
-            CapellaPackageType = new PackageType
-            {
-                Id = Guid.NewGuid(),
-                Owner = forgeId,
-                Name = PackageFormatConstants.Capella,
-                Description = "Capella system architecture and Arcadia methodology models."
-            };
-
-            PackageTypes =
-            [
-                SysmlV2PackageType,
-                Cdp4CometPackageType,
-                CapellaPackageType
+                RegisAccount.Id,
+                StefanAccount.Id,
+                KleinAccount.Id,
+                BlancAccount.Id,
+                NovakAccount.Id
             ];
 
             StarionOrganization = new Organization
@@ -764,6 +729,114 @@ namespace Mycelium.Forge.Data
         /// Gets the master list of API keys.
         /// </summary>
         public static IReadOnlyList<APIKey> ApiKeys { get; }
+
+        /// <summary>
+        /// Creates a system <see cref="UserContext" /> with installation administrator permissions for database and Keycloak
+        /// seeding operations.
+        /// </summary>
+        /// <returns>A configured <see cref="UserContext" /> instance.</returns>
+        public static UserContext CreateSystemUserContext()
+        {
+            return new UserContext
+            {
+                AccountId = Guid.Empty,
+                Username = "system",
+                CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline bootstrap administrator <see cref="Account" /> owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <param name="options">The bootstrap administrator configuration options.</param>
+        /// <returns>A configured baseline <see cref="Account" /> entity.</returns>
+        public static Account CreateBaselineAccount(Guid forgeId, BootstrapAdminOptions options)
+        {
+            return new Account
+            {
+                Id = Guid.NewGuid(),
+                Owner = forgeId,
+                Name = options.Name,
+                ShortName = options.ShortName,
+                Email = options.Email,
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline root <see cref="Common.Forge" /> entity associated with the specified bootstrap administrator.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier to assign to the <see cref="Common.Forge" />.</param>
+        /// <param name="adminAccountId">The unique identifier of the initial administrator <see cref="Account" />.</param>
+        /// <returns>A configured baseline <see cref="Common.Forge" /> entity.</returns>
+        public static Forge CreateBaselineForge(Guid forgeId, Guid adminAccountId)
+        {
+            return new Forge
+            {
+                Id = forgeId,
+                Name = "Mycelium Forge",
+                ShortName = "forge",
+                Description = "The central package registry and distribution platform for MBSE model libraries.",
+                Administrator = [adminAccountId],
+                Account = [adminAccountId]
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline ISO 3166-1 <see cref="Country" /> reference entities owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <returns>A read-only list of configured <see cref="Country" /> entities.</returns>
+        public static IReadOnlyList<Country> CreateCountries(Guid forgeId)
+        {
+            return
+            [
+                .. new CountryProvider().GetCountries().Select(country => new Country
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Alpha2Code = country.Alpha2Code.ToString(),
+                    Alpha3Code = country.Alpha3Code.ToString(),
+                    NumericCode = country.NumericCode.ToString("D3"),
+                    Name = country.CommonName
+                }).Where(country => !string.IsNullOrWhiteSpace(country.Alpha2Code) && !string.IsNullOrWhiteSpace(country.Alpha3Code) && !string.IsNullOrWhiteSpace(country.NumericCode) && !string.IsNullOrWhiteSpace(country.Name))
+            ];
+        }
+
+        /// <summary>
+        /// Creates the baseline <see cref="PackageType" /> reference entities owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <returns>A read-only list of configured <see cref="PackageType" /> entities.</returns>
+        public static IReadOnlyList<PackageType> CreatePackageTypes(Guid forgeId)
+        {
+            return
+            [
+                new PackageType
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Name = PackageFormatConstants.SysMlV2,
+                    Description = "Systems Modeling Language v2 package format."
+                },
+                new PackageType
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Name = PackageFormatConstants.Cdp4Comet,
+                    Description = "Concurrent Design Platform COMET data definitions."
+                },
+                new PackageType
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Name = PackageFormatConstants.Capella,
+                    Description = "Capella system architecture and Arcadia methodology models."
+                }
+            ];
+        }
 
         /// <summary>
         /// Creates a <see cref="PackageInvitation" /> instance linked to the specified owning <see cref="Account" />, target

@@ -75,6 +75,37 @@ namespace Mycelium.Forge.AppHost.Extensions
             }
 
             /// <summary>
+            /// Configures the baseline seeder service for Docker Compose publishing.
+            /// </summary>
+            /// <param name="builder">The distributed application builder.</param>
+            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
+            public IResourceBuilder<ProjectResource> WithSeederPublishConfiguration(IDistributedApplicationBuilder builder)
+            {
+                if (builder.ExecutionContext.IsPublishMode)
+                {
+                    project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production");
+                }
+
+                return project.PublishAsDockerComposeService((_, service) =>
+                {
+                    service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
+                    {
+                        Condition = "service_completed_successfully"
+                    };
+
+                    service.DependsOn[AppHostConstants.Postgres] = new ServiceDependency
+                    {
+                        Condition = "service_healthy"
+                    };
+
+                    service.DependsOn[AppHostConstants.Keycloak] = new ServiceDependency
+                    {
+                        Condition = "service_healthy"
+                    };
+                });
+            }
+
+            /// <summary>
             /// Adds the <c>Keycloak</c> administration settings used by Forge and the seeder to reach Keycloak's Admin REST API.
             /// </summary>
             /// <param name="isPublish">
@@ -114,7 +145,8 @@ namespace Mycelium.Forge.AppHost.Extensions
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
                         .WithEnvironment("Authentication__Authority", $"{keycloakPublicUrlParameter}/realms/forge")
                         .WithEnvironment("Authentication__MetadataAddress", $"http://{AppHostConstants.Keycloak}:8080/realms/forge/.well-known/openid-configuration")
-                        .WaitForCompletion(migrator);
+                        .WaitForCompletion(migrator)
+                        .WaitForCompletion(seeder);
                 }
                 else
                 {
@@ -128,6 +160,11 @@ namespace Mycelium.Forge.AppHost.Extensions
                     service.Ports = ["127.0.0.1:${APP_PORT:-8080}:8080"];
 
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
+                    {
+                        Condition = "service_completed_successfully"
+                    };
+
+                    service.DependsOn[AppHostConstants.Seeder] = new ServiceDependency
                     {
                         Condition = "service_completed_successfully"
                     };

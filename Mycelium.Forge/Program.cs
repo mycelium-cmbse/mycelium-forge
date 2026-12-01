@@ -102,28 +102,18 @@ namespace Mycelium.Forge
 
             if (args is ["seed"])
             {
-                var hostBuilder = Host.CreateDefaultBuilder(args)
-                    .UseEnvironment(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development")
-                    .UseServiceProviderFactory(new AutofacServiceProviderFactory())
-                    .ConfigureServices((context, services) =>
-                    {
-                        services.RegisterDatabase(context.Configuration);
-                        services.AddForgeDal();
-                        services.RegisterArtifactStore(context.Configuration);
-                        services.AddSingleton<IOutboxDao, OutboxDao>();
-                        services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
-                        services.AddScoped<IDatabaseSeeder, DatabaseSeeder>();
-                        services.Configure<KeycloakOptions>(context.Configuration.GetSection(KeycloakOptions.SectionName));
-                        services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
-                        services.AddScoped<IKeycloakUserSeeder, KeycloakUserSeeder>();
-                    });
+                return await RunSeedAsync(args, false);
+            }
 
-                using var host = hostBuilder.Build();
-                using var scope = host.Services.CreateScope();
-                var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeeder>();
-                var keycloakSeeder = scope.ServiceProvider.GetRequiredService<IKeycloakUserSeeder>();
+            if (args is ["seed", "dev"])
+            {
+                return await RunSeedAsync(args, true);
+            }
 
-                return await seeder.SeedAsync() && await keycloakSeeder.SeedAsync() ? 0 : 1;
+            if (args is ["seed", ..])
+            {
+                await Console.Error.WriteLineAsync($"Unknown seed command: '{string.Join(' ', args)}'. Expected 'seed' or 'seed dev'.");
+                return 1;
             }
 
             var builder = WebApplication.CreateBuilder(args);
@@ -231,6 +221,61 @@ namespace Mycelium.Forge
             await app.RunAsync();
 
             return 0;
+        }
+
+        /// <summary>
+        /// Builds a minimal dependency-injection host and executes baseline (<c>seed</c>) or development (<c>seed dev</c>)
+        /// database and Keycloak seeding.
+        /// </summary>
+        /// <param name="args">The command-line arguments forwarded to the host builder.</param>
+        /// <param name="isDevelopmentSeed">
+        /// <see langword="true" /> to execute destructive development seeding including sample artifacts;
+        /// <see langword="false" /> to execute idempotent baseline seeding.
+        /// </param>
+        /// <returns>A task resolving to <c>0</c> if seeding succeeded; otherwise <c>1</c>.</returns>
+        private static async Task<int> RunSeedAsync(string[] args, bool isDevelopmentSeed)
+        {
+            var hostBuilder = Host.CreateDefaultBuilder(args)
+                .UseEnvironment(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development")
+                .UseServiceProviderFactory(new AutofacServiceProviderFactory())
+                .ConfigureServices((context, services) =>
+                {
+                    services.RegisterDatabase(context.Configuration);
+                    services.AddForgeDal();
+
+                    if (isDevelopmentSeed)
+                    {
+                        services.RegisterArtifactStore(context.Configuration);
+                    }
+
+                    services.AddSingleton<IOutboxDao, OutboxDao>();
+                    services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
+                    services.AddScoped<IDatabaseSeeder, DatabaseSeeder>();
+                    services.Configure<BootstrapAdminOptions>(context.Configuration.GetSection(BootstrapAdminOptions.SectionName));
+                    services.Configure<KeycloakOptions>(context.Configuration.GetSection(KeycloakOptions.SectionName));
+                    services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
+                    services.AddScoped<IKeycloakUserSeeder, KeycloakUserSeeder>();
+                });
+
+            using var host = hostBuilder.Build();
+            using var scope = host.Services.CreateScope();
+            var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeeder>();
+            var keycloakSeeder = scope.ServiceProvider.GetRequiredService<IKeycloakUserSeeder>();
+
+            var databaseSeeded = isDevelopmentSeed
+                ? await seeder.SeedDevAsync()
+                : await seeder.SeedAsync();
+
+            if (!databaseSeeded)
+            {
+                return 1;
+            }
+
+            var keycloakSeeded = isDevelopmentSeed
+                ? await keycloakSeeder.SeedDevAsync()
+                : await keycloakSeeder.SeedAsync();
+
+            return keycloakSeeded ? 0 : 1;
         }
     }
 }
