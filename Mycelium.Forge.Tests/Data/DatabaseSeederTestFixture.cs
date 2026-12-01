@@ -188,7 +188,12 @@ namespace Mycelium.Forge.Tests.Data
             List<ILicense> createdLicenses = [];
             IUserContext? capturedUserContext = null;
 
-            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((context, _, items, _) => { capturedUserContext = context; createdForges.AddRange(items); }).ReturnsAsync(Result.Created);
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((context, _, items, _) =>
+            {
+                capturedUserContext = context;
+                createdForges.AddRange(items);
+            }).ReturnsAsync(Result.Created);
+
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IAccount>, CancellationToken>((_, _, items, _) => createdAccounts.AddRange(items)).ReturnsAsync(Result.Created);
             this.countryServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<ICountry>, CancellationToken>((_, _, items, _) => createdCountries.AddRange(items)).ReturnsAsync(Result.Created);
             this.packageTypeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IPackageType>, CancellationToken>((_, _, items, _) => createdPackageTypes.AddRange(items)).ReturnsAsync(Result.Created);
@@ -203,7 +208,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(capturedUserContext, Is.Not.Null);
                 Assert.That(capturedUserContext!.AccountId, Is.EqualTo(Guid.Empty));
                 Assert.That(capturedUserContext.Username, Is.EqualTo("system"));
-                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo(new[] { RoleKind.InstallationAdministrator, RoleKind.Account }));
+                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
                 this.forgeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
                 this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Once);
                 this.countryServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
@@ -406,7 +411,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(capturedDevUserContext, Is.Not.Null);
                 Assert.That(capturedDevUserContext!.AccountId, Is.EqualTo(SeedData.RegisAccount.Id));
                 Assert.That(capturedDevUserContext.Username, Is.EqualTo(SeedData.RegisAccount.ShortName));
-                Assert.That(capturedDevUserContext.CurrentRoles, Is.EquivalentTo(new[] { RoleKind.InstallationAdministrator, RoleKind.Account }));
+                Assert.That(capturedDevUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
                 Assert.That(uploadedStreamLength, Is.GreaterThan(0));
                 this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
                 this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), "application/zip", It.IsAny<CancellationToken>()), Times.Once);
@@ -494,7 +499,11 @@ namespace Mycelium.Forge.Tests.Data
 
         private static bool IsMatchingUserContext(IUserContext context, Guid expectedAccountId, string expectedUsername)
         {
-            return context.AccountId == expectedAccountId && context.Username == expectedUsername && context.CurrentRoles.Count == 2 && context.CurrentRoles.Contains(RoleKind.InstallationAdministrator) && context.CurrentRoles.Contains(RoleKind.Account);
+            return context.AccountId == expectedAccountId &&
+                   context.Username == expectedUsername &&
+                   context.CurrentRoles.Count == 2 &&
+                   context.CurrentRoles.Contains(RoleKind.InstallationAdministrator) &&
+                   context.CurrentRoles.Contains(RoleKind.Account);
         }
 
         private void AssertTransactionResult(bool expectedSuccess)
@@ -503,8 +512,11 @@ namespace Mycelium.Forge.Tests.Data
 
             if (expectedSuccess)
             {
-                Assert.That(this.lastTransactionResult!.Value.IsError, Is.False);
-                Assert.That(this.lastTransactionResult.Value.Value, Is.True);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(this.lastTransactionResult!.Value.IsError, Is.False);
+                    Assert.That(this.lastTransactionResult.Value.Value, Is.True);
+                }
             }
             else
             {

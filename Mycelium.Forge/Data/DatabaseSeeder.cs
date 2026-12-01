@@ -267,7 +267,13 @@ namespace Mycelium.Forge.Data
         {
             // Defer foreign key constraints until transaction commit to resolve circular references (e.g., Forge <-> Account) during seeding.
             await this.databaseSource.DeferConstraintsAsync(transaction, cancellationToken);
-            return await operation.Invoke(transaction) ? true : Error.Failure(description: "Database seeding operation failed.");
+
+            if (!await operation.Invoke(transaction))
+            {
+                return Error.Failure(description: "Database seeding operation failed.");
+            }
+
+            return true;
         }
 
         /// <summary>
