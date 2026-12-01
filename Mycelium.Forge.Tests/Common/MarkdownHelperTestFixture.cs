@@ -33,8 +33,8 @@ namespace Mycelium.Forge.Tests.Common
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(validHtml, Does.Contain("<h1"));
-                Assert.That(validHtml, Does.Contain("Title</h1>"));
+                Assert.That(validHtml, Does.Contain("<h1>Title</h1>"));
+                Assert.That(validHtml, Does.Not.Contain("id=\""));
                 Assert.That(validHtml, Does.Contain("<ul>"));
                 Assert.That(validHtml, Does.Contain("<li>Item A</li>"));
                 Assert.That(validHtml, Does.Contain("<li>Item B</li>"));
@@ -42,15 +42,22 @@ namespace Mycelium.Forge.Tests.Common
                 Assert.That(validHtml, Does.Contain("<a href=\"https://example.com\">Docs</a>"));
             }
 
-            const string dangerousMarkdown = "# Safe\n\n<script>alert('xss')</script>\n\n[Click](javascript:alert(1))\n\n<img src=\"https://example.com/a.png\" onerror=\"alert(1)\" />";
+            const string dangerousMarkdown = "# Safe\n\n<script>alert('xss')</script>\n\n<div class=\"evil\" style=\"color:red\" id=\"bad\" data-test=\"1\">raw</div>\n\n[Click](javascript:alert(1))\n\n[Mail](mailto:user@example.com)\n\n[Data](data:text/html,hi)\n\n<img src=\"https://example.com/a.png\" onerror=\"alert(1)\" />";
             var sanitizedHtml = MarkdownHelper.ToSanitizedHtml(dangerousMarkdown).Value;
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(sanitizedHtml, Does.Contain("Safe</h1>"));
+                Assert.That(sanitizedHtml, Does.Contain("<h1>Safe</h1>"));
                 Assert.That(sanitizedHtml, Does.Not.Contain("<script"));
+                Assert.That(sanitizedHtml, Does.Not.Contain("<div"));
+                Assert.That(sanitizedHtml, Does.Not.Contain("<img"));
+                Assert.That(sanitizedHtml, Does.Contain("&lt;script&gt;"));
+                Assert.That(sanitizedHtml, Does.Contain("&lt;div "));
+                Assert.That(sanitizedHtml, Does.Contain("&lt;img "));
                 Assert.That(sanitizedHtml, Does.Not.Contain("javascript:"));
-                Assert.That(sanitizedHtml, Does.Not.Contain("onerror"));
+                Assert.That(sanitizedHtml, Does.Not.Contain("mailto:"));
+                Assert.That(sanitizedHtml, Does.Not.Contain("data:text/html"));
+                Assert.That(sanitizedHtml, Does.Not.Contain("href="));
             }
         }
     }

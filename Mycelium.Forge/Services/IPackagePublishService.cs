@@ -63,9 +63,10 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
         /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="initialPackage">The initial package snapshot captured before user edits, or <see langword="null" /> when creating a new package or when metadata edits are disallowed.</param>
         /// <param name="existingVersions">The optional collection of previously published version strings.</param>
         /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or failure of the publication.</returns>
-        Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IReadOnlyList<string> existingVersions = null, CancellationToken token = default);
+        Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage = null, IReadOnlyList<string> existingVersions = null, CancellationToken token = default);
     }
 }

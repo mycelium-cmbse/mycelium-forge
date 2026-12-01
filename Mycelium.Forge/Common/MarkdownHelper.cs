@@ -21,14 +21,14 @@ namespace Mycelium.Forge.Common
     public static class MarkdownHelper
     {
         /// <summary>
-        /// The shared Markdig pipeline supporting CommonMark and GitHub-style extensions.
+        /// The shared Markdig pipeline supporting CommonMark and GitHub-style extensions with raw HTML disabled.
         /// </summary>
-        private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+        private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Build();
 
         /// <summary>
         /// The shared HTML sanitizer used to strip unsafe markup from rendered Markdown.
         /// </summary>
-        private static readonly HtmlSanitizer Sanitizer = new();
+        private static readonly HtmlSanitizer Sanitizer = CreateSanitizer();
 
         /// <summary>
         /// Converts the specified Markdown text into sanitized <see cref="MarkupString" /> HTML.
@@ -46,6 +46,30 @@ namespace Mycelium.Forge.Common
             var sanitizedHtml = Sanitizer.Sanitize(html);
 
             return new MarkupString(sanitizedHtml);
+        }
+
+        /// <summary>
+        /// Creates an <see cref="HtmlSanitizer" /> configured with a strict allow-list limited to Markdown-produced markup.
+        /// </summary>
+        /// <returns>The configured <see cref="HtmlSanitizer" /> instance.</returns>
+        private static HtmlSanitizer CreateSanitizer()
+        {
+            var sanitizer = new HtmlSanitizer();
+
+            sanitizer.AllowedTags.Clear();
+            sanitizer.AllowedTags.UnionWith(["a", "blockquote", "br", "code", "dd", "del", "dl", "dt", "em", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "img", "ins", "li", "mark", "ol", "p", "pre", "strong", "sub", "sup", "table", "tbody", "td", "th", "thead", "tr", "ul"]);
+
+            sanitizer.AllowedAttributes.Clear();
+            sanitizer.AllowedAttributes.UnionWith(["alt", "colspan", "href", "rowspan", "src", "start", "title"]);
+
+            sanitizer.AllowedSchemes.Clear();
+            sanitizer.AllowedSchemes.UnionWith(["http", "https"]);
+
+            sanitizer.AllowedCssProperties.Clear();
+            sanitizer.AllowedAtRules.Clear();
+            sanitizer.AllowDataAttributes = false;
+
+            return sanitizer;
         }
     }
 }

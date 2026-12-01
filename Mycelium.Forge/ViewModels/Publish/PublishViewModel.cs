@@ -92,6 +92,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         private Guid currentUserId;
 
         /// <summary>
+        /// A snapshot of the existing package captured when the wizard loads, used to detect edited metadata fields.
+        /// </summary>
+        private IPackage initialPackage;
+
+        /// <summary>
         /// The authenticated user context resolved on initialization.
         /// </summary>
         private IUserContext userContext;
@@ -253,6 +258,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             }
 
             this.Package = existingResult.Value;
+            this.initialPackage = ((Package)existingResult.Value).Clone();
             this.PackageVersion.Owner = this.Package.Id;
 
             var packageType = await this.packageTypeService.ReadOrNull(this.userContext, this.Package.PackageType);
@@ -355,7 +361,7 @@ namespace Mycelium.Forge.ViewModels.Publish
                 }
 
                 await using var stagedStream = this.fileUploadStagingService.OpenStagedFile(this.StagedArtefact.StagingToken);
-                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, this.ExistingVersions, token);
+                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, this.initialPackage, this.ExistingVersions, token);
 
                 if (!result.IsError)
                 {
@@ -451,6 +457,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.Dependencies = [];
             this.License = string.Empty;
             this.Tags = [];
+            this.initialPackage = null;
         }
 
         /// <summary>

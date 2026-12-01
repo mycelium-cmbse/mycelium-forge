@@ -33,6 +33,18 @@ namespace Mycelium.Forge.Services
     public class PackagePublishService : IPackagePublishService
     {
         /// <summary>
+        /// Accessors for package metadata properties that may be edited when publishing a new version.
+        /// </summary>
+        private static readonly MetadataAccessor[] EditableMetadataAccessors =
+        [
+            new(x => x.Name, (x, value) => x.Name = value),
+            new(x => x.Description, (x, value) => x.Description = value),
+            new(x => x.DocumentationUrl, (x, value) => x.DocumentationUrl = value),
+            new(x => x.HomepageUrl, (x, value) => x.HomepageUrl = value),
+            new(x => x.RepositoryUrl, (x, value) => x.RepositoryUrl = value)
+        ];
+
+        /// <summary>
         /// The (injected) <see cref="IArtifactStore" /> object storage service.
         /// </summary>
         private readonly IArtifactStore artifactStore;
@@ -183,10 +195,14 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
         /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="initialPackage">
+        /// The initial package snapshot captured before user edits, or <see langword="null" /> when
+        /// creating a new package or when metadata edits are disallowed.
+        /// </param>
         /// <param name="existingVersions">The optional collection of previously published version strings.</param>
         /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or failure of the publication.</returns>
-        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IReadOnlyList<string> existingVersions = null, CancellationToken token = default)
+        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage = null, IReadOnlyList<string> existingVersions = null, CancellationToken token = default)
         {
             var resolvedVersions = existingVersions?.ToList() ?? [];
 
@@ -220,7 +236,7 @@ namespace Mycelium.Forge.Services
                 packageVersion.CheckSum = storedHash;
                 packageVersion.PublicationDate = DateTime.UtcNow;
 
-                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, token), token);
+                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, initialPackage, token), token);
 
                 if (!dbResult.IsError)
                 {
@@ -248,18 +264,51 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Determines whether editable package metadata fields changed compared to the persisted package.
+        /// Copies only metadata fields edited relative to <paramref name="initialPackage" /> onto
+        /// <paramref name="targetPackage" /> when they differ from it.
         /// </summary>
-        /// <param name="existingPackage">The persisted package read from the database.</param>
-        /// <param name="updatedPackage">The package entity populated during publishing.</param>
-        /// <returns><c>true</c> if any editable package metadata field differs; otherwise, <c>false</c>.</returns>
-        private static bool HasPackageMetadataChanged(IPackage existingPackage, IPackage updatedPackage)
+        /// <param name="targetPackage">The freshly read persisted package to update.</param>
+        /// <param name="sourcePackage">The wizard package containing the current values.</param>
+        /// <param name="initialPackage">The snapshot captured when the wizard opened.</param>
+        /// <returns>
+        /// <c>true</c> if at least one edited metadata field differed from <paramref name="targetPackage" /> and was
+        /// applied; otherwise, <c>false</c>.
+        /// </returns>
+        private static bool TryApplyEditedPackageMetadata(IPackage targetPackage, IPackage sourcePackage, IPackage initialPackage)
         {
-            return !string.Equals(existingPackage.Name, updatedPackage.Name, StringComparison.Ordinal)
-                   || !string.Equals(existingPackage.Description, updatedPackage.Description, StringComparison.Ordinal)
-                   || !string.Equals(existingPackage.DocumentationUrl ?? string.Empty, updatedPackage.DocumentationUrl ?? string.Empty, StringComparison.Ordinal)
-                   || !string.Equals(existingPackage.HomepageUrl ?? string.Empty, updatedPackage.HomepageUrl ?? string.Empty, StringComparison.Ordinal)
-                   || !string.Equals(existingPackage.RepositoryUrl ?? string.Empty, updatedPackage.RepositoryUrl ?? string.Empty, StringComparison.Ordinal);
+            if (initialPackage == null)
+            {
+                return false;
+            }
+
+            var hasChanges = false;
+
+            foreach (var accessor in EditableMetadataAccessors)
+            {
+                var sourceValue = accessor.Get(sourcePackage);
+
+                if (AreNormalizedStringsEqual(accessor.Get(initialPackage), sourceValue) || 
+                    AreNormalizedStringsEqual(accessor.Get(targetPackage), sourceValue))
+                {
+                    continue;
+                }
+
+                accessor.Set(targetPackage, sourceValue);
+                hasChanges = true;
+            }
+
+            return hasChanges;
+        }
+
+        /// <summary>
+        /// Compares two optional metadata strings treating <see langword="null" /> and <see cref="string.Empty" /> as equivalent.
+        /// </summary>
+        /// <param name="left">The first string value.</param>
+        /// <param name="right">The second string value.</param>
+        /// <returns><c>true</c> if the normalized strings are equal; otherwise, <c>false</c>.</returns>
+        private static bool AreNormalizedStringsEqual(string left, string right)
+        {
+            return string.Equals(left ?? string.Empty, right ?? string.Empty, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -313,9 +362,13 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
         /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="initialPackage">
+        /// The initial package snapshot captured before user edits, or <see langword="null" /> when
+        /// creating a new package or when metadata edits are disallowed.
+        /// </param>
         /// <param name="token">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
-        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, CancellationToken token)
+        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage, CancellationToken token)
         {
             var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
 
@@ -331,9 +384,9 @@ namespace Mycelium.Forge.Services
                     return collisionResult.Errors;
                 }
 
-                if (HasPackageMetadataChanged(collisionResult.Value, package))
+                if (TryApplyEditedPackageMetadata(collisionResult.Value, package, initialPackage))
                 {
-                    var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [package], token);
+                    var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [collisionResult.Value], token);
 
                     if (updateResult.IsError)
                     {
@@ -437,5 +490,12 @@ namespace Mycelium.Forge.Services
                 this.logger.LogWarning(exception, "Failed to delete stored artifact {StoredHash} during compensation rollback", storedHash.SanitizeForLog());
             }
         }
+
+        /// <summary>
+        /// Pairs getter and setter delegates for an editable package metadata property.
+        /// </summary>
+        /// <param name="Get">Gets the property value from an <see cref="IPackage" />.</param>
+        /// <param name="Set">Sets the property value on an <see cref="IPackage" />.</param>
+        private sealed record MetadataAccessor(Func<IPackage, string> Get, Action<IPackage, string> Set);
     }
 }
