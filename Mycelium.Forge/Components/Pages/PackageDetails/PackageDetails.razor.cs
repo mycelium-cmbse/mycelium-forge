@@ -61,7 +61,8 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
             PackageTabConstants.Dependencies,
             PackageTabConstants.Dependents,
             PackageTabConstants.Versions,
-            PackageTabConstants.Validation
+            PackageTabConstants.Validation,
+            PackageTabConstants.Licenses
         ];
 
         /// <summary>
@@ -97,6 +98,27 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
             return string.Equals(this.SelectedContentTab, tab, StringComparison.OrdinalIgnoreCase)
                 ? $"{baseClass} bg-primary/10 text-primary font-semibold"
                 : $"{baseClass} text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium";
+        }
+
+        /// <summary>
+        /// Computes the route URL pointing to the licenses tab anchored at the specified license.
+        /// </summary>
+        /// <param name="license">The <see cref="ILicense" /> to link to.</param>
+        /// <returns>The package licenses tab route with the license SPDX anchor.</returns>
+        public string GetLicenseHref(ILicense license)
+        {
+            return PageRoutes.GetPackageRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, PackageTabConstants.Licenses, license.SpdxIdentifier);
+        }
+
+        /// <summary>
+        /// Computes the formatted summary of applicable SPDX license identifiers for the current release.
+        /// </summary>
+        /// <returns>The joined SPDX identifiers, or "No license" when none are declared.</returns>
+        public string GetLicenseSummary()
+        {
+            return this.ViewModel.ApplicableLicenses.Count > 0
+                ? string.Join(", ", this.ViewModel.ApplicableLicenses.Select(license => license.SpdxIdentifier))
+                : "No license";
         }
 
         /// <summary>
