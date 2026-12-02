@@ -55,9 +55,11 @@ namespace Mycelium.Forge.Tests.Data
             ];
 
             var validFilePath = Path.Combine(this.tempDirectory, "seed.json");
-            using var stream = File.Create(validFilePath);
 
-            new Serializer().Serialize(things, stream, new JsonWriterOptions { Indented = true });
+            using (var stream = File.Create(validFilePath))
+            {
+                new Serializer().Serialize(things, stream, new JsonWriterOptions { Indented = true });
+            }
 
             var loaded = SeedData.Load(validFilePath);
             var loadedForge = loaded.OfType<Forge>().Single();
