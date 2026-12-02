@@ -34,7 +34,6 @@
         <PackageReference Include="Markdig" Version="1.6.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.14" />
         <PackageReference Include="Mycelium.Design.Forge" Version="1.0.0" />
-        <PackageReference Include="Nager.Country" Version="4.8.0" />
         <PackageReference Include="Npgsql" Version="10.0.3" />
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.17.0" />
@@ -50,6 +49,7 @@
         <ProjectReference Include="..\Mycelium.Forge.Orm\Mycelium.Forge.Orm.csproj" />
         <ProjectReference Include="..\Mycelium.Forge.Outbox\Mycelium.Forge.Outbox.csproj" />
         <ProjectReference Include="..\Mycelium.Forge.Extractors\Mycelium.Forge.Extractors.csproj" />
+        <ProjectReference Include="..\Mycelium.Forge.Serializer.Json\Mycelium.Forge.Serializer.Json.csproj" />
         <ProjectReference Include="..\Mycelium.Forge.Storage\Mycelium.Forge.Storage.csproj" />
     </ItemGroup>
 
@@ -66,8 +66,8 @@
         <!-- DD-18: migrations are numbered, forward-only SQL scripts embedded in the assembly and
              journalled by DbUp - see Orm/Migrator.cs. -->
         <EmbeddedResource Include="Orm\Migrations\*.sql" />
-        <EmbeddedResource Include="Data\Resources\licenses.json" />
         <EmbeddedResource Include="Data\Resources\seed_model.kpar" />
+        <Content Update="Data\Resources\seed.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>
