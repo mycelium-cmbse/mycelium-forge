@@ -92,7 +92,7 @@ namespace Mycelium.Forge.Data
                         emailVerified = true,
                         requiredActions,
                         credentials,
-                        realmRoles = SeedData.AccountRoles[account.Id].Select(role => role.ToString())
+                        realmRoles = ResolveAccountRoles(account.Id)
                     };
                 });
 
@@ -104,7 +104,7 @@ namespace Mycelium.Forge.Data
                     return false;
                 }
 
-                var roleResults = await Task.WhenAll(SeedData.Accounts.Select(account => this.keycloakAdminClient.AssignRealmRolesAsync(account.Id, SeedData.AccountRoles[account.Id].Select(role => role.ToString()), cancellationToken)));
+                var roleResults = await Task.WhenAll(SeedData.Accounts.Select(account => this.keycloakAdminClient.AssignRealmRolesAsync(account.Id, ResolveAccountRoles(account.Id), cancellationToken)));
 
                 if (Array.Exists(roleResults, result => result.IsError))
                 {
@@ -124,6 +124,17 @@ namespace Mycelium.Forge.Data
                 this.logger.LogError(exception, "Failed to seed the Keycloak users");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Resolves the realm role names for the specified seeded account identifier, falling back to <see cref="RoleKind.Account" /> when no explicit mapping exists.
+        /// </summary>
+        /// <param name="accountId">The account identifier to resolve realm roles for.</param>
+        /// <returns>The sequence of realm role names assigned to the account.</returns>
+        private static IEnumerable<string> ResolveAccountRoles(Guid accountId)
+        {
+            var roles = SeedData.AccountRoles.TryGetValue(accountId, out var configuredRoles) ? configuredRoles : [RoleKind.Account];
+            return roles.Select(role => role.ToString());
         }
     }
 }
