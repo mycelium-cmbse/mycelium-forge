@@ -11,6 +11,9 @@ namespace Mycelium.Forge.Api
 {
     using Carter;
 
+    using Mycelium.Forge.Api.Handlers;
+    using Mycelium.Forge.Common;
+
     /// <summary>
     /// Routes the package-oriented endpoints of the Forge HTTP API.
     /// </summary>
@@ -46,6 +49,12 @@ namespace Mycelium.Forge.Api
             // SSS-FG-REG-D6F: kpar content of an explicit {package identifier, version} pair.
             packages.MapGet("/{scope}/{name}/{version}/kpar", (string scope, string name, string version) => Results.StatusCode(StatusCodes.Status501NotImplemented))
                 .WithName("DownloadKpar");
+
+            app.MapGet(ApiRoutes.PackageVersionDownload, PackageHandler.DownloadPackageVersionAsync)
+                .WithName("DownloadPackageVersion");
+
+            app.MapGet(ApiRoutes.PackageVersionRawFile, PackageHandler.GetPackageVersionRawFileAsync)
+                .WithName("GetPackageVersionRawFile");
 
             // SSS-FG-REG-A5E: atomic publish of a kpar, authenticated by a scoped API key.
             packages.MapPut("/", () => Results.StatusCode(StatusCodes.Status501NotImplemented))

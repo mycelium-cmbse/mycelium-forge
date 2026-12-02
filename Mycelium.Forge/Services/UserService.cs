@@ -100,18 +100,20 @@ namespace Mycelium.Forge.Services
         public async Task<IUserContext> GetUserContext(bool forceLoad = false)
         {
             var user = await this.GetCurrentUser(forceLoad);
+            return BuildUserContext(user, this.currentRoles);
+        }
 
-            if (user == null)
-            {
-                return UserContext.CreateAnonymous();
-            }
-
-            return new UserContext
-            {
-                AccountId = user.Id,
-                Username = user.ShortName,
-                CurrentRoles = this.currentRoles
-            };
+        /// <summary>
+        /// Gets the user context for the supplied <see cref="ClaimsPrincipal" />, suitable for HTTP endpoints outside a Blazor
+        /// circuit.
+        /// </summary>
+        /// <param name="principal">The claims principal representing the current HTTP request user.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>A <see cref="Task{IUserContext}" /> representing the asynchronous operation.</returns>
+        public async Task<IUserContext> GetUserContext(ClaimsPrincipal principal, CancellationToken token = default)
+        {
+            var (account, roles) = await this.ResolveUserFromPrincipalAsync(principal, token);
+            return BuildUserContext(account, roles);
         }
 
         /// <summary>
@@ -134,6 +136,28 @@ namespace Mycelium.Forge.Services
             }
 
             this.disposed = true;
+        }
+
+        /// <summary>
+        /// Builds an <see cref="IUserContext" /> from the resolved account and roles, returning an anonymous context when
+        /// unauthenticated.
+        /// </summary>
+        /// <param name="account">The resolved user account, or <see langword="null" /> when unauthenticated.</param>
+        /// <param name="roles">The roles granted to the user.</param>
+        /// <returns>The constructed <see cref="IUserContext" />.</returns>
+        private static IUserContext BuildUserContext(IAccount account, IReadOnlyList<RoleKind> roles)
+        {
+            if (account == null)
+            {
+                return UserContext.CreateAnonymous();
+            }
+
+            return new UserContext
+            {
+                AccountId = account.Id,
+                Username = account.ShortName,
+                CurrentRoles = roles
+            };
         }
 
         /// <summary>
@@ -167,46 +191,70 @@ namespace Mycelium.Forge.Services
             }
 
             var authenticationState = await this.authenticationStateProvider.GetAuthenticationStateAsync();
-            var principal = authenticationState.User;
+            var (account, roles) = await this.ResolveUserFromPrincipalAsync(authenticationState.User, CancellationToken.None);
 
-            if (principal.Identity?.IsAuthenticated != true)
+            if (account != null)
             {
-                return;
+                this.currentUser = account;
+                this.currentRoles = roles;
+            }
+        }
+
+        /// <summary>
+        /// Resolves the <see cref="IAccount" /> and granted <see cref="RoleKind" /> roles from the supplied
+        /// <see cref="ClaimsPrincipal" />.
+        /// </summary>
+        /// <param name="principal">The claims principal to inspect.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>
+        /// A tuple containing the resolved <see cref="IAccount" /> (or <see langword="null" /> if unauthenticated) and the
+        /// resolved role list.
+        /// </returns>
+        private async Task<(IAccount Account, IReadOnlyList<RoleKind> Roles)> ResolveUserFromPrincipalAsync(ClaimsPrincipal principal, CancellationToken token)
+        {
+            if (principal?.Identity?.IsAuthenticated != true)
+            {
+                return (null, [RoleKind.Anonymous]);
             }
 
-            var subject = principal.FindFirstValue(SubjectClaimType) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            var primarySubject = principal.FindFirstValue(SubjectClaimType);
+            var subject = !string.IsNullOrWhiteSpace(primarySubject) ? primarySubject : principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (!Guid.TryParse(subject, out var userId))
             {
-                return;
+                return (null, [RoleKind.Anonymous]);
             }
 
-            var roles = principal
-                .FindAll(ClaimTypes.Role)
-                .Select(claim => Enum.TryParse<RoleKind>(claim.Value, out var role) ? role : (RoleKind?)null)
-                .Where(role => role.HasValue)
-                .Select(role => role.Value)
-                .ToList();
+            HashSet<RoleKind> roles = [];
+
+            foreach (var claim in principal.FindAll(ClaimTypes.Role))
+            {
+                if (Enum.TryParse<RoleKind>(claim.Value, out var role) && Enum.IsDefined(role) && !int.TryParse(claim.Value, out _) && role != RoleKind.Anonymous)
+                {
+                    roles.Add(role);
+                }
+            }
 
             if (roles.Count == 0)
             {
-                return;
+                return (null, [RoleKind.Anonymous]);
             }
 
             var userContext = new UserContext
             {
                 AccountId = userId,
-                Username = principal.Identity.Name,
-                CurrentRoles = roles
+                Username = principal.Identity.Name ?? string.Empty,
+                CurrentRoles = [.. roles]
             };
 
-            var result = await this.accountService.ReadAsync(userContext, CancellationToken.None, [userId]);
+            var result = await this.accountService.ReadAsync(userContext, token, [userId]);
 
-            if (!result.IsError && !result.Value.IsEmpty)
+            if (result.IsError || result.Value.IsEmpty)
             {
-                this.currentUser = result.Value[0];
-                this.currentRoles = roles;
+                return (null, [RoleKind.Anonymous]);
             }
+
+            return (result.Value[0], [.. roles]);
         }
     }
 }

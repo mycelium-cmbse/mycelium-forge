@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PackageDetailsActions.razor.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -40,18 +40,21 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// Gets or sets the package DTO.
         /// </summary>
         [Parameter]
+        [EditorRequired]
         public IPackage Package { get; set; }
 
         /// <summary>
         /// Gets or sets the owning scope DTO.
         /// </summary>
         [Parameter]
+        [EditorRequired]
         public IScope Owner { get; set; }
 
         /// <summary>
         /// Gets or sets the currently selected package version DTO.
         /// </summary>
         [Parameter]
+        [EditorRequired]
         public IPackageVersion SelectedVersion { get; set; }
 
         /// <summary>
@@ -82,7 +85,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>The resolved install command string, or an empty string if not available.</returns>
         public string GetCurrentInstallCommand()
         {
-            if (this.ViewModel?.InstallCommands == null)
+            if (this.ViewModel.InstallCommands == null)
             {
                 return string.Empty;
             }
@@ -116,12 +119,26 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         }
 
         /// <summary>
+        /// Gets the direct download URL for the currently selected package version archive.
+        /// </summary>
+        /// <returns>The formatted download route URL string, or an empty string if package metadata is unavailable.</returns>
+        public string GetDownloadUrl()
+        {
+            if (this.ViewModel.Package == null || this.ViewModel.Owner == null || this.ViewModel.SelectedVersion == null)
+            {
+                return string.Empty;
+            }
+
+            return ApiRoutes.GetPackageVersionDownloadRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.SelectedVersion.GetVersion());
+        }
+
+        /// <summary>
         /// Opens the Add to Project dialog.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task OpenAddToProjectDialog()
         {
-            if (this.ViewModel?.Package == null || this.ViewModel.SelectedVersion == null)
+            if (this.ViewModel.Package == null || this.ViewModel.SelectedVersion == null)
             {
                 return;
             }
@@ -159,7 +176,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task OpenMigrateInBloomDialog()
         {
-            if (this.ViewModel?.Package == null || this.ViewModel.SelectedVersion == null)
+            if (this.ViewModel.Package == null || this.ViewModel.SelectedVersion == null)
             {
                 return;
             }

@@ -79,6 +79,8 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddScoped<IJsInterop, JsInterop>();
                 builder.Services.AddScoped<INotificationService, NotificationService>();
+                builder.Services.AddScoped<IPackageArchiveService, PackageArchiveService>();
+                builder.Services.AddScoped<IArchiveFilePreviewService, ArchiveFilePreviewService>();
                 builder.Services.AddScoped<IPackagePublishService, PackagePublishService>();
                 builder.Services.AddSingleton<IFileUploadStagingService, FileUploadStagingService>();
                 builder.Services.AddSingleton<IForgeContext, ForgeContext>();
@@ -98,6 +100,8 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddTransient<IAccountDetailsViewModel, AccountDetailsViewModel>();
                 builder.Services.AddTransient<IOrganizationDetailsViewModel, OrganizationDetailsViewModel>();
                 builder.Services.AddTransient<IPackageDetailsViewModel, PackageDetailsViewModel>();
+                builder.Services.AddTransient<IPackageContentsTabViewModel, PackageContentsTabViewModel>();
+                builder.Services.AddTransient<IPackageContentsTreeViewModel, PackageContentsTreeViewModel>();
                 builder.Services.AddTransient<IPackageDetailsActionsViewModel, PackageDetailsActionsViewModel>();
                 builder.Services.AddTransient<IPublishViewModel, PublishViewModel>();
                 builder.Services.AddTransient<IMyPackagesViewModel, MyPackagesViewModel>();

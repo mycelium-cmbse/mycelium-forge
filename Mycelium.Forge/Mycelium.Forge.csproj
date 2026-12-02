@@ -30,6 +30,8 @@
         <PackageReference Include="Carter" Version="10.0.0" />
         <PackageReference Include="ErrorOr" Version="2.1.1" />
         <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+        <PackageReference Include="HtmlSanitizer" Version="9.1.982" />
+        <PackageReference Include="Markdig" Version="0.37.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.14" />
         <PackageReference Include="Mycelium.Design.Forge" Version="1.0.0" />
         <PackageReference Include="Nager.Country" Version="4.8.0" />
