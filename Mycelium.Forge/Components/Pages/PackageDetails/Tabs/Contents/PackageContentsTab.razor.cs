@@ -56,6 +56,11 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         private bool HasRequiredParameters => this.Package != null && this.Owner != null && this.PackageVersion != null;
 
         /// <summary>
+        /// Gets a value indicating whether the package version has a non-empty checksum.
+        /// </summary>
+        private bool HasCheckSum => !string.IsNullOrWhiteSpace(this.PackageVersion.CheckSum);
+
+        /// <summary>
         /// Gets a value indicating whether the initial archive hierarchy is currently loading.
         /// </summary>
         private bool IsArchiveLoading => this.ViewModel.IsLoading && this.ViewModel.TreeNodes.Count == 0;
@@ -73,7 +78,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
             : ApiRoutes.GetPackageVersionRawFileRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion(), this.ViewModel.SelectedNode.FullPath);
 
         /// <summary>
-        /// Registers the view model for automatic disposal, subscribes to state changes, and initializes the archive browser.
+        /// Registers the view model for disposal, subscribes to reactive state changes, and initializes the archive browser asynchronously.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
         protected override async Task OnInitializedAsync()
@@ -82,9 +87,11 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
             this.Disposables.Add(this.ViewModel);
 
             this.Disposables.Add(this.ViewModel.WhenAnyValue(
-                    x => x.IsLoading,
-                    x => x.SelectedFilePreview,
-                    x => x.SelectedNode)
+                x => x.IsLoading,
+                x => x.SelectedFilePreview, 
+                x => x.SelectedNode,
+                x => x.ErrorMessage, 
+                x => x.IsTooLarge)
                 .SubscribeAsync(_ => this.InvokeAsync(this.StateHasChanged)));
 
             if (this.HasRequiredParameters)

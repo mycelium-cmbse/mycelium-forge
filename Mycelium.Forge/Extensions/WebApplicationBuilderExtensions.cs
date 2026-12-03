@@ -76,12 +76,14 @@ namespace Mycelium.Forge.Extensions
 
                 builder.Services.AddScoped<IThemeService, ThemeService>();
                 builder.Services.AddScoped<IScopeService, ScopeService>();
+                builder.Services.AddScoped<IUserContextResolver, UserContextResolver>();
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddScoped<IJsInterop, JsInterop>();
                 builder.Services.AddScoped<INotificationService, NotificationService>();
-                builder.Services.AddScoped<IPackageArchiveService, PackageArchiveService>();
                 builder.Services.AddScoped<IArchiveFilePreviewService, ArchiveFilePreviewService>();
+                builder.Services.AddScoped<IPackageRequestService, PackageRequestService>();
                 builder.Services.AddScoped<IPackagePublishService, PackagePublishService>();
+                builder.Services.AddScoped<IPackageArchiveService, PackageArchiveService>();
                 builder.Services.AddSingleton<IFileUploadStagingService, FileUploadStagingService>();
                 builder.Services.AddSingleton<IForgeContext, ForgeContext>();
                 builder.Services.AddHostedService<ForgeInitializationHostedService>();

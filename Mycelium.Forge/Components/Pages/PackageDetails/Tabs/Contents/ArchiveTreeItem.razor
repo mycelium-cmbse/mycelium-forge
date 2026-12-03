@@ -10,7 +10,7 @@
 <BbTreeItem Value="@(this.Node.FullPath)"
             IsLeaf="@(!this.Node.IsDirectory)"
             Class="@(this.GetItemClass())"
-            @onkeydown="this.HandleItemKeyDown">
+            @onkeydown="@(this.LeafKeyDownHandler)">
     <LabelTemplate>
         <div class="flex items-center gap-2 w-full min-w-0 py-[7px] pr-2 cursor-pointer"
              @onclick="this.HandleItemClick"

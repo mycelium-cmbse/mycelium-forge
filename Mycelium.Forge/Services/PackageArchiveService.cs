@@ -33,14 +33,14 @@ namespace Mycelium.Forge.Services
         private readonly IArtifactStore artifactStore;
 
         /// <summary>
-        /// The (injected) <see cref="ILogger{PackageArchiveService}" /> used for diagnostic logging.
-        /// </summary>
-        private readonly ILogger<PackageArchiveService> logger;
-
-        /// <summary>
         /// The directory used for temporary spooled archive preview files.
         /// </summary>
         private readonly string cacheDirectory;
+
+        /// <summary>
+        /// The (injected) <see cref="ILogger{PackageArchiveService}" /> used for diagnostic logging.
+        /// </summary>
+        private readonly ILogger<PackageArchiveService> logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PackageArchiveService" /> class.
@@ -100,35 +100,36 @@ namespace Mycelium.Forge.Services
         /// <summary>
         /// Deletes a previously spooled temporary archive file from disk if it exists.
         /// </summary>
-        /// <param name="tempFilePath">The path to the temporary archive file.</param>
-        public void CleanupTempFile(string tempFilePath)
+        /// <param name="filePath">The path to the temporary archive file.</param>
+        public void CleanupTempFile(string filePath)
         {
-            if (string.IsNullOrWhiteSpace(tempFilePath))
+            if (string.IsNullOrWhiteSpace(filePath))
             {
                 return;
             }
 
             try
             {
-                if (File.Exists(tempFilePath))
+                if (File.Exists(filePath))
                 {
-                    File.Delete(tempFilePath);
+                    File.Delete(filePath);
                 }
             }
             catch (Exception exception)
             {
-                this.logger.LogWarning(exception, "Failed to clean up temporary archive file {TempFilePath}.", tempFilePath);
+                this.logger.LogWarning(exception, "Failed to clean up temporary archive file {FilePath}.", filePath);
             }
         }
 
         /// <summary>
-        /// Reads the folder and file hierarchy from a spooled package archive on disk.
+        /// Asynchronously reads the folder and file hierarchy from a spooled package archive on disk.
         /// </summary>
         /// <param name="archiveFilePath">The path to the spooled archive file.</param>
+        /// <param name="token">The cancellation token.</param>
         /// <returns>
         /// An <see cref="ErrorOr{T}" /> containing the root tree nodes and total file count.
         /// </returns>
-        public ErrorOr<(IReadOnlyList<ArchiveTreeNode> Nodes, int TotalFileCount)> ReadArchiveTree(string archiveFilePath)
+        public async Task<ErrorOr<(IReadOnlyList<ArchiveTreeNode> Nodes, int TotalFileCount)>> ReadArchiveTreeAsync(string archiveFilePath, CancellationToken token = default)
         {
             if (string.IsNullOrWhiteSpace(archiveFilePath) || !File.Exists(archiveFilePath))
             {
@@ -137,7 +138,7 @@ namespace Mycelium.Forge.Services
 
             try
             {
-                using var archive = ZipFile.OpenRead(archiveFilePath);
+                await using var archive = await ZipFile.OpenReadAsync(archiveFilePath, token);
                 List<ArchiveTreeNode> rootNodes = [];
                 Dictionary<string, ArchiveTreeNode> directoryLookup = new(StringComparer.Ordinal);
                 HashSet<string> seenPaths = new(StringComparer.Ordinal);
@@ -145,6 +146,8 @@ namespace Mycelium.Forge.Services
 
                 foreach (var entry in archive.Entries)
                 {
+                    token.ThrowIfCancellationRequested();
+
                     if (entry.FullName.IsArchiveDirectoryEntry())
                     {
                         continue;
@@ -167,6 +170,10 @@ namespace Mycelium.Forge.Services
 
                 SortAndCountNodes(rootNodes);
                 return (rootNodes, totalFileCount);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (InvalidDataException exception)
             {

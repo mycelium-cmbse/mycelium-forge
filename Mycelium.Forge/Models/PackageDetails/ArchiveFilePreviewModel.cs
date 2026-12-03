@@ -47,11 +47,6 @@ namespace Mycelium.Forge.Models.PackageDetails
         public string RenderedHtml { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the data URI for inline image previews.
-        /// </summary>
-        public string ImageDataUri { get; set; } = string.Empty;
-
-        /// <summary>
         /// Gets or sets the explanatory message when a file cannot be previewed inline.
         /// </summary>
         public string UnsupportedReason { get; set; } = string.Empty;

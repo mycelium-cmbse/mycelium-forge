@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PackageDetailsTestFixture.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -10,7 +10,9 @@
 namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -111,7 +113,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             this.viewModelMock.SetupGet(x => x.ApplicableLicenses).Returns([this.apacheLicense]);
             this.viewModelMock.SetupGet(x => x.Tags).Returns([]);
             this.viewModelMock.SetupGet(x => x.Maintainers).Returns([]);
-            this.viewModelMock.SetupGet(x => x.Elements).Returns([]);
             this.viewModelMock.SetupGet(x => x.Dependencies).Returns([]);
             this.viewModelMock.SetupGet(x => x.Dependents).Returns([]);
 
@@ -126,6 +127,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             this.context.Services.AddSingleton(this.viewModelMock.Object);
             this.context.Services.AddSingleton(this.actionsViewModelMock.Object);
             this.context.Services.AddSingleton(new Mock<IJsInterop>().Object);
+
+            var contentsTabViewModelMock = new Mock<IPackageContentsTabViewModel>();
+            contentsTabViewModelMock.SetupGet(x => x.TreeNodes).Returns([]);
+            contentsTabViewModelMock.SetupGet(x => x.ErrorMessage).Returns(string.Empty);
+            contentsTabViewModelMock.Setup(x => x.InitializeAsync(It.IsAny<IPackage>(), It.IsAny<IScope>(), It.IsAny<IPackageVersion>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            this.context.Services.AddSingleton(contentsTabViewModelMock.Object);
+
+            var contentsTreeViewModelMock = new Mock<IPackageContentsTreeViewModel>();
+            contentsTreeViewModelMock.SetupGet(x => x.TreeNodes).Returns([]);
+            contentsTreeViewModelMock.SetupGet(x => x.ExpandedValues).Returns(new HashSet<string>(StringComparer.Ordinal));
+            contentsTreeViewModelMock.SetupGet(x => x.SearchText).Returns(string.Empty);
+            contentsTreeViewModelMock.Setup(x => x.GetFilteredTreeNodes()).Returns([]);
+            this.context.Services.AddSingleton(contentsTreeViewModelMock.Object);
         }
 
         [TearDown]

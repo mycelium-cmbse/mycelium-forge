@@ -205,11 +205,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             _ = component.Instance.OpenAddToProjectDialog();
 
             Assert.That(this.dialogService.Dialogs, Has.Count.EqualTo(1));
-
-            this.viewModelMock.SetupGet(x => x.Package).Returns((IPackage)null!);
-            _ = component.Instance.OpenAddToProjectDialog();
-
-            Assert.That(this.dialogService.Dialogs, Has.Count.EqualTo(1));
         }
 
         /// <summary>
@@ -223,11 +218,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
                 .Add(p => p.Owner, this.organization)
                 .Add(p => p.SelectedVersion, this.packageVersion));
 
-            _ = component.Instance.OpenMigrateInBloomDialog();
-
-            Assert.That(this.dialogService.Dialogs, Has.Count.EqualTo(1));
-
-            this.viewModelMock.SetupGet(x => x.SelectedVersion).Returns((IPackageVersion)null!);
             _ = component.Instance.OpenMigrateInBloomDialog();
 
             Assert.That(this.dialogService.Dialogs, Has.Count.EqualTo(1));
@@ -247,6 +237,30 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             component.Instance.SelectInstallTab(InstallCommandConstants.Manifest);
 
             Assert.That(component.Instance.SelectedInstallTab, Is.EqualTo(InstallCommandConstants.Manifest));
+        }
+
+        [Test]
+        public void VerifyGetDownloadLabelAndUrl()
+        {
+            this.packageVersion.FileExtension = "kpar";
+
+            var component = this.context.Render<PackageDetailsActions>(parameters => parameters
+                .Add(p => p.Package, this.package)
+                .Add(p => p.Owner, this.organization)
+                .Add(p => p.SelectedVersion, this.packageVersion));
+
+            var labelWithExtension = component.Instance.GetDownloadLabel();
+            var downloadUrl = component.Instance.GetDownloadUrl();
+
+            this.packageVersion.FileExtension = string.Empty;
+            var labelWithoutExtension = component.Instance.GetDownloadLabel();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(labelWithExtension, Is.EqualTo("Download kpar"));
+                Assert.That(labelWithoutExtension, Is.EqualTo("Download"));
+                Assert.That(downloadUrl, Is.EqualTo("/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download"));
+            }
         }
     }
 }

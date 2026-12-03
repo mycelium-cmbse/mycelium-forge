@@ -30,6 +30,7 @@ namespace Mycelium.Forge.Api
                     ErrorType.Unauthorized => Results.Unauthorized(),
                     ErrorType.Forbidden => Results.StatusCode(StatusCodes.Status403Forbidden),
                     ErrorType.NotFound => Results.NotFound(),
+                    ErrorType.Conflict => Results.Conflict(error.Description),
                     ErrorType.Validation => Results.BadRequest(error.Description),
                     _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
                 };

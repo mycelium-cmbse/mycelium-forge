@@ -9,13 +9,11 @@
 
 namespace Mycelium.Forge.Services
 {
-    using System.Security.Claims;
-
     using Mycelium.Forge.Common;
 
     /// <summary>
     /// Provides access to the identity, profile details, and assigned roles of the currently authenticated user within the
-    /// scope of a Blazor circuit or HTTP request.
+    /// scope of a Blazor circuit.
     /// </summary>
     public interface IUserService
     {
@@ -32,14 +30,5 @@ namespace Mycelium.Forge.Services
         /// <param name="forceLoad">The value indicating whether to force a reload.</param>
         /// <returns>A <see cref="Task{IUserContext}" /> representing the asynchronous operation.</returns>
         Task<IUserContext> GetUserContext(bool forceLoad = false);
-
-        /// <summary>
-        /// Gets the user context for the supplied <see cref="ClaimsPrincipal" />, suitable for HTTP endpoints outside a Blazor
-        /// circuit.
-        /// </summary>
-        /// <param name="principal">The claims principal representing the current HTTP request user.</param>
-        /// <param name="token">The cancellation token.</param>
-        /// <returns>A <see cref="Task{IUserContext}" /> representing the asynchronous operation.</returns>
-        Task<IUserContext> GetUserContext(ClaimsPrincipal principal, CancellationToken token = default);
     }
 }

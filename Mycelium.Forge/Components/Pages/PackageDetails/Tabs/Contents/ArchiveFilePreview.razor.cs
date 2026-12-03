@@ -42,11 +42,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         private bool HasRawUrl => !string.IsNullOrWhiteSpace(this.RawUrl);
 
         /// <summary>
-        /// Gets the image source URL preferring the HTTP raw endpoint over inline base64 data URIs.
-        /// </summary>
-        private string ImageSource => this.HasRawUrl ? this.RawUrl : this.Preview?.ImageDataUri ?? string.Empty;
-
-        /// <summary>
         /// Gets the fallback message displayed when a file cannot be previewed inline.
         /// </summary>
         /// <returns>The unsupported preview explanation message.</returns>

@@ -21,6 +21,11 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
     public partial class ArchiveTreeItem : ComponentBase
     {
         /// <summary>
+        /// The cached keyboard event callback for leaf file nodes.
+        /// </summary>
+        private EventCallback<KeyboardEventArgs> leafKeyDownHandler;
+
+        /// <summary>
         /// Gets or sets the archive tree node to render.
         /// </summary>
         [Parameter]
@@ -42,6 +47,22 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         /// Gets a value indicating whether this node is the currently selected file.
         /// </summary>
         private bool IsSelected => !this.Node.IsDirectory && this.SelectedNode != null && string.Equals(this.Node.FullPath, this.SelectedNode.FullPath, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Gets the keyboard event handler wired only for leaf file nodes to avoid ancestor SignalR round-trips.
+        /// </summary>
+        private EventCallback<KeyboardEventArgs> LeafKeyDownHandler => this.Node == null || this.Node.IsDirectory
+            ? EventCallback<KeyboardEventArgs>.Empty
+            : this.leafKeyDownHandler;
+
+        /// <summary>
+        /// Initializes the cached keyboard event callback for leaf file nodes.
+        /// </summary>
+        protected override void OnInitialized()
+        {
+            base.OnInitialized();
+            this.leafKeyDownHandler = EventCallback.Factory.Create<KeyboardEventArgs>(this, this.HandleItemKeyDown);
+        }
 
         /// <summary>
         /// Handles mouse clicks on the tree item and forwards file selections to <see cref="OnFileClicked" />.

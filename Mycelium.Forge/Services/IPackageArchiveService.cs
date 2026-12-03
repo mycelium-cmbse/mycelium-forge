@@ -29,16 +29,17 @@ namespace Mycelium.Forge.Services
         /// <summary>
         /// Deletes a previously spooled temporary archive file from disk if it exists.
         /// </summary>
-        /// <param name="tempFilePath">The path to the temporary archive file.</param>
-        void CleanupTempFile(string tempFilePath);
+        /// <param name="filePath">The path to the temporary archive file.</param>
+        void CleanupTempFile(string filePath);
 
         /// <summary>
-        /// Reads the folder and file hierarchy from a spooled package archive on disk.
+        /// Asynchronously reads the folder and file hierarchy from a spooled package archive on disk.
         /// </summary>
         /// <param name="archiveFilePath">The path to the spooled archive file.</param>
+        /// <param name="token">The cancellation token.</param>
         /// <returns>
         /// An <see cref="ErrorOr{T}" /> containing the root tree nodes and total file count.
         /// </returns>
-        ErrorOr<(IReadOnlyList<ArchiveTreeNode> Nodes, int TotalFileCount)> ReadArchiveTree(string archiveFilePath);
+        Task<ErrorOr<(IReadOnlyList<ArchiveTreeNode> Nodes, int TotalFileCount)>> ReadArchiveTreeAsync(string archiveFilePath, CancellationToken token = default);
     }
 }

@@ -119,16 +119,21 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         }
 
         /// <summary>
+        /// Gets the display label for the package archive download button.
+        /// </summary>
+        /// <returns>The formatted download button label string.</returns>
+        public string GetDownloadLabel()
+        {
+            var extension = this.ViewModel.SelectedVersion.FileExtension;
+            return string.IsNullOrWhiteSpace(extension) ? "Download" : $"Download {extension}";
+        }
+
+        /// <summary>
         /// Gets the direct download URL for the currently selected package version archive.
         /// </summary>
-        /// <returns>The formatted download route URL string, or an empty string if package metadata is unavailable.</returns>
+        /// <returns>The formatted download route URL string.</returns>
         public string GetDownloadUrl()
         {
-            if (this.ViewModel.Package == null || this.ViewModel.Owner == null || this.ViewModel.SelectedVersion == null)
-            {
-                return string.Empty;
-            }
-
             return ApiRoutes.GetPackageVersionDownloadRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.SelectedVersion.GetVersion());
         }
 
@@ -138,11 +143,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task OpenAddToProjectDialog()
         {
-            if (this.ViewModel.Package == null || this.ViewModel.SelectedVersion == null)
-            {
-                return;
-            }
-
             var onResult = new EventCallbackFactory().Create(this, (AddToProjectResult result) => this.HandleAddDependency(result));
 
             var parameters = new Dictionary<string, object>
@@ -176,11 +176,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task OpenMigrateInBloomDialog()
         {
-            if (this.ViewModel.Package == null || this.ViewModel.SelectedVersion == null)
-            {
-                return;
-            }
-
             var onResult = new EventCallbackFactory().Create(this, (MigrateInBloomResult result) => this.HandleMigrateInBloom(result));
 
             var parameters = new Dictionary<string, object>
