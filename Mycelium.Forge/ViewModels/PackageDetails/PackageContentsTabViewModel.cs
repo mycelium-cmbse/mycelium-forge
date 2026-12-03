@@ -24,6 +24,11 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
     public class PackageContentsTabViewModel : DisposableViewModel, IPackageContentsTabViewModel
     {
         /// <summary>
+        /// The maximum individual file size in bytes allowed for inline preview rendering.
+        /// </summary>
+        private const long MaximumFilePreviewSizeInBytes = 5 * 1024 * 1024;
+
+        /// <summary>
         /// The (injected) <see cref="ILogger{PackageContentsTabViewModel}" /> used for diagnostic logging.
         /// </summary>
         private readonly ILogger<PackageContentsTabViewModel> logger;
@@ -113,11 +118,6 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         public int TotalFileCount { get; private set; }
 
         /// <summary>
-        /// Gets the archive file size in bytes.
-        /// </summary>
-        public long ArchiveSizeInBytes { get; private set; }
-
-        /// <summary>
         /// Gets or sets the currently selected archive file node.
         /// </summary>
         public ArchiveTreeNode SelectedNode
@@ -153,7 +153,6 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             this.Package = package;
             this.Owner = owner;
             this.PackageVersion = packageVersion;
-            this.ArchiveSizeInBytes = packageVersion.SizeInBytes;
 
             if (packageVersion.SizeInBytes > this.MaximumPreviewSize)
             {
@@ -251,35 +250,27 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 
             try
             {
-                var previewResult = await this.archiveFilePreviewService.ReadFilePreviewAsync(this.spooledArchivePath, fileNode.FullPath, ConfigurationConstants.MaximumFilePreviewSizeInBytes);
+                var previewResult = await this.archiveFilePreviewService.ReadFilePreviewAsync(this.spooledArchivePath, fileNode.FullPath, MaximumFilePreviewSizeInBytes);
 
                 if (this.SelectedNode != fileNode)
                 {
                     return;
                 }
 
-                if (previewResult.IsError)
+                if (!previewResult.IsError)
                 {
-                    this.SelectedFilePreview = new ArchiveFilePreviewModel
-                    {
-                        FileName = fileNode.Name,
-                        FullPath = fileNode.FullPath,
-                        SizeInBytes = fileNode.SizeInBytes,
-                        PreviewKind = ArchiveFilePreviewKind.Unsupported,
-                        UnsupportedReason = previewResult.FirstError.Description
-                    };
-
+                    this.SelectedFilePreview = previewResult.Value;
                     return;
                 }
 
-                this.SelectedFilePreview = previewResult.Value;
-            }
-            catch (OperationCanceledException exception)
-            {
-                if (this.logger.IsEnabled(LogLevel.Debug))
+                this.SelectedFilePreview = new ArchiveFilePreviewModel
                 {
-                    this.logger.LogDebug(exception, "File preview load cancelled for entry {EntryPath}.", fileNode.FullPath);
-                }
+                    FileName = fileNode.Name,
+                    FullPath = fileNode.FullPath,
+                    SizeInBytes = fileNode.SizeInBytes,
+                    PreviewKind = ArchiveFilePreviewKind.Unsupported,
+                    UnsupportedReason = previewResult.FirstError.Description
+                };
             }
             catch (Exception exception)
             {

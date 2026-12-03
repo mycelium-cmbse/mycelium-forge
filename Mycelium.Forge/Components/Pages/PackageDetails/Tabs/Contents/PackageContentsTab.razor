@@ -19,18 +19,18 @@
         <LucideIcon Name="package"
                     Size="16"
                     Class="text-muted-foreground shrink-0"/>
-        <span class="text-[13px] leading-4 font-semibold text-foreground truncate">
-            @(this.ArchiveFileName)
+        <span class="text-13 leading-xs font-semibold text-foreground truncate">
+            @($"{this.Package.ShortName}-{this.PackageVersion.GetVersion()}.{this.PackageVersion.FileExtension}")
         </span>
-        <span class="text-xs leading-[15px] font-normal text-muted-foreground shrink-0">
+        <span class="text-xs leading-2xs font-normal text-muted-foreground shrink-0">
             @(this.GetArchiveStatsText())
         </span>
         <div class="flex-1"></div>
-        @if (this.HasCheckSum)
+        @if (!string.IsNullOrWhiteSpace(this.PackageVersion.CheckSum))
         {
-            <span class="font-mono text-[11.5px] leading-[15px] text-muted-foreground shrink-0"
-                  title="@(this.ViewModel.PackageVersion.CheckSum)">
-                @(this.TruncatedCheckSum)
+            <span class="font-mono text-11-5 leading-2xs text-muted-foreground shrink-0"
+                  title="@(this.PackageVersion.CheckSum)">
+                @(FormatTruncatedCheckSum(this.PackageVersion.CheckSum))
             </span>
         }
     </div>
@@ -46,20 +46,17 @@
                     Package archive is too large to preview
                 </h3>
                 <p class="text-xs text-muted-foreground leading-relaxed">
-                    This package (@(this.ViewModel.ArchiveSizeInBytes.FormatFileSize())) exceeds the @(this.ViewModel.MaximumPreviewSize.FormatFileSize()) inline preview threshold. Download the archive locally to inspect its contents.
+                    This package (@(((long)this.PackageVersion.SizeInBytes).FormatFileSize())) exceeds the @(this.ViewModel.MaximumPreviewSize.FormatFileSize()) inline preview threshold. Download the archive locally to inspect its contents.
                 </p>
             </div>
-            @if (this.HasDownloadUrl)
-            {
-                <BbButton Variant="ButtonVariant.Outline"
-                          Size="ButtonSize.Small"
-                          Href="@(this.DownloadUrl)">
-                    <LucideIcon Name="download"
-                                Size="15"
-                                Class="shrink-0"/>
-                    <span>Download @(this.ViewModel.PackageVersion.FileExtension)</span>
-                </BbButton>
-            }
+            <BbButton Variant="ButtonVariant.Outline"
+                      Size="ButtonSize.Small"
+                      Href="@(ApiRoutes.GetPackageVersionDownloadRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion()))">
+                <LucideIcon Name="download"
+                            Size="15"
+                            Class="shrink-0"/>
+                <span>Download @(this.PackageVersion.FileExtension)</span>
+            </BbButton>
         </div>
     }
     else if (this.IsArchiveLoading)
@@ -84,7 +81,7 @@
     else
     {
         <div class="w-full min-h-[42px] px-5 py-2 border-b border-border bg-subtle/50 flex items-center gap-2">
-            <span class="text-xs leading-[15px] text-muted-foreground truncate">
+            <span class="text-xs leading-2xs text-muted-foreground truncate">
                 Read-only archive preview
             </span>
         </div>

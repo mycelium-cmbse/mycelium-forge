@@ -119,8 +119,6 @@ namespace Mycelium.Forge.Api.Handlers
                 }
 
                 entryStream = await entry.OpenAsync(token);
-                var capturedStream = entryStream;
-                var capturedArchive = archive;
                 var contentType = archiveFilePreviewService.ResolveRawContentType(normalizedEntryPath);
                 var fileName = Path.GetFileName(normalizedEntryPath);
                 httpContext.Response.Headers.ContentSecurityPolicy = "sandbox";
@@ -128,7 +126,7 @@ namespace Mycelium.Forge.Api.Handlers
 
                 httpContext.Response.OnCompleted(() =>
                 {
-                    CleanupRawFileResources(capturedStream, capturedArchive, packageArchiveService, tempArchivePath);
+                    CleanupRawFileResources(entryStream, archive, packageArchiveService, tempArchivePath);
                     return Task.CompletedTask;
                 });
 

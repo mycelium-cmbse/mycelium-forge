@@ -18,11 +18,11 @@
             <LucideIcon Name="@(this.GetIconName())"
                         Size="16"
                         Class="shrink-0 text-muted-foreground"/>
-            <span class="flex-1 truncate text-[12.5px] leading-[15px] @(this.GetNameClass())"
+            <span class="flex-1 truncate text-12-5 leading-2xs @(this.GetNameClass())"
                   title="@(this.Node.FullPath)">
                 @(this.Node.Name)
             </span>
-            <span class="text-[11px] leading-[13px] text-muted-foreground shrink-0">
+            <span class="text-2xs leading-3xs text-muted-foreground shrink-0">
                 @(this.GetMetaText())
             </span>
         </div>

@@ -45,44 +45,54 @@ namespace Mycelium.Forge.Services
         private static readonly MarkdownPipeline SafeMarkdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Build();
 
         /// <summary>
-        /// The set of file extensions recognized as plain text or code previews.
+        /// The mapping of supported file extensions to their inline <see cref="ArchiveFilePreviewKind" />.
         /// </summary>
-        private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string, ArchiveFilePreviewKind> ExtensionPreviewKinds = new(StringComparer.OrdinalIgnoreCase)
         {
-            ".sysml",
-            ".kerml",
-            ".capella",
-            ".aird",
-            ".project",
-            ".txt",
-            ".xml",
-            ".xmi",
-            ".yaml",
-            ".yml",
-            ".csv",
-            ".tsv",
-            ".sha256",
-            ".toml",
-            ".ini",
-            ".cfg",
-            ".conf",
-            ".properties",
-            ".html",
-            ".htm",
-            ".css",
-            ".js",
-            ".ts",
-            ".cs",
-            ".py",
-            ".sh",
-            ".bat",
-            ".ps1",
-            ".sql",
-            ".graphql",
-            ".proto",
-            ".env",
-            ".gitignore",
-            ".gitattributes"
+            { ".json", ArchiveFilePreviewKind.Json },
+            { ".md", ArchiveFilePreviewKind.Markdown },
+            { ".markdown", ArchiveFilePreviewKind.Markdown },
+            { ".png", ArchiveFilePreviewKind.Image },
+            { ".jpg", ArchiveFilePreviewKind.Image },
+            { ".jpeg", ArchiveFilePreviewKind.Image },
+            { ".gif", ArchiveFilePreviewKind.Image },
+            { ".webp", ArchiveFilePreviewKind.Image },
+            { ".svg", ArchiveFilePreviewKind.Image },
+            { ".sysml", ArchiveFilePreviewKind.Text },
+            { ".kerml", ArchiveFilePreviewKind.Text },
+            { ".capella", ArchiveFilePreviewKind.Text },
+            { ".aird", ArchiveFilePreviewKind.Text },
+            { ".afm", ArchiveFilePreviewKind.Text },
+            { ".project", ArchiveFilePreviewKind.Text },
+            { ".txt", ArchiveFilePreviewKind.Text },
+            { ".xml", ArchiveFilePreviewKind.Text },
+            { ".xmi", ArchiveFilePreviewKind.Text },
+            { ".yaml", ArchiveFilePreviewKind.Text },
+            { ".yml", ArchiveFilePreviewKind.Text },
+            { ".csv", ArchiveFilePreviewKind.Text },
+            { ".tsv", ArchiveFilePreviewKind.Text },
+            { ".sha256", ArchiveFilePreviewKind.Text },
+            { ".toml", ArchiveFilePreviewKind.Text },
+            { ".ini", ArchiveFilePreviewKind.Text },
+            { ".cfg", ArchiveFilePreviewKind.Text },
+            { ".conf", ArchiveFilePreviewKind.Text },
+            { ".properties", ArchiveFilePreviewKind.Text },
+            { ".html", ArchiveFilePreviewKind.Text },
+            { ".htm", ArchiveFilePreviewKind.Text },
+            { ".css", ArchiveFilePreviewKind.Text },
+            { ".js", ArchiveFilePreviewKind.Text },
+            { ".ts", ArchiveFilePreviewKind.Text },
+            { ".cs", ArchiveFilePreviewKind.Text },
+            { ".py", ArchiveFilePreviewKind.Text },
+            { ".sh", ArchiveFilePreviewKind.Text },
+            { ".bat", ArchiveFilePreviewKind.Text },
+            { ".ps1", ArchiveFilePreviewKind.Text },
+            { ".sql", ArchiveFilePreviewKind.Text },
+            { ".graphql", ArchiveFilePreviewKind.Text },
+            { ".proto", ArchiveFilePreviewKind.Text },
+            { ".env", ArchiveFilePreviewKind.Text },
+            { ".gitignore", ArchiveFilePreviewKind.Text },
+            { ".gitattributes", ArchiveFilePreviewKind.Text }
         };
 
         /// <summary>
@@ -204,7 +214,7 @@ namespace Mycelium.Forge.Services
 
                 if (previewKind == ArchiveFilePreviewKind.Unsupported)
                 {
-                    return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file type cannot be previewed inline. Open Raw to download or view it.");
+                    return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file type cannot be previewed inline. Open Raw to download (if not supported) or view it.");
                 }
 
                 if (entry.Length > maxPreviewBytes)
@@ -279,27 +289,14 @@ namespace Mycelium.Forge.Services
             var fileName = Path.GetFileName(entryPath);
             var extension = Path.GetExtension(fileName);
 
-            if (string.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase))
+            if (ExtensionPreviewKinds.TryGetValue(extension, out var previewKind))
             {
-                return ArchiveFilePreviewKind.Json;
+                return previewKind;
             }
 
-            if (string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase) || string.Equals(extension, ".markdown", StringComparison.OrdinalIgnoreCase))
-            {
-                return ArchiveFilePreviewKind.Markdown;
-            }
-
-            if (ImageMimeTypes.ContainsKey(extension))
-            {
-                return ArchiveFilePreviewKind.Image;
-            }
-
-            if (TextExtensions.Contains(extension) || KnownTextFileNames.Contains(fileName))
-            {
-                return ArchiveFilePreviewKind.Text;
-            }
-
-            return ArchiveFilePreviewKind.Unsupported;
+            return KnownTextFileNames.Contains(fileName)
+                ? ArchiveFilePreviewKind.Text
+                : ArchiveFilePreviewKind.Unsupported;
         }
 
         /// <summary>
@@ -402,7 +399,7 @@ namespace Mycelium.Forge.Services
         private static async Task<byte[]> ReadEntryBytesAsync(ZipArchiveEntry entry, CancellationToken token)
         {
             await using var entryStream = await entry.OpenAsync(token);
-            using var memoryStream = new MemoryStream((int)Math.Max(entry.Length, 0));
+            using var memoryStream = new MemoryStream((int)entry.Length);
             await entryStream.CopyToAsync(memoryStream, token);
             return memoryStream.ToArray();
         }

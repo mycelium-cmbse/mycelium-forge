@@ -28,10 +28,5 @@ namespace Mycelium.Forge.Common
         /// The default maximum archive size in megabytes allowed for inline preview.
         /// </summary>
         public const int DefaultMaximumArchivePreviewSizeInMb = 100;
-
-        /// <summary>
-        /// The maximum individual file size in bytes allowed for inline preview rendering.
-        /// </summary>
-        public const long MaximumFilePreviewSizeInBytes = 5 * 1024 * 1024;
     }
 }

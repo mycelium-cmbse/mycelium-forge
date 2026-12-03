@@ -63,11 +63,6 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         int TotalFileCount { get; }
 
         /// <summary>
-        /// Gets the archive file size in bytes.
-        /// </summary>
-        long ArchiveSizeInBytes { get; }
-
-        /// <summary>
         /// Gets or sets the currently selected archive file node.
         /// </summary>
         ArchiveTreeNode SelectedNode { get; set; }

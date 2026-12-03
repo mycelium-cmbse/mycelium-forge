@@ -20,7 +20,7 @@
                      Placeholder="Filter files..."
                      aria-label="Filter archive files"
                      UpdateTiming="UpdateTiming.Immediate"
-                     Class="w-full min-w-0 bg-transparent text-xs leading-[15px] text-foreground placeholder:text-muted-foreground border-0 shadow-none focus-visible:ring-0 focus:outline-none p-0 h-auto"/>
+                     Class="w-full min-w-0 bg-transparent text-xs leading-2xs text-foreground placeholder:text-muted-foreground border-0 shadow-none focus-visible:ring-0 focus:outline-none p-0 h-auto"/>
         </div>
     </div>
 
@@ -46,7 +46,7 @@
                         ExpandedValuesChanged="@(this.OnExpandedValuesChanged)"
                         ExpandOnClick="true"
                         ShowIcons="false"
-                        Class="w-full">
+                        Class="w-full [&_[data-tree-node]]:pl-2 [&_[role=group]]:pl-4">
                 @foreach (var node in this.FilteredNodes)
                 {
                     <ArchiveTreeItem @key="@($"{(node.IsDirectory ? "dir" : "file")}:{node.FullPath}")"

@@ -36,11 +36,11 @@ else
         <LucideIcon Name="file"
                     Size="16"
                     Class="text-muted-foreground shrink-0"/>
-        <span class="text-[12.5px] leading-[15px] font-medium text-foreground truncate"
+        <span class="text-12-5 leading-2xs font-medium text-foreground truncate"
               title="@(this.Preview.FullPath)">
             @(this.Preview.FileName)
         </span>
-        <span class="text-[11px] leading-[13px] text-muted-foreground shrink-0">
+        <span class="text-2xs leading-3xs text-muted-foreground shrink-0">
             @(this.Preview.SizeInBytes.FormatFileSize())
         </span>
         <div class="flex-1"></div>
@@ -49,64 +49,65 @@ else
             <a href="@(this.RawUrl)"
                target="_blank"
                rel="noopener noreferrer"
-               class="text-xs leading-[15px] font-medium text-primary hover:underline shrink-0">
+               class="text-xs leading-2xs font-medium text-primary hover:underline shrink-0">
                 Raw
             </a>
         }
     </div>
 
     <div class="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-auto p-3.5 px-4 select-text">
-        @if (this.Preview.PreviewKind is ArchiveFilePreviewKind.Text or ArchiveFilePreviewKind.Json)
+        @switch (this.Preview.PreviewKind)
         {
-            <div class="font-mono text-[11.5px] leading-[19px] text-foreground-muted whitespace-pre">
-                <Virtualize @key="this.Preview.FullPath"
-                            TItem="string"
-                            Items="@(this.Preview.Lines)"
-                            Context="line"
-                            ItemSize="19"
-                            OverscanCount="20">
-                    <div class="min-h-[19px]">@(string.IsNullOrEmpty(line) ? "\u00A0" : line)</div>
-                </Virtualize>
-            </div>
-        }
-        else if (this.Preview.PreviewKind == ArchiveFilePreviewKind.Markdown)
-        {
-            @* After ticket #232, remove the Markdig usage and replace with the <ForgeMarkdown> component. *@
-            <div class="prose prose-sm max-w-none text-foreground text-xs leading-relaxed">
-                @((MarkupString)this.Preview.RenderedHtml)
-            </div>
-        }
-        else if (this.Preview.PreviewKind == ArchiveFilePreviewKind.Image)
-        {
-            <div class="w-full h-full flex items-center justify-center py-4">
-                <img src="@(this.ImageSource)"
-                     alt="@(this.Preview.FileName)"
-                     class="max-w-full max-h-[340px] object-contain rounded border border-border"/>
-            </div>
-        }
-        else
-        {
-            <div class="w-full h-full flex flex-col items-center justify-center p-6 gap-2.5 text-center">
-                <LucideIcon Name="file-warning"
-                            Size="24"
-                            Class="text-muted-foreground"/>
-                <p class="text-xs text-muted-foreground max-w-sm">
-                    @(this.GetUnsupportedMessage())
-                </p>
-                @if (this.HasRawUrl)
-                {
-                    <BbButton Variant="ButtonVariant.Outline"
-                              Size="ButtonSize.Small"
-                              Href="@(this.RawUrl)"
-                              Target="_blank"
-                              rel="noopener noreferrer">
-                        <LucideIcon Name="external-link"
-                                    Size="14"
-                                    Class="shrink-0"/>
-                        <span>Open Raw</span>
-                    </BbButton>
-                }
-            </div>
+            case ArchiveFilePreviewKind.Text or ArchiveFilePreviewKind.Json:
+                <div class="font-mono text-mono-code-11-5 leading-mono-code-11-5 text-foreground-muted whitespace-pre">
+                    <Virtualize @key="this.Preview.FullPath"
+                                TItem="string"
+                                Items="@(this.Preview.Lines)"
+                                Context="line"
+                                ItemSize="19"
+                                OverscanCount="20">
+                        <div class="min-h-[19px]">@(string.IsNullOrEmpty(line) ? "\u00A0" : line)</div>
+                    </Virtualize>
+                </div>
+                break;
+            case ArchiveFilePreviewKind.Markdown:
+                /* After ticket #232, remove the Markdig usage and replace with the <ForgeMarkdown> component. */
+                <div class="prose prose-sm max-w-none text-foreground text-xs leading-relaxed">
+                    @((MarkupString)this.Preview.RenderedHtml)
+                </div>
+                break;
+            case ArchiveFilePreviewKind.Image:
+                <div class="w-full h-full flex items-center justify-center py-4">
+                    <img src="@(this.ImageSource)"
+                         alt="@(this.Preview.FileName)"
+                         class="max-w-full max-h-[340px] object-contain rounded border border-border"/>
+                </div>
+                break;
+            default:
+            {
+                <div class="w-full h-full flex flex-col items-center justify-center p-6 gap-2.5 text-center">
+                    <LucideIcon Name="file-warning"
+                                Size="24"
+                                Class="text-muted-foreground"/>
+                    <p class="text-xs text-muted-foreground max-w-sm">
+                        @(this.GetUnsupportedMessage())
+                    </p>
+                    @if (this.HasRawUrl)
+                    {
+                        <BbButton Variant="ButtonVariant.Outline"
+                                  Size="ButtonSize.Small"
+                                  Href="@(this.RawUrl)"
+                                  Target="_blank"
+                                  rel="noopener noreferrer">
+                            <LucideIcon Name="external-link"
+                                        Size="14"
+                                        Class="shrink-0"/>
+                            <span>Open Raw</span>
+                        </BbButton>
+                    }
+                </div>
+                break;
+            }
         }
     </div>
 }

@@ -24,11 +24,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
     public partial class PackageContentsTab : DisposableComponent
     {
         /// <summary>
-        /// Tracks the package version identifier already loaded by this component instance.
-        /// </summary>
-        private Guid loadedVersionId;
-
-        /// <summary>
         /// Gets or sets the view model managing archive loading and preview selection.
         /// </summary>
         [Inject]
@@ -71,49 +66,19 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         private bool HasError => !string.IsNullOrWhiteSpace(this.ViewModel.ErrorMessage);
 
         /// <summary>
-        /// Gets the display filename of the package archive.
-        /// </summary>
-        private string ArchiveFileName => this.ViewModel.Package == null || this.ViewModel.PackageVersion == null
-            ? string.Empty
-            : $"{this.ViewModel.Package.ShortName}-{this.ViewModel.PackageVersion.GetVersion()}.{this.ViewModel.PackageVersion.FileExtension}";
-
-        /// <summary>
-        /// Gets the formatted truncated SHA-256 checksum label of the package archive.
-        /// </summary>
-        private string TruncatedCheckSum => this.ViewModel.PackageVersion == null
-            ? string.Empty
-            : FormatTruncatedCheckSum(this.ViewModel.PackageVersion.CheckSum);
-
-        /// <summary>
-        /// Gets a value indicating whether a truncated checksum label is available for display.
-        /// </summary>
-        private bool HasCheckSum => !string.IsNullOrWhiteSpace(this.TruncatedCheckSum);
-
-        /// <summary>
-        /// Gets the HTTP download URL for the package archive.
-        /// </summary>
-        private string DownloadUrl => this.ViewModel.Owner == null || this.ViewModel.Package == null || this.ViewModel.PackageVersion == null
-            ? string.Empty
-            : ApiRoutes.GetPackageVersionDownloadRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.PackageVersion.GetVersion());
-
-        /// <summary>
-        /// Gets a value indicating whether a package archive download URL is available.
-        /// </summary>
-        private bool HasDownloadUrl => !string.IsNullOrWhiteSpace(this.DownloadUrl);
-
-        /// <summary>
         /// Gets the HTTP raw URL for the currently selected file.
         /// </summary>
-        private string SelectedFileRawUrl => this.ViewModel.Owner == null || this.ViewModel.Package == null || this.ViewModel.PackageVersion == null || string.IsNullOrWhiteSpace(this.ViewModel.SelectedNode?.FullPath)
+        private string SelectedFileRawUrl => string.IsNullOrWhiteSpace(this.ViewModel.SelectedNode?.FullPath)
             ? string.Empty
-            : ApiRoutes.GetPackageVersionRawFileRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.PackageVersion.GetVersion(), this.ViewModel.SelectedNode.FullPath);
+            : ApiRoutes.GetPackageVersionRawFileRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion(), this.ViewModel.SelectedNode.FullPath);
 
         /// <summary>
-        /// Registers the view model for automatic disposal and subscribes to reactive state changes for UI re-rendering.
+        /// Registers the view model for automatic disposal, subscribes to state changes, and initializes the archive browser.
         /// </summary>
-        protected override void OnInitialized()
+        /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
+        protected override async Task OnInitializedAsync()
         {
-            base.OnInitialized();
+            await base.OnInitializedAsync();
             this.Disposables.Add(this.ViewModel);
 
             this.Disposables.Add(this.ViewModel.WhenAnyValue(
@@ -121,28 +86,11 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
                     x => x.SelectedFilePreview,
                     x => x.SelectedNode)
                 .SubscribeAsync(_ => this.InvokeAsync(this.StateHasChanged)));
-        }
 
-        /// <summary>
-        /// Loads the archive hierarchy and default file preview when parameters are supplied.
-        /// </summary>
-        /// <returns>A <see cref="Task" /> representing the asynchronous parameter update.</returns>
-        protected override async Task OnParametersSetAsync()
-        {
-            await base.OnParametersSetAsync();
-
-            if (!this.HasRequiredParameters)
+            if (this.HasRequiredParameters)
             {
-                return;
+                await this.ViewModel.InitializeAsync(this.Package, this.Owner, this.PackageVersion);
             }
-
-            if (this.loadedVersionId == this.PackageVersion.Id)
-            {
-                return;
-            }
-
-            this.loadedVersionId = this.PackageVersion.Id;
-            await this.ViewModel.InitializeAsync(this.Package, this.Owner, this.PackageVersion);
         }
 
         /// <summary>
@@ -177,12 +125,14 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         /// <returns>The formatted archive statistics string.</returns>
         private string GetArchiveStatsText()
         {
+            var archiveSize = ((long)this.PackageVersion.SizeInBytes).FormatFileSize();
+
             if (this.ViewModel.IsTooLarge || this.IsArchiveLoading || this.HasError)
             {
-                return this.ViewModel.ArchiveSizeInBytes.FormatFileSize();
+                return archiveSize;
             }
 
-            return $"{"file".ToQuantity(this.ViewModel.TotalFileCount)} · {this.ViewModel.ArchiveSizeInBytes.FormatFileSize()}";
+            return $"{"file".ToQuantity(this.ViewModel.TotalFileCount)} · {archiveSize}";
         }
     }
 }
