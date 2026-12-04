@@ -207,9 +207,8 @@ namespace Mycelium.Forge.Services
             }
 
             var segments = normalizedPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var parentChildren = GetOrCreateDirectoryChain(rootNodes, directoryLookup, segments);
-
-            if (parentChildren == null)
+            
+            if (!TryGetOrCreateDirectoryChain(rootNodes, directoryLookup, segments, out var parentChildren))
             {
                 return false;
             }
@@ -228,16 +227,20 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Ensures all ancestor directory nodes exist for the specified path segments and returns the leaf directory's child list.
+        /// Ensures all ancestor directory nodes exist for the specified path segments and outputs the leaf directory's child list.
         /// </summary>
         /// <param name="rootNodes">The root node collection.</param>
         /// <param name="directoryLookup">The lookup dictionary mapping directory paths to their <see cref="ArchiveTreeNode" />.</param>
         /// <param name="segments">The path segments where the final segment is the file name.</param>
+        /// <param name="parentChildren">
+        /// When this method returns, contains the child collection of the immediate parent directory or
+        /// <paramref name="rootNodes" /> for root-level files, or an empty list if an ancestor path collides with an existing file node.
+        /// </param>
         /// <returns>
-        /// The child collection of the immediate parent directory, <paramref name="rootNodes" /> for root-level files,
-        /// or <see langword="null" /> if an ancestor path collides with an existing file node.
+        /// <see langword="true" /> if the directory chain succeeded; <see langword="false" /> if an ancestor path collides with an
+        /// existing file node.
         /// </returns>
-        private static List<ArchiveTreeNode> GetOrCreateDirectoryChain(List<ArchiveTreeNode> rootNodes, Dictionary<string, ArchiveTreeNode> directoryLookup, string[] segments)
+        private static bool TryGetOrCreateDirectoryChain(List<ArchiveTreeNode> rootNodes, Dictionary<string, ArchiveTreeNode> directoryLookup, string[] segments, out List<ArchiveTreeNode> parentChildren)
         {
             var currentChildren = rootNodes;
             var currentPath = string.Empty;
@@ -251,7 +254,8 @@ namespace Mycelium.Forge.Services
                 {
                     if (currentChildren.Any(existingNode => !existingNode.IsDirectory && string.Equals(existingNode.FullPath, currentPath, StringComparison.Ordinal)))
                     {
-                        return null;
+                        parentChildren = [];
+                        return false;
                     }
 
                     directoryNode = new ArchiveTreeNode
@@ -268,7 +272,8 @@ namespace Mycelium.Forge.Services
                 currentChildren = directoryNode.Children;
             }
 
-            return currentChildren;
+            parentChildren = currentChildren;
+            return true;
         }
 
         /// <summary>

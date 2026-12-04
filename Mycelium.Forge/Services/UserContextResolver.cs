@@ -145,7 +145,7 @@ namespace Mycelium.Forge.Services
                 return resolved.Errors;
             }
 
-            return ErrorOrFactory.From(BuildUserContext(resolved.Value.Account, resolved.Value.Roles));
+            return BuildUserContext(resolved.Value.Account, resolved.Value.Roles).ToErrorOr();
         }
 
         /// <summary>

@@ -453,7 +453,7 @@ namespace Mycelium.Forge.Services
                     return null;
                 }
 
-                memoryStream.Write(buffer, 0, bytesRead);
+                await memoryStream.WriteAsync(buffer.AsMemory(0, bytesRead), token);
             }
 
             return memoryStream.ToArray();

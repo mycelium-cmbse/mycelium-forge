@@ -206,16 +206,15 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// </param>
         protected override void Dispose(bool disposing)
         {
-            if (!disposing || this.disposalToken.IsCancellationRequested)
+            if (disposing && !this.disposalToken.IsCancellationRequested)
             {
-                return;
+                this.disposalTokenSource.Cancel();
+                this.packageArchiveService.CleanupTempFile(this.spooledArchivePath);
+                this.spooledArchivePath = string.Empty;
+                this.disposalTokenSource.Dispose();
             }
 
-            this.disposalTokenSource.Cancel();
-            base.Dispose(true);
-            this.packageArchiveService.CleanupTempFile(this.spooledArchivePath);
-            this.spooledArchivePath = string.Empty;
-            this.disposalTokenSource.Dispose();
+            base.Dispose(disposing);
         }
 
         /// <summary>
