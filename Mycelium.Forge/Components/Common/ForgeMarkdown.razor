@@ -1,0 +1,16 @@
+@* ------------------------------------------------------------------------------------------------
+<copyright file="ForgeMarkdown.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+
+@if (this.HasContent)
+{
+    <div class="@(this.ComputedClass)"
+         @attributes="@(this.AdditionalAttributes)">
+        @(this.RenderedHtml)
+    </div>
+}

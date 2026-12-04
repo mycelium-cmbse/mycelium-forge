@@ -11,6 +11,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -24,6 +25,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
     using Moq;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.Publish.Steps;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Publish;
@@ -51,10 +53,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.context.Services.AddBlazorBlueprintComponents();
             this.context.JSInterop.Mode = JSRuntimeMode.Loose;
 
+            this.package = new Package
+            {
+                Name = "test-pkg",
+                ShortName = "test-pkg",
+                Description = "A test package",
+                HomepageUrl = "https://example.com",
+                DocumentationUrl = "https://docs.example.com",
+                RepositoryUrl = "https://github.com/org/repo"
+            };
+
             this.apacheLicense = new License { Id = Guid.NewGuid(), Name = "Apache License 2.0", SpdxIdentifier = "Apache-2.0", LicenseText = "Apache text" };
             this.mitLicense = new License { Id = Guid.NewGuid(), Name = "MIT License", SpdxIdentifier = "MIT", LicenseText = "MIT text" };
 
-            this.package = new Package { Name = "test-pkg", ShortName = "test-pkg", Description = "A test package" };
             this.packageVersion = new PackageVersion { Version = "1.0.0", ApplicableLicenses = [this.mitLicense.Id] };
             this.scope = new Organization { Id = Guid.NewGuid(), Name = "Org", ShortName = "org" };
             this.validationChecks = [];
@@ -89,6 +100,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             {
                 Assert.That(step.GetScopePackageCoordinate(), Is.EqualTo("@org/test-pkg"));
                 Assert.That(step.GetLicenseText(), Is.EqualTo("MIT"));
+                Assert.That(step.GetHomepageUrlText(), Is.EqualTo("https://example.com"));
+                Assert.That(step.GetDocumentationUrlText(), Is.EqualTo("https://docs.example.com"));
+                Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("https://github.com/org/repo"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("tag1, tag2"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("dep1 >=1.0.0"));
                 Assert.That(step.GetValidationStatusText(), Is.EqualTo("Passed all validation checks"));
@@ -102,10 +116,16 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.viewModelMock.Object.SelectedLicenses = [];
             this.viewModelMock.Setup(x => x.Tags).Returns([]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([]);
+            this.package.HomepageUrl = string.Empty;
+            this.package.DocumentationUrl = "   ";
+            this.package.RepositoryUrl = null;
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(step.GetLicenseText(), Is.EqualTo("None"));
+                Assert.That(step.GetHomepageUrlText(), Is.EqualTo("None"));
+                Assert.That(step.GetDocumentationUrlText(), Is.EqualTo("None"));
+                Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("None"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("None"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("None"));
             }
@@ -186,6 +206,38 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             // Case 3: HandleViewValidationDetails navigates to validation step (2)
             await renderedStep.Find("#publish-review-details-button").ClickAsync(new MouseEventArgs());
             Assert.That(navigatedStep, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void VerifyReadmePreview()
+        {
+            var emptyStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyStep.Instance.HasReadme, Is.False);
+                Assert.That(emptyStep.FindComponents<ForgeMarkdown>(), Is.Empty);
+                Assert.That(emptyStep.Markup, Does.Contain("No README provided."));
+                Assert.That(emptyStep.Markup, Does.Not.Contain("README preview"));
+            }
+
+            this.packageVersion.Readme = "# Review Title\n\nSome **bold** text.";
+            var populatedStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
+            var collapsible = populatedStep.FindComponents<BbCollapsible>()[0];
+            var markdown = populatedStep.FindComponents<ForgeMarkdown>()[0];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(populatedStep.Instance.HasReadme, Is.True);
+                Assert.That(collapsible, Is.Not.Null);
+                Assert.That(markdown, Is.Not.Null);
+                Assert.That(markdown!.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
+                Assert.That(populatedStep.Markup, Does.Contain("README preview"));
+                Assert.That(populatedStep.Markup, Does.Contain("<h1"));
+                Assert.That(populatedStep.Markup, Does.Contain("Review Title</h1>"));
+                Assert.That(populatedStep.Markup, Does.Contain("<strong>bold</strong>"));
+                Assert.That(populatedStep.Markup, Does.Not.Contain("No README provided."));
+            }
         }
     }
 }

@@ -17,9 +17,9 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Common.Extensions;
+    using Mycelium.Forge.Common.Helpers;
     using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.AccountSettings.Dialogs;
-    using Mycelium.Forge.Dal.AutoGenDtoValidator;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.Common;
     using Mycelium.Forge.Models.DialogResults;
@@ -101,7 +101,7 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         /// <returns>A <see cref="Task{TResult}" /> resolving to <see cref="Result.Success" /> or a validation error.</returns>
         private static Task<ErrorOr<Success>> ValidateWebsiteAsync(string website)
         {
-            if (string.IsNullOrWhiteSpace(website) || AccountValidator.IsValidWebsite(website))
+            if (string.IsNullOrWhiteSpace(website) || UrlValidator.IsValidHttpUrl(website))
             {
                 return Task.FromResult<ErrorOr<Success>>(Result.Success);
             }

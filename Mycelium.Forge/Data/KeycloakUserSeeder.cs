@@ -144,7 +144,7 @@ namespace Mycelium.Forge.Data
                     return false;
                 }
 
-                var accountsToSeed = SeedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, SeedData.AccountRoles[account.Id].Select(role => role.ToString()).ToArray())).ToList();
+                var accountsToSeed = SeedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, ResolveAccountRoles(account.Id))).ToList();
 
                 return await this.ImportUsersAsync(accountsToSeed, true, cancellationToken);
             }
@@ -183,6 +183,18 @@ namespace Mycelium.Forge.Data
                 credentials,
                 realmRoles = roles
             };
+        }
+
+        /// <summary>
+        /// Resolves the realm role names for the specified seeded account identifier, falling back to
+        /// <see cref="RoleKind.Account" /> when no explicit mapping exists.
+        /// </summary>
+        /// <param name="accountId">The account identifier to resolve realm roles for.</param>
+        /// <returns>The realm role names assigned to the account.</returns>
+        private static string[] ResolveAccountRoles(Guid accountId)
+        {
+            var roles = SeedData.AccountRoles.TryGetValue(accountId, out var configuredRoles) ? configuredRoles : [RoleKind.Account];
+            return [.. roles.Select(role => role.ToString())];
         }
 
         /// <summary>

@@ -33,6 +33,18 @@ namespace Mycelium.Forge.Services
     public class PackagePublishService : IPackagePublishService
     {
         /// <summary>
+        /// Accessors for package metadata properties that may be edited when publishing a new version.
+        /// </summary>
+        private static readonly MetadataAccessor[] EditableMetadataAccessors =
+        [
+            new(x => x.Name, (x, value) => x.Name = value),
+            new(x => x.Description, (x, value) => x.Description = value),
+            new(x => x.DocumentationUrl, (x, value) => x.DocumentationUrl = value),
+            new(x => x.HomepageUrl, (x, value) => x.HomepageUrl = value),
+            new(x => x.RepositoryUrl, (x, value) => x.RepositoryUrl = value)
+        ];
+
+        /// <summary>
         /// The (injected) <see cref="IArtifactStore" /> object storage service.
         /// </summary>
         private readonly IArtifactStore artifactStore;
@@ -194,10 +206,14 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
         /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="initialPackage">
+        /// The initial package snapshot captured before user edits, or <see langword="null" /> when
+        /// creating a new package or when metadata edits are disallowed.
+        /// </param>
         /// <param name="existingVersions">The optional collection of previously published version strings.</param>
         /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or failure of the publication.</returns>
-        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IReadOnlyList<string> existingVersions = null, CancellationToken token = default)
+        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage = null, IReadOnlyList<string> existingVersions = null, CancellationToken token = default)
         {
             var resolvedVersions = existingVersions?.ToList() ?? [];
 
@@ -231,7 +247,7 @@ namespace Mycelium.Forge.Services
                 packageVersion.CheckSum = storedHash;
                 packageVersion.PublicationDate = DateTime.UtcNow;
 
-                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, token), token);
+                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, initialPackage, token), token);
 
                 if (!dbResult.IsError)
                 {
@@ -259,6 +275,96 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
+        /// Copies only metadata fields edited relative to <paramref name="initialPackage" /> onto
+        /// <paramref name="targetPackage" /> when they differ from it.
+        /// </summary>
+        /// <param name="targetPackage">The freshly read persisted package to update.</param>
+        /// <param name="sourcePackage">The wizard package containing the current values.</param>
+        /// <param name="initialPackage">The snapshot captured when the wizard opened.</param>
+        /// <returns>
+        /// <c>true</c> if at least one edited metadata field differed from <paramref name="targetPackage" /> and was
+        /// applied; otherwise, <c>false</c>.
+        /// </returns>
+        private static bool TryApplyEditedPackageMetadata(IPackage targetPackage, IPackage sourcePackage, IPackage initialPackage)
+        {
+            if (initialPackage == null)
+            {
+                return false;
+            }
+
+            var hasChanges = false;
+
+            foreach (var accessor in EditableMetadataAccessors)
+            {
+                var sourceValue = accessor.Get(sourcePackage);
+
+                if (AreNormalizedStringsEqual(accessor.Get(initialPackage), sourceValue) ||
+                    AreNormalizedStringsEqual(accessor.Get(targetPackage), sourceValue))
+                {
+                    continue;
+                }
+
+                accessor.Set(targetPackage, sourceValue);
+                hasChanges = true;
+            }
+
+            return hasChanges;
+        }
+
+        /// <summary>
+        /// Compares two optional metadata strings treating <see langword="null" /> and <see cref="string.Empty" /> as equivalent.
+        /// </summary>
+        /// <param name="left">The first string value.</param>
+        /// <param name="right">The second string value.</param>
+        /// <returns><c>true</c> if the normalized strings are equal; otherwise, <c>false</c>.</returns>
+        private static bool AreNormalizedStringsEqual(string left, string right)
+        {
+            return string.Equals(left ?? string.Empty, right ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Validates version progression and Semantic Versioning conformance.
+        /// </summary>
+        /// <param name="packageVersion">The package version being published.</param>
+        /// <param name="isExistingPackage">A value indicating whether publishing a new version of an existing package.</param>
+        /// <param name="existingVersions">The collection of previously published version strings for this package.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> representing the version validation check.</returns>
+        private static ErrorOr<Success> ValidateVersion(IPackageVersion packageVersion, bool isExistingPackage, IReadOnlyList<string> existingVersions)
+        {
+            if (!isExistingPackage)
+            {
+                return Result.Success;
+            }
+
+            var conflictingVersion = existingVersions?.FirstOrDefault(x => SemanticVersionComparer.Instance.Compare(packageVersion.Version, x) <= 0);
+
+            if (conflictingVersion != null)
+            {
+                var isDuplicate = SemanticVersionComparer.Instance.Compare(packageVersion.Version, conflictingVersion) == 0;
+
+                var detail = isDuplicate
+                    ? $"Version '{packageVersion.Version}' already exists for this package."
+                    : $"Version '{packageVersion.Version}' must be strictly greater than published version '{conflictingVersion}'.";
+
+                var recommendation = isDuplicate
+                    ? "Increment the version number."
+                    : "Must be greater than the latest published version.";
+
+                return Error.Conflict(ValidationTypes.PackageVersion, detail, new Dictionary<string, object> { { ValidationCheckModel.RecommendationMetadataKey, recommendation } });
+            }
+
+            var latestVersion = existingVersions?.OrderByDescending(x => x, SemanticVersionComparer.Instance).FirstOrDefault();
+            var isMajorBump = latestVersion != null && SemanticVersionComparer.IsMajorBump(packageVersion.Version, latestVersion);
+
+            if (isMajorBump && string.IsNullOrWhiteSpace(packageVersion.ReleaseNotes))
+            {
+                return Error.Validation(ValidationTypes.PackageVersion, "A major-version update requires release notes.", new Dictionary<string, object> { { ValidationCheckModel.RecommendationMetadataKey, "Provide release notes for this major release." } });
+            }
+
+            return Result.Success;
+        }
+
+        /// <summary>
         /// Persists the package and package version entities in the database during publication.
         /// </summary>
         /// <param name="userContext">The contextual user information.</param>
@@ -267,9 +373,13 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
         /// <param name="selectedScope">The owning scope of the package.</param>
+        /// <param name="initialPackage">
+        /// The initial package snapshot captured before user edits, or <see langword="null" /> when
+        /// creating a new package or when metadata edits are disallowed.
+        /// </param>
         /// <param name="token">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
-        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, CancellationToken token)
+        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage, CancellationToken token)
         {
             var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
 
@@ -283,6 +393,16 @@ namespace Mycelium.Forge.Services
                 if (collisionResult.IsError)
                 {
                     return collisionResult.Errors;
+                }
+
+                if (TryApplyEditedPackageMetadata(collisionResult.Value, package, initialPackage))
+                {
+                    var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [collisionResult.Value], token);
+
+                    if (updateResult.IsError)
+                    {
+                        return updateResult.Errors;
+                    }
                 }
             }
             else
@@ -318,8 +438,11 @@ namespace Mycelium.Forge.Services
         /// <param name="package">The package entity being updated.</param>
         /// <param name="packageVersion">The package version being published.</param>
         /// <param name="token">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether transaction validation passed or conflicted.</returns>
-        private async Task<ErrorOr<Success>> CheckConcurrentVersionCollisionAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, CancellationToken token)
+        /// <returns>
+        /// An <see cref="ErrorOr{IPackage}" /> containing the fresh persisted package if validation passed, or errors on
+        /// conflict.
+        /// </returns>
+        private async Task<ErrorOr<IPackage>> CheckConcurrentVersionCollisionAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, CancellationToken token)
         {
             var readResult = await this.packageService.ReadAsync(userContext, transaction, token, [package.Id]);
 
@@ -329,10 +452,12 @@ namespace Mycelium.Forge.Services
             }
 
             var freshPackage = readResult.Value[0];
-            package.Version = freshPackage.Version;
+            package.Version = [.. freshPackage.Version];
 
             var freshVersions = (await this.packageVersionService.ReadOrEmpty(userContext, package.Version, token: token)).Select(x => x.Version).ToList();
-            return ValidateVersion(packageVersion, true, freshVersions);
+            var versionResult = ValidateVersion(packageVersion, true, freshVersions);
+
+            return versionResult.IsError ? versionResult.Errors : freshPackage.ToErrorOr();
         }
 
         /// <summary>
@@ -355,48 +480,6 @@ namespace Mycelium.Forge.Services
             if (!existingResult.IsError)
             {
                 return Error.Conflict(ValidationTypes.NamespaceUniqueness, $"Package '{package.ShortName}' already exists in scope '@{selectedScope.ShortName}'.");
-            }
-
-            return Result.Success;
-        }
-
-        /// <summary>
-        /// Validates version progression and Semantic Versioning conformance.
-        /// </summary>
-        /// <param name="packageVersion">The package version being published.</param>
-        /// <param name="isExistingPackage">A value indicating whether publishing a new version of an existing package.</param>
-        /// <param name="existingVersions">The collection of previously published version strings for this package.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> representing the version validation check.</returns>
-        private static ErrorOr<Success> ValidateVersion(IPackageVersion packageVersion, bool isExistingPackage, IReadOnlyList<string> existingVersions)
-        {
-            if (!isExistingPackage)
-            {
-                return Result.Success;
-            }
-
-            var conflictingVersion = existingVersions.FirstOrDefault(x => SemanticVersionComparer.Instance.Compare(packageVersion.Version, x) <= 0);
-
-            if (conflictingVersion != null)
-            {
-                var isDuplicate = SemanticVersionComparer.Instance.Compare(packageVersion.Version, conflictingVersion) == 0;
-
-                var detail = isDuplicate
-                    ? $"Version '{packageVersion.Version}' already exists for this package."
-                    : $"Version '{packageVersion.Version}' must be strictly greater than published version '{conflictingVersion}'.";
-
-                var recommendation = isDuplicate
-                    ? "Increment the version number."
-                    : "Must be greater than the latest published version.";
-
-                return Error.Conflict(ValidationTypes.PackageVersion, detail, new Dictionary<string, object> { { ValidationCheckModel.RecommendationMetadataKey, recommendation } });
-            }
-
-            var latestVersion = existingVersions.OrderByDescending(x => x, SemanticVersionComparer.Instance).FirstOrDefault();
-            var isMajorBump = latestVersion != null && SemanticVersionComparer.IsMajorBump(packageVersion.Version, latestVersion);
-
-            if (isMajorBump && string.IsNullOrWhiteSpace(packageVersion.ReleaseNotes))
-            {
-                return Error.Validation(ValidationTypes.PackageVersion, "A major-version update requires release notes.", new Dictionary<string, object> { { ValidationCheckModel.RecommendationMetadataKey, "Provide release notes for this major release." } });
             }
 
             return Result.Success;
@@ -443,5 +526,12 @@ namespace Mycelium.Forge.Services
                 this.logger.LogWarning(exception, "Failed to delete stored artifact {StoredHash} during compensation rollback", storedHash.SanitizeForLog());
             }
         }
+
+        /// <summary>
+        /// Pairs getter and setter delegates for an editable package metadata property.
+        /// </summary>
+        /// <param name="Get">Gets the property value from an <see cref="IPackage" />.</param>
+        /// <param name="Set">Sets the property value on an <see cref="IPackage" />.</param>
+        private sealed record MetadataAccessor(Func<IPackage, string> Get, Action<IPackage, string> Set);
     }
 }

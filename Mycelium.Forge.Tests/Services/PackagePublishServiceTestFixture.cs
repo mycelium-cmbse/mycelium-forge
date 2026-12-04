@@ -74,6 +74,7 @@ namespace Mycelium.Forge.Tests.Services
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), It.IsAny<string>(), It.IsAny<string>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(Error.NotFound());
             this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync((IUserContext _, NpgsqlTransaction _, CancellationToken _, Guid[] ids) => ImmutableList.Create<IPackage>(new Package { Id = ids?.FirstOrDefault() ?? Guid.NewGuid(), ShortName = "existing", Version = [] }));
             this.packageServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.packageServiceMock.Setup(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Updated);
             this.packageVersionServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList<ILicense>.Empty);
 
@@ -179,7 +180,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 1: Happy path for new package stores artifact and creates records inside transaction
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -201,7 +202,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, ["1.0.0"]);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, null, ["1.0.0"]);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -218,7 +219,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -235,7 +236,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -250,7 +251,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -265,7 +266,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -281,7 +282,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -298,7 +299,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var result = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -314,7 +315,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var failValidationResult = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, []);
+                var failValidationResult = await this.service.PublishReleaseAsync(this.userContext, stream, package, packageVersion, false, scope, null, []);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -351,7 +352,7 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var notFoundResult = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, ["1.0.0"]);
+                var notFoundResult = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, null, ["1.0.0"]);
 
                 using (Assert.EnterMultipleScope())
                 {
@@ -370,13 +371,112 @@ namespace Mycelium.Forge.Tests.Services
 
             using (var stream = new MemoryStream(content))
             {
-                var collisionResult = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, ["1.0.0"]);
+                var collisionResult = await this.service.PublishReleaseAsync(this.userContext, stream, existingPackage, newVersion, true, scope, null, ["1.0.0"]);
 
                 using (Assert.EnterMultipleScope())
                 {
                     Assert.That(collisionResult.IsError, Is.True);
                     Assert.That(collisionResult.FirstError.Type, Is.EqualTo(ErrorType.Conflict));
                     Assert.That(collisionResult.FirstError.Code, Is.EqualTo(ValidationTypes.PackageVersion));
+                }
+            }
+
+            // Case 13: Existing package with unchanged metadata relative to initialPackage skips package update
+            this.packageServiceMock.Invocations.Clear();
+            var persistedOwnerId = Guid.NewGuid();
+            var persistedMaintainerId = Guid.NewGuid();
+            var persistedTagId = Guid.NewGuid();
+            var initialSnapshot = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
+            var unchangedPersisted = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
+            var unchangedUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [], Version = [] };
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(unchangedPersisted));
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-unchanged", true));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var unchangedResult = await this.service.PublishReleaseAsync(this.userContext, stream, unchangedUpdated, newVersion, true, scope, initialSnapshot, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(unchangedResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            // Case 13b: Existing package with null initialPackage skips package update even when metadata differs
+            this.packageServiceMock.Invocations.Clear();
+            var changedWithoutInitial = new Package { Id = existingPackage.Id, Name = "Stale name", ShortName = "existing", Description = "Changed desc", DocumentationUrl = "https://docs.example.com/v2", HomepageUrl = "https://example.com/v2", RepositoryUrl = "https://github.com/org/repo-v2", Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, PackageMaintainer = [], Version = [] };
+
+            using (var stream = new MemoryStream(content))
+            {
+                var nullInitialResult = await this.service.PublishReleaseAsync(this.userContext, stream, changedWithoutInitial, newVersion, true, scope, null, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(nullInitialResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            // Case 13c: Null vs empty string normalization on optional URLs does not spuriously trigger package update
+            this.packageServiceMock.Invocations.Clear();
+            var nullUrlInitial = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = null, HomepageUrl = string.Empty, RepositoryUrl = null, Owner = scope.Id, Version = [] };
+            var emptyUrlPersisted = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = string.Empty, HomepageUrl = null, RepositoryUrl = string.Empty, Owner = scope.Id, Version = [] };
+            var emptyUrlUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = string.Empty, HomepageUrl = null, RepositoryUrl = string.Empty, Owner = scope.Id, Version = [] };
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(emptyUrlPersisted));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var normalizedResult = await this.service.PublishReleaseAsync(this.userContext, stream, emptyUrlUpdated, newVersion, true, scope, nullUrlInitial, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(normalizedResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            // Case 14: Existing package with edited metadata updates freshPackage with only edited fields and preserves concurrent/non-editable fields
+            this.packageServiceMock.Invocations.Clear();
+            var freshPackage = new Package { Id = existingPackage.Id, Name = "Concurrent Fresh Name", ShortName = "existing", Description = "Concurrent Fresh Desc", DocumentationUrl = "https://fresh-docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
+            var wizardUpdated = new Package { Id = existingPackage.Id, Name = initialSnapshot.Name, ShortName = "existing", Description = initialSnapshot.Description, DocumentationUrl = initialSnapshot.DocumentationUrl, HomepageUrl = "https://updated.example.com", RepositoryUrl = initialSnapshot.RepositoryUrl, Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [], Version = [] };
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(freshPackage));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var changedResult = await this.service.PublishReleaseAsync(this.userContext, stream, wizardUpdated, newVersion, true, scope, initialSnapshot, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(changedResult.IsError, Is.False);
+                    Assert.That(freshPackage.HomepageUrl, Is.EqualTo("https://updated.example.com"));
+                    Assert.That(freshPackage.Name, Is.EqualTo("Concurrent Fresh Name"));
+                    Assert.That(freshPackage.Description, Is.EqualTo("Concurrent Fresh Desc"));
+                    Assert.That(freshPackage.DocumentationUrl, Is.EqualTo("https://fresh-docs.example.com"));
+                    Assert.That(freshPackage.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
+                    Assert.That(freshPackage.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));
+                    Assert.That(freshPackage.Listed, Is.True);
+                    Assert.That(freshPackage.PackageOwner, Is.EqualTo(new List<Guid> { persistedOwnerId }));
+                    Assert.That(freshPackage.PackageMaintainer, Is.EqualTo(new List<Guid> { persistedMaintainerId }));
+                    Assert.That(freshPackage.AppliedTags, Is.EqualTo(new List<Guid> { persistedTagId }));
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IPackage>>(pkgs => pkgs.Contains(freshPackage) && !pkgs.Contains(wizardUpdated)), It.IsAny<CancellationToken>()), Times.Once);
+                }
+            }
+
+            // Case 15: Existing package update failure aborts and rolls back newly stored artifact
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-update-fail", true));
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(new Package { Id = existingPackage.Id, Name = "Concurrent Fresh Name", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Version = [] }));
+            this.packageServiceMock.Setup(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Package update failed"));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var updateFailResult = await this.service.PublishReleaseAsync(this.userContext, stream, wizardUpdated, newVersion, true, scope, initialSnapshot, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(updateFailResult.IsError, Is.True);
+                    Assert.That(updateFailResult.FirstError.Description, Is.EqualTo("Package update failed"));
+                    this.artifactStoreMock.Verify(x => x.DeleteArtifactAsync("hash-update-fail", It.IsAny<CancellationToken>()), Times.Once);
                 }
             }
         }

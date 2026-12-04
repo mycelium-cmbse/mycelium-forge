@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PublishViewModel.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -53,6 +53,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         private readonly IMemoryCache memoryCache;
 
         /// <summary>
+        /// The (injected) <see cref="IPackagePermissionService" /> used to validate package update permissions.
+        /// </summary>
+        private readonly IPackagePermissionService packagePermissionService;
+
+        /// <summary>
         /// The (injected) <see cref="IPackagePublishService" /> package publishing coordinator service.
         /// </summary>
         private readonly IPackagePublishService packagePublishService;
@@ -93,6 +98,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         private Guid currentUserId;
 
         /// <summary>
+        /// A snapshot of the existing package captured when the wizard loads, used to detect edited metadata fields.
+        /// </summary>
+        private IPackage initialPackage;
+
+        /// <summary>
         /// The authenticated user context resolved on initialization.
         /// </summary>
         private IUserContext userContext;
@@ -110,8 +120,9 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <param name="fileUploadStagingService">The (injected) <see cref="IFileUploadStagingService" />.</param>
         /// <param name="packagePublishService">The (injected) <see cref="IPackagePublishService" />.</param>
         /// <param name="packageVersionPermissionService">The (injected) <see cref="IPackageVersionPermissionService" />.</param>
+        /// <param name="packagePermissionService">The (injected) <see cref="IPackagePermissionService" />.</param>
         /// <param name="memoryCache">The (injected) <see cref="IMemoryCache" />.</param>
-        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService, IPackageVersionPermissionService packageVersionPermissionService, IMemoryCache memoryCache)
+        public PublishViewModel(IUserService userService, IScopeService scopeService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, IDatabaseSource databaseSource, IFileUploadStagingService fileUploadStagingService, IPackagePublishService packagePublishService, IPackageVersionPermissionService packageVersionPermissionService, IPackagePermissionService packagePermissionService, IMemoryCache memoryCache)
         {
             this.userService = userService;
             this.scopeService = scopeService;
@@ -123,6 +134,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.fileUploadStagingService = fileUploadStagingService;
             this.packagePublishService = packagePublishService;
             this.packageVersionPermissionService = packageVersionPermissionService;
+            this.packagePermissionService = packagePermissionService;
             this.memoryCache = memoryCache;
 
             this.Disposables.Add(this.WhenAnyValue(x => x.SelectedLicenses).Subscribe(this.SyncApplicableLicenses));
@@ -168,6 +180,12 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// package.
         /// </summary>
         public bool CanUserReleaseExistingPackageVersion { get; private set; } = true;
+
+        /// <summary>
+        /// Gets a value indicating whether the current authenticated user has permission to update metadata of the existing
+        /// package.
+        /// </summary>
+        public bool CanUpdateExistingPackage { get; private set; } = true;
 
         /// <summary>
         /// Gets the list of previously published versions for the existing package, ordered from newest to oldest.
@@ -254,10 +272,12 @@ namespace Mycelium.Forge.ViewModels.Publish
             if (existingResult.IsError)
             {
                 this.CanUserReleaseExistingPackageVersion = false;
+                this.CanUpdateExistingPackage = false;
                 return;
             }
 
             this.Package = existingResult.Value;
+            this.initialPackage = ((Package)existingResult.Value).Clone();
             this.PackageVersion.Owner = this.Package.Id;
 
             var packageType = await this.packageTypeService.ReadOrNull(this.userContext, this.Package.PackageType);
@@ -266,6 +286,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             if (this.ExpectedFormat == null)
             {
                 this.CanUserReleaseExistingPackageVersion = false;
+                this.CanUpdateExistingPackage = false;
                 return;
             }
 
@@ -273,10 +294,18 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.ExistingVersions = [.. packageVersions.OrderByDescending(x => x.Version, SemanticVersionComparer.Instance)];
             this.SelectedLicenses = this.ResolveExistingVersionLicenses();
 
+            var latestVersion = packageVersions.OrderByDescending(x => x.Version, SemanticVersionComparer.Instance).FirstOrDefault();
+            this.PackageVersion.Readme = latestVersion?.Readme ?? string.Empty;
+
             this.SelectedScope = await this.scopeService.ReadOrNull(this.userContext, this.Package.Owner);
 
-            var permissionResult = await this.packageVersionPermissionService.IsAllowedToCreate(this.databaseSource, this.userContext, this.PackageVersion);
-            this.CanUserReleaseExistingPackageVersion = !permissionResult.IsError;
+            var versionPermissionTask = this.packageVersionPermissionService.IsAllowedToCreate(this.databaseSource, this.userContext, this.PackageVersion);
+            var packagePermissionTask = this.packagePermissionService.IsAllowedToUpdate(this.databaseSource, this.userContext, this.Package);
+
+            await Task.WhenAll(versionPermissionTask, packagePermissionTask);
+
+            this.CanUserReleaseExistingPackageVersion = !versionPermissionTask.Result.IsError;
+            this.CanUpdateExistingPackage = !packagePermissionTask.Result.IsError;
         }
 
         /// <summary>
@@ -350,7 +379,7 @@ namespace Mycelium.Forge.ViewModels.Publish
 
                 await using var stagedStream = this.fileUploadStagingService.OpenStagedFile(this.StagedArtefact.StagingToken);
                 IReadOnlyList<string> existingVersionStrings = [.. this.ExistingVersions.Select(x => x.Version)];
-                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, existingVersionStrings, token);
+                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.SelectedScope, this.initialPackage, existingVersionStrings, token);
 
                 if (!result.IsError)
                 {
@@ -423,6 +452,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.SelectedLicenses = [];
             this.Dependencies = [];
             this.Tags = [];
+            this.initialPackage = null;
         }
 
         /// <summary>
