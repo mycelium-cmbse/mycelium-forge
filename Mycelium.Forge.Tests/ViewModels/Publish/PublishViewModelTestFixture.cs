@@ -50,6 +50,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         private Mock<IDatabaseSource> databaseSourceMock;
         private Mock<IFileUploadStagingService> fileUploadStagingServiceMock;
         private Mock<IPackagePublishService> packagePublishServiceMock;
+        private Mock<IPackagePermissionService> packagePermissionServiceMock;
         private Mock<IPackageVersionPermissionService> packageVersionPermissionServiceMock;
         private Mock<IMemoryCache> memoryCacheMock;
         private UserContext userContext;
@@ -71,6 +72,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.databaseSourceMock = new Mock<IDatabaseSource>();
             this.fileUploadStagingServiceMock = new Mock<IFileUploadStagingService>();
             this.packagePublishServiceMock = new Mock<IPackagePublishService>();
+            this.packagePermissionServiceMock = new Mock<IPackagePermissionService>();
             this.packageVersionPermissionServiceMock = new Mock<IPackageVersionPermissionService>();
             this.memoryCacheMock = new Mock<IMemoryCache>();
 
@@ -86,9 +88,10 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.scopeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == this.activeScope.Id))).ReturnsAsync(ImmutableList.Create<IScope>(this.activeScope));
             this.packageTypeServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<string[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == this.packageType.Id))).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<Success>>>>(), It.IsAny<CancellationToken>())).Returns<Func<NpgsqlTransaction, Task<ErrorOr<Success>>>, CancellationToken>((action, _) => action(null!));
             this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<ILicense>(this.mitLicense, this.apacheLicense));
 
-            this.viewModel = new PublishViewModel(this.userServiceMock.Object, this.scopeServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.databaseSourceMock.Object, this.fileUploadStagingServiceMock.Object, this.packagePublishServiceMock.Object, this.packageVersionPermissionServiceMock.Object, this.memoryCacheMock.Object);
+            this.viewModel = new PublishViewModel(this.userServiceMock.Object, this.scopeServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.databaseSourceMock.Object, this.fileUploadStagingServiceMock.Object, this.packagePublishServiceMock.Object, this.packageVersionPermissionServiceMock.Object, this.packagePermissionServiceMock.Object, this.memoryCacheMock.Object);
         }
 
         [TearDown]
@@ -244,16 +247,17 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Tags, Is.Empty);
             }
 
-            // Case 2: Existing package initialization loads metadata, permissions, and pre-fills ApplicableLicenses from highest SemVer version
+            // Case 2: Existing package initialization loads metadata, permissions, Readme, and pre-fills ApplicableLicenses from highest SemVer version
             var olderVersionId = Guid.NewGuid();
             var latestVersionId = Guid.NewGuid();
             var existingPackage = new Package { Id = Guid.NewGuid(), Name = "Existing", ShortName = "existing", Owner = this.activeScope.Id, PackageType = this.packageType.Id, Version = [olderVersionId, latestVersionId] };
-            var olderVersion = new PackageVersion { Id = olderVersionId, Version = "1.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.mitLicense.Id] };
-            var latestVersion = new PackageVersion { Id = latestVersionId, Version = "2.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.apacheLicense.Id] };
+            var olderVersion = new PackageVersion { Id = olderVersionId, Version = "1.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.mitLicense.Id], Readme = "Old README" };
+            var latestVersion = new PackageVersion { Id = latestVersionId, Version = "2.0.0", Owner = existingPackage.Id, ApplicableLicenses = [this.apacheLicense.Id], Readme = "# Latest README" };
 
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "existing", false, It.IsAny<CancellationToken>())).ReturnsAsync(existingPackage);
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(olderVersion, latestVersion));
-            this.packageVersionPermissionServiceMock.Setup(x => x.IsAllowedToCreate(this.userContext, It.IsAny<PackageVersion>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+            this.packageVersionPermissionServiceMock.Setup(x => x.IsAllowedToCreate(this.userContext, It.IsAny<IPackageVersion>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
 
             await this.viewModel.InitializeViewModel("starion", "existing");
 
@@ -264,26 +268,52 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Package, Is.EqualTo(existingPackage));
                 Assert.That(this.viewModel.ExpectedFormat, Is.Not.Null);
                 Assert.That(this.viewModel.ExpectedFormat.Name, Is.EqualTo(PackageFormatConstants.SysMlV2));
+                Assert.That(this.viewModel.PackageVersion.Readme, Is.EqualTo("# Latest README"));
                 Assert.That(this.viewModel.ExistingVersions, Is.EqualTo((IPackageVersion[])[latestVersion, olderVersion]));
                 Assert.That(this.viewModel.SelectedLicenses, Is.EqualTo((ILicense[])[this.apacheLicense]));
                 Assert.That(this.viewModel.PackageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.apacheLicense.Id]));
                 Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.True);
             }
 
-            // Case 3: Package coordinate not found sets can release to false
+            // Case 2b: Existing package where user can release version but cannot update package metadata
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Error.Unauthorized());
+
+            await this.viewModel.InitializeViewModel("starion", "existing");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.True);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
+
+            // Case 2c: Existing package falls back to empty PackageVersion.Readme when latest release Readme is null
+            latestVersion.Readme = null;
+            await this.viewModel.InitializeViewModel("starion", "existing");
+            Assert.That(this.viewModel.PackageVersion.Readme, Is.Empty);
+
+            // Case 3: Package coordinate not found sets can release and can update to false
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "missing", false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.NotFound());
             await this.viewModel.InitializeViewModel("starion", "missing");
 
-            Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
 
-            // Case 4: Package with unresolvable package type sets can release to false
+            // Case 4: Package with unresolvable package type sets can release and can update to false
             var unknownTypePackage = new Package { Id = Guid.NewGuid(), Name = "Unknown", ShortName = "unknown", Owner = this.activeScope.Id, PackageType = Guid.NewGuid(), Version = [] };
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "unknown", false, It.IsAny<CancellationToken>())).ReturnsAsync(unknownTypePackage);
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length > 0 && ids[0] == unknownTypePackage.PackageType))).ReturnsAsync(ImmutableList<IPackageType>.Empty);
 
             await this.viewModel.InitializeViewModel("starion", "unknown");
 
-            Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.CanUserReleaseExistingPackageVersion, Is.False);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+            }
 
             // Case 5: ScopeOptions filters out non-member organizations for regular accounts
             var personalAccount = new Account { Id = this.userContext.AccountId!.Value, Name = "Personal", ShortName = "personal", DefaultPackageVisibility = VisibilityKind.PRIVATE };
@@ -329,7 +359,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         [Test]
         public async Task VerifyPublish()
         {
-            // Case 1: Successful publication delegates to publish service
+            // Case 1: Successful publication delegates to publish service with null initialPackage for new packages
             await this.viewModel.InitializeViewModel();
             var artefact = new PublishArtefactModel { StagingToken = "token-pub", Kind = ArtifactKind.Kpar, Format = PackageFormatConstants.SysMlV2, FileName = "publish.kpar" };
             this.fileUploadStagingServiceMock.Setup(x => x.OpenStagedFile(It.IsAny<string>())).Returns(() => new MemoryStream([.. "content"u8]));
@@ -339,7 +369,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             await this.viewModel.ExtractManifest(artefact);
 
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
 
             var expectedCacheKey = this.memoryCacheMock.Object.BuildPackageDetailsCacheKey(this.userContext, this.activeScope.ShortName, this.viewModel.Package.ShortName);
             var successResult = await this.viewModel.Publish(CancellationToken.None);
@@ -351,11 +381,12 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.IsPublishing, Is.False);
                 Assert.That(this.viewModel.StagedArtefact, Is.Null);
                 this.memoryCacheMock.Verify(x => x.Remove(expectedCacheKey), Times.Once);
+                this.packagePublishServiceMock.Verify(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, this.activeScope, null, It.Is<IReadOnlyList<string>>(v => v.Count == 0), CancellationToken.None), Times.Once);
             }
 
             // Case 2: Publication error returns failure
             await this.viewModel.ExtractManifest(artefact);
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Upload failed"));
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Upload failed"));
 
             var artifactFailResult = await this.viewModel.Publish(CancellationToken.None);
 
@@ -364,6 +395,60 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(artifactFailResult.IsError, Is.True);
                 Assert.That(artifactFailResult.FirstError.Description, Is.EqualTo("Upload failed"));
                 this.memoryCacheMock.Verify(x => x.Remove(expectedCacheKey), Times.Once);
+            }
+
+            // Case 3: Existing package with CanUpdateExistingPackage=true passes cloned initialPackage snapshot before edits
+            this.packagePublishServiceMock.Invocations.Clear();
+            var existingPackage = new Package { Id = Guid.NewGuid(), Name = "Existing", ShortName = "existing", Description = "Original desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = this.activeScope.Id, PackageType = this.packageType.Id, Visibility = VisibilityKind.PUBLIC, Version = [Guid.NewGuid()] };
+            var existingVersion = new PackageVersion { Id = existingPackage.Version[0], Version = "1.0.0", Owner = existingPackage.Id };
+            this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(this.userContext, "starion", "existing", false, It.IsAny<CancellationToken>())).ReturnsAsync(existingPackage);
+            this.packageVersionServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(existingVersion));
+            this.packageVersionPermissionServiceMock.Setup(x => x.IsAllowedToCreate(this.userContext, It.IsAny<IPackageVersion>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Result.Success);
+
+            await this.viewModel.InitializeViewModel("starion", "existing");
+
+            this.packagePublishServiceMock.Setup(x => x.ExtractManifestAsync(this.userContext, It.IsAny<Stream>(), ArtifactKind.Kpar, PackageFormatConstants.SysMlV2, this.viewModel.Package, this.viewModel.PackageVersion, true, It.IsAny<CancellationToken>())).ReturnsAsync(new KparManifest { Name = "existing", Version = "1.1.0" });
+            await this.viewModel.ExtractManifest(artefact);
+
+            this.viewModel.Package.Description = "Updated desc";
+            this.viewModel.Package.RepositoryUrl = "https://github.com/org/repo-v2";
+
+            IPackage? capturedInitialPackage = null;
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, CancellationToken>((_, _, _, _, _, _, initial, _, _) => capturedInitialPackage = initial).ReturnsAsync(Result.Success);
+
+            var existingSuccessResult = await this.viewModel.Publish(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(existingSuccessResult.IsError, Is.False);
+                Assert.That(capturedInitialPackage, Is.Not.Null);
+                Assert.That(capturedInitialPackage, Is.Not.SameAs(this.viewModel.Package));
+                Assert.That(capturedInitialPackage!.Description, Is.EqualTo("Original desc"));
+                Assert.That(capturedInitialPackage.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
+            }
+
+            // Case 4: Existing package with CanUpdateExistingPackage=false still passes cloned initialPackage snapshot
+            this.packagePublishServiceMock.Invocations.Clear();
+            existingPackage.Description = "Original desc";
+            existingPackage.RepositoryUrl = "https://github.com/org/repo";
+            this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Error.Unauthorized());
+            await this.viewModel.InitializeViewModel("starion", "existing");
+            await this.viewModel.ExtractManifest(artefact);
+
+            this.viewModel.Package.Description = "Unauthorized edit";
+            capturedInitialPackage = null;
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, CancellationToken>((_, _, _, _, _, _, initial, _, _) => capturedInitialPackage = initial).ReturnsAsync(Result.Success);
+
+            var unauthorizedEditResult = await this.viewModel.Publish(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unauthorizedEditResult.IsError, Is.False);
+                Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
+                Assert.That(capturedInitialPackage, Is.Not.Null);
+                Assert.That(capturedInitialPackage, Is.Not.SameAs(this.viewModel.Package));
+                Assert.That(capturedInitialPackage!.Description, Is.EqualTo("Original desc"));
             }
         }
 

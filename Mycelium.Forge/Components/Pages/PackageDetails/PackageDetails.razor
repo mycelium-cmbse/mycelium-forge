@@ -189,23 +189,36 @@
                     <span class="font-medium text-foreground text-right">@(this.ViewModel.PackageType.Name)</span>
                 </div>
 
-                <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
-                    <span class="text-muted-foreground min-w-fit">Repository</span>
-                    <a href="@(this.ViewModel.Package.RepositoryUrl)"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="font-medium text-primary hover:underline text-right truncate">
-                        @(this.ViewModel.Package.RepositoryUrl)
-                    </a>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 text-xs leading-2xs">
-                    <span class="text-muted-foreground min-w-fit">Package URL</span>
+                <div class="flex items-center justify-between gap-6 text-xs leading-2xs">
+                    <span class="text-muted-foreground shrink-0">Package URL</span>
                     <span class="font-medium text-primary text-right truncate"
                           title="@(this.GetPackageUrl())">
                         @(this.GetPackageUrl())
                     </span>
                 </div>
+
+                @if (this.HasExternalLinks)
+                {
+                    <div class="border-t border-border pt-2.5 flex flex-col gap-2.5">
+                        @foreach (var link in this.GetExternalLinks())
+                        {
+                            <div @key="link.Label"
+                                 class="flex items-center justify-between gap-6 text-xs leading-2xs">
+                                <span class="text-muted-foreground shrink-0">@(link.Label)</span>
+                                <a href="@(link.Url)"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   title="@(link.Url)"
+                                   class="min-w-0 inline-flex items-center justify-end gap-1 font-medium text-primary hover:underline">
+                                    <span class="truncate">@GetDisplayUrl(link.Url)</span>
+                                    <LucideIcon Name="external-link"
+                                                Size="11"
+                                                Class="shrink-0"/>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
             </ForgeCard>
 
             <ForgeCard>

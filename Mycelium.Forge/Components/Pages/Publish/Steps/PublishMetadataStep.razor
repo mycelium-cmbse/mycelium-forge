@@ -125,24 +125,24 @@ else
                           Errors="@(this.ValidationManager[nameof(IPackage.ShortName)])"/>
         </BbField>
     </div>
-
-    <BbField Class="w-full flex flex-col gap-1.5"
-             IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.Name)))">
-        <BbFieldLabel For="publish-package-name"
-                      Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            PACKAGE NAME <span class="text-primary">*</span>
-        </BbFieldLabel>
-        <BbFieldContent>
-            <BbInput id="publish-package-name"
-                     Value="@(this.ViewModel.Package.Name)"
-                     ValueChanged="@(this.OnPackageNameChanged)"
-                     Disabled="@(this.IsPackageNameDisabled)"
-                     Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
-        </BbFieldContent>
-        <BbFieldError Class="form-field-error"
-                      Errors="@(this.ValidationManager[nameof(IPackage.Name)])"/>
-    </BbField>
 }
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.Name)))">
+    <BbFieldLabel For="publish-package-name"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        PACKAGE NAME <span class="text-primary">*</span>
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbInput id="publish-package-name"
+                 Value="@(this.ViewModel.Package.Name)"
+                 ValueChanged="@(this.OnPackageNameChanged)"
+                 Disabled="@(this.IsPackageNameDisabled)"
+                 Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackage.Name)])"/>
+</BbField>
 
 <BbField Class="w-full flex flex-col gap-1.5"
          IsInvalid="@(this.ValidationManager.HasError(nameof(IPackageVersion.Version)))">
@@ -209,24 +209,79 @@ else
     }
 </BbField>
 
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.Description)))">
+    <BbFieldLabel For="publish-description"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        DESCRIPTION <span class="text-primary">*</span>
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbTextarea id="publish-description"
+                    Value="@(this.ViewModel.Package.Description)"
+                    ValueChanged="@(this.OnDescriptionChanged)"
+                    Disabled="@(this.IsPackageMetadataReadOnly)"
+                    Class="w-full h-18 p-2.5 px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground resize-none focus:outline-none"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackage.Description)])"/>
+</BbField>
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.HomepageUrl)))">
+    <BbFieldLabel For="publish-homepage-url"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        HOMEPAGE URL
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbInput id="publish-homepage-url"
+                 Value="@(this.ViewModel.Package.HomepageUrl)"
+                 ValueChanged="@(this.OnHomepageUrlChanged)"
+                 Disabled="@(this.IsPackageMetadataReadOnly)"
+                 Placeholder="https://example.com"
+                 Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackage.HomepageUrl)])"/>
+</BbField>
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.DocumentationUrl)))">
+    <BbFieldLabel For="publish-documentation-url"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        DOCUMENTATION URL
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbInput id="publish-documentation-url"
+                 Value="@(this.ViewModel.Package.DocumentationUrl)"
+                 ValueChanged="@(this.OnDocumentationUrlChanged)"
+                 Disabled="@(this.IsPackageMetadataReadOnly)"
+                 Placeholder="https://docs.example.com"
+                 Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackage.DocumentationUrl)])"/>
+</BbField>
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.RepositoryUrl)))">
+    <BbFieldLabel For="publish-repository-url"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        REPOSITORY URL
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbInput id="publish-repository-url"
+                 Value="@(this.ViewModel.Package.RepositoryUrl)"
+                 ValueChanged="@(this.OnRepositoryUrlChanged)"
+                 Disabled="@(this.IsPackageMetadataReadOnly)"
+                 Placeholder="https://github.com/org/repo"
+                 Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackage.RepositoryUrl)])"/>
+</BbField>
+
 @if (!this.ViewModel.IsExistingPackage)
 {
-    <BbField Class="w-full flex flex-col gap-1.5"
-             IsInvalid="@(this.ValidationManager.HasError(nameof(IPackage.Description)))">
-        <BbFieldLabel For="publish-description"
-                      Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            DESCRIPTION <span class="text-primary">*</span>
-        </BbFieldLabel>
-        <BbFieldContent>
-            <BbTextarea id="publish-description"
-                        Value="@(this.ViewModel.Package.Description)"
-                        ValueChanged="@(this.OnDescriptionChanged)"
-                        Class="w-full h-18 p-2.5 px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground resize-none focus:outline-none"/>
-        </BbFieldContent>
-        <BbFieldError Class="form-field-error"
-                      Errors="@(this.ValidationManager[nameof(IPackage.Description)])"/>
-    </BbField>
-
     <BbField Class="w-full flex flex-col gap-1.5">
         <BbFieldLabel For="publish-visibility"
                       Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -266,6 +321,24 @@ else
         </BbFieldContent>
     </BbField>
 }
+
+<BbField Class="w-full flex flex-col gap-1.5"
+         IsInvalid="@(this.ValidationManager.HasError(nameof(IPackageVersion.Readme)))">
+    <BbFieldLabel For="publish-readme"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        README
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbMarkdownEditor Id="publish-readme"
+                          Value="@(this.ViewModel.PackageVersion.Readme)"
+                          ValueChanged="@(this.OnReadmeChanged)"
+                          Placeholder="Write package documentation, installation instructions, and usage examples in Markdown..."
+                          MinHeight="180px"
+                          Class="w-full"/>
+    </BbFieldContent>
+    <BbFieldError Class="form-field-error"
+                  Errors="@(this.ValidationManager[nameof(IPackageVersion.Readme)])"/>
+</BbField>
 </Body>
 
 <Footer>
