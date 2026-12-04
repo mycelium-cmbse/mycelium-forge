@@ -133,7 +133,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                     service.Image = null;
                     service.Restart = "unless-stopped";
                     service.Ports = ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"];
-                    service.DependsOn[AppHostConstants.PostgresAuthentication].Condition = "service_healthy";
+                    service.DependsOn[AppHostConstants.PostgresAuthentication].Condition = ServiceConditionConstants.ServiceHealthy;
 
                     service.Healthcheck = new Healthcheck
                     {

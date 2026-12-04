@@ -23,7 +23,7 @@ The short version:
 ```
 dotnet run --project Mycelium.Forge.AppHost
 ```
-starts the Aspire AppHost, which brings up Postgres, Garage (object storage), Keycloak, the one-shot migrator and seeder, and the app itself. Once it settles, browse to **http://localhost:5000**.
+starts the Aspire AppHost, which brings up Postgres, Garage (object storage), Keycloak, the one-shot migrator (`migrate`) and seeder (`seed dev` locally / `seed` in production compose), and the app itself. Once it settles, browse to **http://localhost:5000**.
 
 ## Installation
 

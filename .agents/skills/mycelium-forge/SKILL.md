@@ -9,12 +9,19 @@ description: Operational and development workflow guidelines for the Mycelium Fo
 
 When asked to run the project in seed mode or migrate mode, use the explicit project switch and CLI arguments:
 
-### Seed Mode
+### Seed Mode (Baseline)
+Seeds baseline platform and reference data (`Forge`, bootstrap administrator account, `Country`, and `PackageType` entries) idempotently without resetting the database:
 ```powershell
 dotnet run --project Mycelium.Forge/Mycelium.Forge.csproj -- seed
 ```
+
+### Seed Dev Mode (Destructive Sample Data)
+Resets the database schema, runs migrations, uploads the sample artifact archive, seeds baseline + development sample entities, and replaces Keycloak users:
+```powershell
+dotnet run --project Mycelium.Forge/Mycelium.Forge.csproj -- seed dev
+```
 > [!NOTE]
-> Ensure the PostgreSQL and Keycloak containers are running and healthy prior to executing seeding. The Aspire AppHost runs migrate and seed for you:
+> Ensure the PostgreSQL and Keycloak containers (plus Garage for `seed dev`) are running and healthy prior to executing seeding. The Aspire AppHost runs `migrator` and `seeder` (configured with `seed dev` locally and `seed` in production compose) for you:
 > ```powershell
 > dotnet run --project Mycelium.Forge.AppHost
 > ```

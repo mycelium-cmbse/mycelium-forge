@@ -70,7 +70,7 @@ every file.
 
 You're now working inside the `workspace` container, with the repository in a container volume at
 `/workspaces/mycelium-forge` and the .NET SDK already there. Start the Aspire AppHost from the terminal
-using the Docker launch profile (`dotnet run --project Mycelium.Forge.AppHost --launch-profile "Mycelium.Forge.AppHost (Docker)"`): Postgres, Garage, Keycloak, the migrator, the seeder and Forge
+using the Docker launch profile (`dotnet run --project Mycelium.Forge.AppHost --launch-profile "Mycelium.Forge.AppHost (Docker)"`): Postgres, Garage, Keycloak, the migrator, the seeder, and Forge
 run as containers/processes inside this container.
 
 - **Run/debug the app**: open `Mycelium.Forge.sln`, select the **`Mycelium.Forge.AppHost (Docker)`** launch profile for `Mycelium.Forge.AppHost`,
@@ -135,12 +135,11 @@ dotnet run --project Mycelium.Forge.AppHost
 dotnet run --project Mycelium.Forge.AppHost --launch-profile "Mycelium.Forge.AppHost (Docker)"
 ```
 
-This starts the Aspire AppHost, which brings up Postgres, Garage, Keycloak, the one-shot migrator,
-the database seeder, and the app itself, in dependency order (the app doesn't start until the seeder finishes
+This starts the Aspire AppHost, which brings up Postgres, Garage, Keycloak, the one-shot migrator (`migrate`),
+the seeder (`seed dev` in local development), and the app itself, in dependency order (the app doesn't start until `seeder` finishes
 successfully). Once it settles, browse to **http://localhost:5000**.
 
-Run it a second time and it's a clean no-op — the migrator sees nothing new to apply and the app
-starts immediately.
+Note that `seeder` runs `seed dev` locally, resetting the database schema and replacing Keycloak users on each AppHost run so local development always starts from clean sample data. In production Docker Compose publishing, `seeder` runs `seed` to apply baseline platform and reference data idempotently.
 
 ## Resetting local state
 
