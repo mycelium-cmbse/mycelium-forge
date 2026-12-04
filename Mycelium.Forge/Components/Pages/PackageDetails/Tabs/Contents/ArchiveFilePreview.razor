@@ -71,10 +71,7 @@ else
                 </div>
                 break;
             case ArchiveFilePreviewKind.Markdown:
-                /* After ticket #232, remove the Markdig usage and replace with the <ForgeMarkdown> component. */
-                <div class="prose prose-sm max-w-none text-foreground text-xs leading-relaxed">
-                    @((MarkupString)this.Preview.RenderedHtml)
-                </div>
+                <ForgeMarkdown Content="@(this.Preview.MarkdownContent)"/>
                 break;
             case ArchiveFilePreviewKind.Image:
                 <div class="w-full h-full flex items-center justify-center py-4">

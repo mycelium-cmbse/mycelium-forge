@@ -42,9 +42,9 @@ namespace Mycelium.Forge.Models.PackageDetails
         public ICollection<string> Lines { get; set; } = [];
 
         /// <summary>
-        /// Gets or sets the rendered HTML content for Markdown previews.
+        /// Gets or sets the raw Markdown content for Markdown previews.
         /// </summary>
-        public string RenderedHtml { get; set; } = string.Empty;
+        public string MarkdownContent { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the explanatory message when a file cannot be previewed inline.

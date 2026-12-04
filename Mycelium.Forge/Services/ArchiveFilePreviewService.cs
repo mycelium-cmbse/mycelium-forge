@@ -15,10 +15,6 @@ namespace Mycelium.Forge.Services
 
     using ErrorOr;
 
-    using Ganss.Xss;
-
-    using Markdig;
-
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.PackageDetails;
@@ -45,14 +41,6 @@ namespace Mycelium.Forge.Services
         {
             WriteIndented = true
         };
-
-        /// <summary>
-        /// The Markdown pipeline configured with HTML disabled for safe inline rendering.
-        /// </summary>
-        /// <remarks>
-        /// After ticket #232, remove the Markdig usage and replace with the ForgeMarkdown component.
-        /// </remarks>
-        private static readonly MarkdownPipeline SafeMarkdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Build();
 
         /// <summary>
         /// The mapping of inline <see cref="ArchiveFilePreviewKind" /> values to their supported file extensions.
@@ -380,7 +368,7 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Creates an <see cref="ArchiveFilePreviewModel" /> for a rendered Markdown document preview.
+        /// Creates an <see cref="ArchiveFilePreviewModel" /> for a Markdown document preview.
         /// </summary>
         /// <param name="fileName">The file name.</param>
         /// <param name="fullPath">The normalized entry path.</param>
@@ -389,16 +377,13 @@ namespace Mycelium.Forge.Services
         /// <returns>The constructed <see cref="ArchiveFilePreviewModel" />.</returns>
         private static ArchiveFilePreviewModel CreateMarkdownPreview(string fileName, string fullPath, long sizeInBytes, string text)
         {
-            // After ticket #232, remove the Markdig usage and replace with the <ForgeMarkdown> component.
-            var renderedHtml = new HtmlSanitizer().Sanitize(Markdown.ToHtml(text, SafeMarkdownPipeline));
-
             return new ArchiveFilePreviewModel
             {
                 FileName = fileName,
                 FullPath = fullPath,
                 SizeInBytes = sizeInBytes,
                 PreviewKind = ArchiveFilePreviewKind.Markdown,
-                RenderedHtml = renderedHtml
+                MarkdownContent = text
             };
         }
 

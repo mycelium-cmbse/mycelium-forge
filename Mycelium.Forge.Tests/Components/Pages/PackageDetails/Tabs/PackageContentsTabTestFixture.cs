@@ -168,7 +168,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs
                 FileName = "README.md",
                 FullPath = "README.md",
                 PreviewKind = ArchiveFilePreviewKind.Markdown,
-                RenderedHtml = "<p>Hello</p>",
+                MarkdownContent = "# Hello",
                 SizeInBytes = 128
             };
 

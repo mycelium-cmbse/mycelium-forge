@@ -144,7 +144,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
 
             // Case 6: Happy path spools archive, reads tree, loads default file preview once during initialization, and cleans up on dispose
             var happyViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
-            var expectedPreview = new ArchiveFilePreviewModel { FileName = "README.md", FullPath = "README.md", PreviewKind = ArchiveFilePreviewKind.Markdown, RenderedHtml = "<p>Hi</p>" };
+            var expectedPreview = new ArchiveFilePreviewModel { FileName = "README.md", FullPath = "README.md", PreviewKind = ArchiveFilePreviewKind.Markdown, MarkdownContent = "# Hi" };
 
             this.packageArchiveServiceMock.Setup(x => x.SpoolArchiveToTempFileAsync("hash123", It.IsAny<CancellationToken>())).ReturnsAsync("archive1.zip");
             this.packageArchiveServiceMock.Setup(x => x.ReadArchiveTreeAsync("archive1.zip", It.IsAny<CancellationToken>())).ReturnsAsync(([readmeNode], 1));

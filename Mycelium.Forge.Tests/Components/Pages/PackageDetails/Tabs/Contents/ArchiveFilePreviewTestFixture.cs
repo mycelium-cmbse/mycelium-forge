@@ -16,6 +16,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs.Contents
 
     using Bunit;
 
+    using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.PackageDetails;
@@ -69,7 +70,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs.Contents
                 Assert.That(textView.Markup, Does.Contain("Raw"));
             }
 
-            // Case 4: Markdown preview renders HTML content
+            // Case 4: Markdown preview renders ForgeMarkdown component with sanitized HTML
+            const string markdownInput = "# Hello\n\nSome **bold** text.\n\n<script>alert('xss')</script>";
+            
             var markdownView = this.context.Render<ArchiveFilePreview>(parameters => parameters
                 .Add(x => x.Preview, new ArchiveFilePreviewModel
                 {
@@ -77,10 +80,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs.Contents
                     FullPath = "README.md",
                     SizeInBytes = 64,
                     PreviewKind = ArchiveFilePreviewKind.Markdown,
-                    RenderedHtml = "<h1>Hello</h1>"
+                    MarkdownContent = markdownInput
                 }));
 
-            Assert.That(markdownView.Markup, Does.Contain("<h1>Hello</h1>"));
+            var markdownComponents = markdownView.FindComponents<ForgeMarkdown>();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(markdownComponents, Has.Count.EqualTo(1));
+                Assert.That(markdownComponents[0].Instance.Content, Is.EqualTo(markdownInput));
+                Assert.That(markdownView.Markup, Does.Contain("Hello"));
+                Assert.That(markdownView.Markup, Does.Contain("<strong>bold</strong>"));
+                Assert.That(markdownView.Markup, Does.Not.Contain("<script"));
+            }
 
             // Case 5: Image preview sets img src to RawUrl
             var imageRawView = this.context.Render<ArchiveFilePreview>(parameters => parameters

@@ -42,7 +42,7 @@ namespace Mycelium.Forge.Tests.Services
             using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
 
             WriteTextEntry(archive, "model/sample.afm", "<afm/>");
-            WriteTextEntry(archive, "docs/readme.md", "# Title\n<script>alert(1)</script>");
+            WriteTextEntry(archive, "docs/readme.md", "# Title\n\nSome **bold** text.");
             WriteTextEntry(archive, "manifest.json", "{\"name\":\"forge\"}");
             WriteTextEntry(archive, "large.txt", new string('A', 200));
             WriteBytesEntry(archive, "logo.png", [0x89, 0x50, 0x4E, 0x47]);
@@ -122,15 +122,14 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(afmPreview.Value.Lines, Is.EqualTo((string[])["<afm/>"]));
             }
 
-            // Case 4: Markdown entry returns sanitized Markdown HTML preview
+            // Case 4: Markdown entry returns raw Markdown content preview
             var markdownPreview = await this.service.ReadFilePreviewAsync(this.tempArchivePath, "docs/readme.md", 1024);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(markdownPreview.IsError, Is.False);
                 Assert.That(markdownPreview.Value.PreviewKind, Is.EqualTo(ArchiveFilePreviewKind.Markdown));
-                Assert.That(markdownPreview.Value.RenderedHtml, Does.Contain("<h1"));
-                Assert.That(markdownPreview.Value.RenderedHtml, Does.Not.Contain("<script"));
+                Assert.That(markdownPreview.Value.MarkdownContent, Is.EqualTo("# Title\n\nSome **bold** text."));
             }
 
             // Case 5: JSON entry returns pretty-printed Json preview
