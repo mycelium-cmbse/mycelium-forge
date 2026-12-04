@@ -51,10 +51,16 @@ namespace Mycelium.Forge.ViewModels.Publish
         SupportedPackageFormat ExpectedFormat { get; }
 
         /// <summary>
-        /// Gets a value indicating whether the current authenticated user has permission to publish a new version of the existing
+        /// Gets a value indicating whether the current authenticated user has permission to release a new version of the existing
         /// package.
         /// </summary>
         bool CanUserReleaseExistingPackageVersion { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether the current authenticated user has permission to update metadata of the existing
+        /// package.
+        /// </summary>
+        bool CanUpdateExistingPackage { get; }
 
         /// <summary>
         /// Gets the list of previously published versions for the existing package, ordered from newest to oldest.

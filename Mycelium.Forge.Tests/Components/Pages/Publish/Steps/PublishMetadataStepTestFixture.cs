@@ -69,6 +69,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.viewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
             this.viewModelMock.Setup(x => x.StagedArtefact).Returns(this.stagedArtefact);
             this.viewModelMock.Setup(x => x.ScopeOptions).Returns([this.organizationScope, this.accountScope]);
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(true);
         }
 
         [TearDown]
@@ -98,8 +99,17 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             step.OnVersionChanged("2.3.4");
             step.OnReleaseNotesChanged("Notes");
             step.OnDescriptionChanged("New Description");
+            step.OnHomepageUrlChanged("https://example.com");
+            step.OnDocumentationUrlChanged("https://docs.example.com");
+            step.OnRepositoryUrlChanged("https://github.com/org/repo");
             step.OnVisibilityChanged(VisibilityKind.PUBLIC);
             step.OnTagsChanged(["tag1", "tag2"]);
+
+            var readmeEditor = renderedStep.FindComponents<BbMarkdownEditor>().FirstOrDefault(x => string.Equals(x.Instance.Id, "publish-readme", StringComparison.Ordinal));
+            Assert.That(readmeEditor, Is.Not.Null);
+
+            step.ValidationManager.Check(nameof(IPackageVersion.Readme), false, "README error");
+            await renderedStep.InvokeAsync(() => readmeEditor!.Instance.ValueChanged.InvokeAsync("# Release README"));
 
             var licenseSelector = renderedStep.FindComponents<BbMultiSelect<ILicense>>().FirstOrDefault(x => x.Instance.HasId("publish-license"));
             Assert.That(licenseSelector, Is.Not.Null);
@@ -112,7 +122,12 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(this.package.ShortName, Is.EqualTo("new-short-name"));
                 Assert.That(this.packageVersion.Version, Is.EqualTo("2.3.4"));
                 Assert.That(this.packageVersion.ReleaseNotes, Is.EqualTo("Notes"));
+                Assert.That(this.packageVersion.Readme, Is.EqualTo("# Release README"));
+                Assert.That(step.ValidationManager.HasError(nameof(IPackageVersion.Readme)), Is.False);
                 Assert.That(this.package.Description, Is.EqualTo("New Description"));
+                Assert.That(this.package.HomepageUrl, Is.EqualTo("https://example.com"));
+                Assert.That(this.package.DocumentationUrl, Is.EqualTo("https://docs.example.com"));
+                Assert.That(this.package.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
                 Assert.That(this.viewModelMock.Object.SelectedLicenses, Is.EqualTo((ILicense[])[this.mitLicense, this.apacheLicense]));
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));
                 Assert.That(this.viewModelMock.Object.Tags, Has.Count.EqualTo(2));
@@ -187,9 +202,27 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(renderedStep.Instance.ValidationManager.HasError(nameof(IPackage.Description)), Is.True);
             }
 
-            // Case 6: Existing package only validates version number
+            // Case 6: Invalid optional URLs prevent continuation
             this.package.Description = "Valid Description";
+            this.package.HomepageUrl = "not-a-url";
+            this.package.DocumentationUrl = "ftp://docs.example.com";
+            this.package.RepositoryUrl = "https:///path";
+            await continueButton.ClickAsync(new MouseEventArgs());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(continued, Is.False);
+                Assert.That(renderedStep.Instance.ValidationManager.HasError(nameof(IPackage.HomepageUrl)), Is.True);
+                Assert.That(renderedStep.Instance.ValidationManager.HasError(nameof(IPackage.DocumentationUrl)), Is.True);
+                Assert.That(renderedStep.Instance.ValidationManager.HasError(nameof(IPackage.RepositoryUrl)), Is.True);
+            }
+
+            // Case 7: Existing package with update permission validates editable metadata; read-only skips metadata validation
+            this.package.HomepageUrl = "https://example.com";
+            this.package.DocumentationUrl = "https://docs.example.com";
+            this.package.RepositoryUrl = "https://github.com/org/repo";
             this.viewModelMock.Setup(x => x.IsExistingPackage).Returns(true);
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(true);
             this.packageVersion.Version = "invalid-ver";
 
             var existingStep = this.context.Render<PublishMetadataStep>(parameters =>
@@ -209,6 +242,13 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             }
 
             this.packageVersion.Version = "2.0.0";
+            await existingContinueButton.ClickAsync(new MouseEventArgs());
+            Assert.That(continued, Is.True);
+
+            continued = false;
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(false);
+            this.package.Name = string.Empty;
+            this.package.HomepageUrl = "invalid";
             await existingContinueButton.ClickAsync(new MouseEventArgs());
             Assert.That(continued, Is.True);
         }
@@ -255,6 +295,25 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(licenseBadges, Has.Count.EqualTo(1));
                 Assert.That(licenseBadges[0].Instance.Licenses, Is.EqualTo((ILicense[])[this.mitLicense]));
                 Assert.That(renderedStep.Markup, Does.Contain("Click a badge to view the full license text."));
+            }
+
+            // Case 4: Read-only metadata flags for existing package without update permission
+            this.stagedArtefact.Kind = ArtifactKind.EcssC3;
+            this.viewModelMock.Setup(x => x.IsExistingPackage).Returns(true);
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(true);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(step.IsPackageMetadataReadOnly, Is.False);
+                Assert.That(step.IsPackageNameDisabled, Is.False);
+            }
+
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(false);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(step.IsPackageMetadataReadOnly, Is.True);
+                Assert.That(step.IsPackageNameDisabled, Is.True);
             }
         }
     }

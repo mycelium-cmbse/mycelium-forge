@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PackageDetailsTestFixture.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -334,7 +334,52 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             this.SetupAccessFlags(false, false);
             var readerPackageDetailsPage = this.context.Render<PackageDetails>();
             var readerSettingsButton = readerPackageDetailsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("package-details-settings-button"));
-            Assert.That(readerSettingsButton, Is.Null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(readerSettingsButton, Is.Null);
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Homepage"));
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Documentation"));
+                Assert.That(readerPackageDetailsPage.Markup, Does.Not.Contain("Repository"));
+            }
+
+            this.package.HomepageUrl = "https://example.com/";
+            this.package.DocumentationUrl = "http://docs.example.com/guide/";
+            this.package.RepositoryUrl = "https://github.com/org/repo";
+            var urlsPackageDetailsPage = this.context.Render<PackageDetails>();
+
+            var homepageLinks = urlsPackageDetailsPage.FindAll("a[href='https://example.com/']");
+            var documentationLinks = urlsPackageDetailsPage.FindAll("a[href='http://docs.example.com/guide/']");
+            var repositoryLinks = urlsPackageDetailsPage.FindAll("a[href='https://github.com/org/repo']");
+            var packageUrlSpans = urlsPackageDetailsPage.FindAll("span[title='pkg:forge/starion/ecss-mm-pwr@1.3.0']");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(packageUrlSpans, Has.Count.EqualTo(1));
+                Assert.That(homepageLinks, Has.Count.EqualTo(1));
+                Assert.That(homepageLinks[0].GetAttribute("title"), Is.EqualTo("https://example.com/"));
+                Assert.That(homepageLinks[0].GetAttribute("target"), Is.EqualTo("_blank"));
+                Assert.That(homepageLinks[0].GetAttribute("rel"), Is.EqualTo("noopener noreferrer"));
+                Assert.That(homepageLinks[0].TextContent.Trim(), Is.EqualTo("example.com"));
+                Assert.That(documentationLinks, Has.Count.EqualTo(1));
+                Assert.That(documentationLinks[0].GetAttribute("title"), Is.EqualTo("http://docs.example.com/guide/"));
+                Assert.That(documentationLinks[0].TextContent.Trim(), Is.EqualTo("docs.example.com/guide"));
+                Assert.That(repositoryLinks, Has.Count.EqualTo(1));
+                Assert.That(repositoryLinks[0].GetAttribute("title"), Is.EqualTo("https://github.com/org/repo"));
+                Assert.That(repositoryLinks[0].TextContent.Trim(), Is.EqualTo("github.com/org/repo"));
+            }
+
+            this.package.HomepageUrl = "   ";
+            this.package.DocumentationUrl = string.Empty;
+            this.package.RepositoryUrl = null;
+            var emptyUrlsPackageDetailsPage = this.context.Render<PackageDetails>();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyUrlsPackageDetailsPage.Markup, Does.Not.Contain("Homepage"));
+                Assert.That(emptyUrlsPackageDetailsPage.Markup, Does.Not.Contain("Documentation"));
+                Assert.That(emptyUrlsPackageDetailsPage.Markup, Does.Not.Contain("Repository"));
+            }
         }
 
         [Test]

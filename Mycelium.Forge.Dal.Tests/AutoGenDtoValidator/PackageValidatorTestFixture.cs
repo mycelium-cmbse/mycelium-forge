@@ -91,6 +91,21 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
             var validOwnerPackage = new Package { PackageOwner = [Guid.NewGuid()] };
             var invalidRegexPackage = new Package { ShortName = "INVALID_NAME" };
             var validRegexPackage = new Package { ShortName = "valid-pkg-1" };
+            var nullDocUrlPackage = new Package { DocumentationUrl = null };
+            var emptyDocUrlPackage = new Package { DocumentationUrl = string.Empty };
+            var validHttpDocUrlPackage = new Package { DocumentationUrl = "http://docs.example.com" };
+            var validHttpsDocUrlPackage = new Package { DocumentationUrl = "https://docs.example.com/guide" };
+            var invalidDocUrlPackage = new Package { DocumentationUrl = "ftp://docs.example.com" };
+            var nullHomepageUrlPackage = new Package { HomepageUrl = null };
+            var emptyHomepageUrlPackage = new Package { HomepageUrl = string.Empty };
+            var validHttpHomepageUrlPackage = new Package { HomepageUrl = "http://example.com" };
+            var validHttpsHomepageUrlPackage = new Package { HomepageUrl = "https://example.com" };
+            var invalidHomepageUrlPackage = new Package { HomepageUrl = "not-a-url" };
+            var nullRepoUrlPackage = new Package { RepositoryUrl = null };
+            var emptyRepoUrlPackage = new Package { RepositoryUrl = string.Empty };
+            var validHttpRepoUrlPackage = new Package { RepositoryUrl = "http://git.example.com/repo" };
+            var validHttpsRepoUrlPackage = new Package { RepositoryUrl = "https://github.com/org/repo" };
+            var invalidRepoUrlPackage = new Package { RepositoryUrl = "https:///path" };
 
             var nameResult = await this.validator.ValidateFields(packageWithValidNameOnly, x => x.Name);
             var shortNameResult = await this.validator.ValidateFields(packageWithValidNameOnly, x => x.ShortName);
@@ -102,6 +117,21 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
             var validOwnerResult = await this.validator.ValidateFields(validOwnerPackage, x => x.PackageOwner);
             var invalidRegexResult = await this.validator.ValidateFields(invalidRegexPackage, x => x.ShortName);
             var validRegexResult = await this.validator.ValidateFields(validRegexPackage, x => x.ShortName);
+            var nullDocUrlResult = await this.validator.ValidateFields(nullDocUrlPackage, x => x.DocumentationUrl);
+            var emptyDocUrlResult = await this.validator.ValidateFields(emptyDocUrlPackage, x => x.DocumentationUrl);
+            var validHttpDocUrlResult = await this.validator.ValidateFields(validHttpDocUrlPackage, x => x.DocumentationUrl);
+            var validHttpsDocUrlResult = await this.validator.ValidateFields(validHttpsDocUrlPackage, x => x.DocumentationUrl);
+            var invalidDocUrlResult = await this.validator.ValidateFields(invalidDocUrlPackage, x => x.DocumentationUrl);
+            var nullHomepageUrlResult = await this.validator.ValidateFields(nullHomepageUrlPackage, x => x.HomepageUrl);
+            var emptyHomepageUrlResult = await this.validator.ValidateFields(emptyHomepageUrlPackage, x => x.HomepageUrl);
+            var validHttpHomepageUrlResult = await this.validator.ValidateFields(validHttpHomepageUrlPackage, x => x.HomepageUrl);
+            var validHttpsHomepageUrlResult = await this.validator.ValidateFields(validHttpsHomepageUrlPackage, x => x.HomepageUrl);
+            var invalidHomepageUrlResult = await this.validator.ValidateFields(invalidHomepageUrlPackage, x => x.HomepageUrl);
+            var nullRepoUrlResult = await this.validator.ValidateFields(nullRepoUrlPackage, x => x.RepositoryUrl);
+            var emptyRepoUrlResult = await this.validator.ValidateFields(emptyRepoUrlPackage, x => x.RepositoryUrl);
+            var validHttpRepoUrlResult = await this.validator.ValidateFields(validHttpRepoUrlPackage, x => x.RepositoryUrl);
+            var validHttpsRepoUrlResult = await this.validator.ValidateFields(validHttpsRepoUrlPackage, x => x.RepositoryUrl);
+            var invalidRepoUrlResult = await this.validator.ValidateFields(invalidRepoUrlPackage, x => x.RepositoryUrl);
 
             using (Assert.EnterMultipleScope())
             {
@@ -115,6 +145,21 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
                 Assert.That(validOwnerResult.IsError, Is.False);
                 Assert.That(invalidRegexResult.IsError, Is.True);
                 Assert.That(validRegexResult.IsError, Is.False);
+                Assert.That(nullDocUrlResult.IsError, Is.False);
+                Assert.That(emptyDocUrlResult.IsError, Is.False);
+                Assert.That(validHttpDocUrlResult.IsError, Is.False);
+                Assert.That(validHttpsDocUrlResult.IsError, Is.False);
+                Assert.That(invalidDocUrlResult.IsError, Is.True);
+                Assert.That(nullHomepageUrlResult.IsError, Is.False);
+                Assert.That(emptyHomepageUrlResult.IsError, Is.False);
+                Assert.That(validHttpHomepageUrlResult.IsError, Is.False);
+                Assert.That(validHttpsHomepageUrlResult.IsError, Is.False);
+                Assert.That(invalidHomepageUrlResult.IsError, Is.True);
+                Assert.That(nullRepoUrlResult.IsError, Is.False);
+                Assert.That(emptyRepoUrlResult.IsError, Is.False);
+                Assert.That(validHttpRepoUrlResult.IsError, Is.False);
+                Assert.That(validHttpsRepoUrlResult.IsError, Is.False);
+                Assert.That(invalidRepoUrlResult.IsError, Is.True);
             }
         }
     }

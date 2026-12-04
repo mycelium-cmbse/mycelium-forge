@@ -76,6 +76,11 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         private bool CanAccessSettings => this.ViewModel.IsUserAdmin || this.ViewModel.CanManageVersions || this.ViewModel.CanManagePackageTeam;
 
         /// <summary>
+        /// Gets a value indicating whether the package defines any external links.
+        /// </summary>
+        private bool HasExternalLinks => !string.IsNullOrWhiteSpace(this.ViewModel.Package.HomepageUrl) || !string.IsNullOrWhiteSpace(this.ViewModel.Package.DocumentationUrl) || !string.IsNullOrWhiteSpace(this.ViewModel.Package.RepositoryUrl);
+
+        /// <summary>
         /// Selects a main content navigation tab and navigates to its route.
         /// </summary>
         /// <param name="tab">The name of the content tab.</param>
@@ -189,6 +194,55 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
             }
 
             await this.ViewModel.InitializeViewModel(this.PackageShortname, this.Scope, this.SelectedContentTab);
+        }
+
+        /// <summary>
+        /// Formats an external URL for compact display by removing its scheme and trailing slashes.
+        /// </summary>
+        /// <param name="url">The raw external URL.</param>
+        /// <returns>The compact display URL string.</returns>
+        private static string GetDisplayUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return string.Empty;
+            }
+
+            var trimmedUrl = url.Trim();
+
+            if (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri))
+            {
+                return trimmedUrl.TrimEnd('/');
+            }
+
+            var withoutScheme = $"{uri.Authority}{uri.PathAndQuery}{uri.Fragment}";
+            return withoutScheme.TrimEnd('/');
+        }
+
+        /// <summary>
+        /// Collects the configured external links for the package in display order.
+        /// </summary>
+        /// <returns>A read-only list of link labels and target URLs.</returns>
+        private List<(string Label, string Url)> GetExternalLinks()
+        {
+            var links = new List<(string Label, string Url)>();
+
+            if (!string.IsNullOrWhiteSpace(this.ViewModel.Package.HomepageUrl))
+            {
+                links.Add(("Homepage", this.ViewModel.Package.HomepageUrl));
+            }
+
+            if (!string.IsNullOrWhiteSpace(this.ViewModel.Package.DocumentationUrl))
+            {
+                links.Add(("Documentation", this.ViewModel.Package.DocumentationUrl));
+            }
+
+            if (!string.IsNullOrWhiteSpace(this.ViewModel.Package.RepositoryUrl))
+            {
+                links.Add(("Repository", this.ViewModel.Package.RepositoryUrl));
+            }
+
+            return links;
         }
 
         /// <summary>

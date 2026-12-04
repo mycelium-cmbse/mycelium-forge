@@ -40,24 +40,6 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
             Assert.That(isMatch, Is.EqualTo(expectedValid));
         }
 
-        [TestCase("http://example.com", true)]
-        [TestCase("https://example.com/path?query=1", true)]
-        [TestCase("", false)]
-        [TestCase("   ", false)]
-        [TestCase("not-a-url", false)]
-        [TestCase("/relative/path", false)]
-        [TestCase("http:///path", false)]
-        [TestCase("https:///path", false)]
-        [TestCase("ftp://example.com", false)]
-        [TestCase("javascript:alert(1)", false)]
-        [TestCase(null, false)]
-        public void VerifyIsValidWebsite(string website, bool expectedValid)
-        {
-            var isValid = ScopeValidator<IAccount>.IsValidWebsite(website);
-
-            Assert.That(isValid, Is.EqualTo(expectedValid));
-        }
-
         [Test]
         public async Task VerifyValidateFields()
         {
