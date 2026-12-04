@@ -222,19 +222,6 @@ namespace Mycelium.Forge.Common
         }
 
         /// <summary>
-        /// Generates the relative URL for downloading a package version artifact.
-        /// </summary>
-        /// <param name="scope">The owning scope or publisher name.</param>
-        /// <param name="packageShortname">The package short name.</param>
-        /// <param name="version">The package version string.</param>
-        /// <returns>The formatted package download route path.</returns>
-        public static string GetPackageDownloadRoute(string scope, string packageShortname, string version)
-        {
-            var cleanScope = scope.CleanScope();
-            return $"/api/packages/{cleanScope}/{packageShortname}/{version}/download";
-        }
-
-        /// <summary>
         /// Contains route constants for documentation pages.
         /// </summary>
         public static class Documentation

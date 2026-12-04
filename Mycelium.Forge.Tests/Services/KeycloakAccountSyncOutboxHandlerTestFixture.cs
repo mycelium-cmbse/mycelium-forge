@@ -10,7 +10,6 @@
 namespace Mycelium.Forge.Tests.Services
 {
     using System;
-    using System.Diagnostics.CodeAnalysis;
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
@@ -26,7 +25,6 @@ namespace Mycelium.Forge.Tests.Services
     using Mycelium.Forge.Services;
 
     [TestFixture]
-    [SuppressMessage("Performance", "CA1873:Avoid potentially expensive logging", Justification = "Moq expression tree in unit test.")]
     public class KeycloakAccountSyncOutboxHandlerTestFixture
     {
         private Mock<IKeycloakAdminClient> keycloakAdminClientMock;

@@ -91,6 +91,40 @@ namespace Mycelium.Forge.Extensions
                 var noun = count == 1 ? value : plural ?? $"{value}s";
                 return includeCount ? $"{count} {noun}" : noun;
             }
+
+            /// <summary>
+            /// Normalizes and validates a relative archive entry path, rejecting directory traversal segments.
+            /// </summary>
+            /// <returns>
+            /// The normalized relative path, or <see cref="string.Empty" /> when the path is empty or contains traversal
+            /// segments.
+            /// </returns>
+            public string NormalizeArchiveEntryPath()
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return string.Empty;
+                }
+
+                var normalized = value.Replace('\\', '/').TrimStart('/');
+                var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+                if (segments.Length == 0 || Array.Exists(segments, segment => segment is "." or ".."))
+                {
+                    return string.Empty;
+                }
+
+                return string.Join('/', segments);
+            }
+
+            /// <summary>
+            /// Determines whether a raw archive entry path represents a directory placeholder entry.
+            /// </summary>
+            /// <returns><see langword="true" /> if the path ends with a directory separator; otherwise <see langword="false" />.</returns>
+            public bool IsArchiveDirectoryEntry()
+            {
+                return !string.IsNullOrEmpty(value) && (value.EndsWith('/') || value.EndsWith('\\'));
+            }
         }
     }
 }

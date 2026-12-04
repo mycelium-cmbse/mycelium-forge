@@ -128,7 +128,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs
                 Assert.That(isNotLatest, Is.False);
                 Assert.That(isValidated, Is.True);
                 Assert.That(isNotValidated, Is.False);
-                Assert.That(downloadUrl, Does.Contain("/api/packages/starion/ecss-mm-pwr/1.3.0/download"));
+                Assert.That(downloadUrl, Does.Contain("/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download"));
+                Assert.That(markup, Does.Contain("href=\"/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download\""));
                 Assert.That(markup, Does.Contain("Latest"));
                 Assert.That(markup, Does.Contain("Unlisted"));
                 Assert.That(markup, Does.Contain("Validated"));
