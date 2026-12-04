@@ -29,6 +29,16 @@ namespace Mycelium.Forge.Services
     public class ArchiveFilePreviewService : IArchiveFilePreviewService
     {
         /// <summary>
+        /// The chunk size in bytes used when streaming archive entries into memory.
+        /// </summary>
+        private const int EntryReadBufferSize = 16 * 1024;
+
+        /// <summary>
+        /// The upper bound in bytes for the initial <see cref="MemoryStream" /> capacity allocation.
+        /// </summary>
+        private const int MaxInitialMemoryStreamCapacity = 64 * 1024;
+
+        /// <summary>
         /// The serializer options used when pretty-printing JSON archive entries.
         /// </summary>
         private static readonly JsonSerializerOptions IndentedJsonOptions = new()
@@ -45,54 +55,78 @@ namespace Mycelium.Forge.Services
         private static readonly MarkdownPipeline SafeMarkdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Build();
 
         /// <summary>
-        /// The mapping of supported file extensions to their inline <see cref="ArchiveFilePreviewKind" />.
+        /// The mapping of inline <see cref="ArchiveFilePreviewKind" /> values to their supported file extensions.
         /// </summary>
-        private static readonly Dictionary<string, ArchiveFilePreviewKind> ExtensionPreviewKinds = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<ArchiveFilePreviewKind, HashSet<string>> ExtensionPreviewKinds = new()
         {
-            { ".json", ArchiveFilePreviewKind.Json },
-            { ".md", ArchiveFilePreviewKind.Markdown },
-            { ".markdown", ArchiveFilePreviewKind.Markdown },
-            { ".png", ArchiveFilePreviewKind.Image },
-            { ".jpg", ArchiveFilePreviewKind.Image },
-            { ".jpeg", ArchiveFilePreviewKind.Image },
-            { ".gif", ArchiveFilePreviewKind.Image },
-            { ".webp", ArchiveFilePreviewKind.Image },
-            { ".svg", ArchiveFilePreviewKind.Image },
-            { ".sysml", ArchiveFilePreviewKind.Text },
-            { ".kerml", ArchiveFilePreviewKind.Text },
-            { ".capella", ArchiveFilePreviewKind.Text },
-            { ".aird", ArchiveFilePreviewKind.Text },
-            { ".afm", ArchiveFilePreviewKind.Text },
-            { ".project", ArchiveFilePreviewKind.Text },
-            { ".txt", ArchiveFilePreviewKind.Text },
-            { ".xml", ArchiveFilePreviewKind.Text },
-            { ".xmi", ArchiveFilePreviewKind.Text },
-            { ".yaml", ArchiveFilePreviewKind.Text },
-            { ".yml", ArchiveFilePreviewKind.Text },
-            { ".csv", ArchiveFilePreviewKind.Text },
-            { ".tsv", ArchiveFilePreviewKind.Text },
-            { ".sha256", ArchiveFilePreviewKind.Text },
-            { ".toml", ArchiveFilePreviewKind.Text },
-            { ".ini", ArchiveFilePreviewKind.Text },
-            { ".cfg", ArchiveFilePreviewKind.Text },
-            { ".conf", ArchiveFilePreviewKind.Text },
-            { ".properties", ArchiveFilePreviewKind.Text },
-            { ".html", ArchiveFilePreviewKind.Text },
-            { ".htm", ArchiveFilePreviewKind.Text },
-            { ".css", ArchiveFilePreviewKind.Text },
-            { ".js", ArchiveFilePreviewKind.Text },
-            { ".ts", ArchiveFilePreviewKind.Text },
-            { ".cs", ArchiveFilePreviewKind.Text },
-            { ".py", ArchiveFilePreviewKind.Text },
-            { ".sh", ArchiveFilePreviewKind.Text },
-            { ".bat", ArchiveFilePreviewKind.Text },
-            { ".ps1", ArchiveFilePreviewKind.Text },
-            { ".sql", ArchiveFilePreviewKind.Text },
-            { ".graphql", ArchiveFilePreviewKind.Text },
-            { ".proto", ArchiveFilePreviewKind.Text },
-            { ".env", ArchiveFilePreviewKind.Text },
-            { ".gitignore", ArchiveFilePreviewKind.Text },
-            { ".gitattributes", ArchiveFilePreviewKind.Text }
+            {
+                ArchiveFilePreviewKind.Json,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".json"
+                }
+            },
+            {
+                ArchiveFilePreviewKind.Markdown,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".md",
+                    ".markdown"
+                }
+            },
+            {
+                ArchiveFilePreviewKind.Image,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".png",
+                    ".jpg",
+                    ".jpeg",
+                    ".gif",
+                    ".webp",
+                    ".svg"
+                }
+            },
+            {
+                ArchiveFilePreviewKind.Text,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".sysml",
+                    ".kerml",
+                    ".capella",
+                    ".aird",
+                    ".afm",
+                    ".project",
+                    ".txt",
+                    ".xml",
+                    ".xmi",
+                    ".yaml",
+                    ".yml",
+                    ".csv",
+                    ".tsv",
+                    ".sha256",
+                    ".toml",
+                    ".ini",
+                    ".cfg",
+                    ".conf",
+                    ".properties",
+                    ".html",
+                    ".htm",
+                    ".css",
+                    ".js",
+                    ".ts",
+                    ".cs",
+                    ".py",
+                    ".sh",
+                    ".bat",
+                    ".ps1",
+                    ".sql",
+                    ".graphql",
+                    ".proto",
+                    ".env",
+                    ".gitignore",
+                    ".gitattributes"
+                }
+            }
         };
 
         /// <summary>
@@ -122,7 +156,7 @@ namespace Mycelium.Forge.Services
         ];
 
         /// <summary>
-        /// The mapping of supported image file extensions to their MIME types for inline data URIs and raw responses.
+        /// The mapping of supported image file extensions to their MIME types for raw responses.
         /// </summary>
         private static readonly Dictionary<string, string> ImageMimeTypes = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -202,7 +236,7 @@ namespace Mycelium.Forge.Services
             try
             {
                 await using var archive = await ZipFile.OpenReadAsync(archiveFilePath, token);
-                var entry = archive.Entries.FirstOrDefault(item => !item.FullName.IsArchiveDirectoryEntry() && string.Equals(item.FullName.NormalizeArchiveEntryPath(), normalizedTarget, StringComparison.Ordinal));
+                var entry = archive.FindArchiveEntry(normalizedTarget);
 
                 if (entry == null)
                 {
@@ -214,7 +248,7 @@ namespace Mycelium.Forge.Services
 
                 if (previewKind == ArchiveFilePreviewKind.Unsupported)
                 {
-                    return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file type cannot be previewed inline. Open Raw to download (if not supported) or view it.");
+                    return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file type cannot be previewed inline. Open Raw to view or download it.");
                 }
 
                 if (entry.Length > maxPreviewBytes)
@@ -222,11 +256,16 @@ namespace Mycelium.Forge.Services
                     return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file exceeds the inline preview size limit. Open Raw to view or download it.");
                 }
 
-                var buffer = await ReadEntryBytesAsync(entry, token);
-
                 if (previewKind == ArchiveFilePreviewKind.Image)
                 {
-                    return CreateImagePreview(fileName, normalizedTarget, entry.Length, buffer);
+                    return CreateImagePreview(fileName, normalizedTarget, entry.Length);
+                }
+
+                var buffer = await ReadEntryBytesAsync(entry, maxPreviewBytes, token);
+
+                if (buffer == null)
+                {
+                    return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file exceeds the inline preview size limit. Open Raw to view or download it.");
                 }
 
                 using var stream = new MemoryStream(buffer, false);
@@ -234,8 +273,8 @@ namespace Mycelium.Forge.Services
                 var text = await reader.ReadToEndAsync(token);
 
                 return previewKind == ArchiveFilePreviewKind.Markdown
-                    ? CreateMarkdownPreview(fileName, normalizedTarget, entry.Length, text)
-                    : CreateTextOrJsonPreview(fileName, normalizedTarget, entry.Length, previewKind, text);
+                    ? CreateMarkdownPreview(fileName, normalizedTarget, buffer.LongLength, text)
+                    : CreateTextOrJsonPreview(fileName, normalizedTarget, buffer.LongLength, previewKind, text);
             }
             catch (OperationCanceledException)
             {
@@ -289,9 +328,12 @@ namespace Mycelium.Forge.Services
             var fileName = Path.GetFileName(entryPath);
             var extension = Path.GetExtension(fileName);
 
-            if (ExtensionPreviewKinds.TryGetValue(extension, out var previewKind))
+            foreach (var (previewKind, extensions) in ExtensionPreviewKinds)
             {
-                return previewKind;
+                if (extensions.Contains(extension))
+                {
+                    return previewKind;
+                }
             }
 
             return KnownTextFileNames.Contains(fileName)
@@ -320,24 +362,20 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Creates an <see cref="ArchiveFilePreviewModel" /> for an inline image preview.
+        /// Creates an <see cref="ArchiveFilePreviewModel" /> for an image preview served via the raw HTTP endpoint.
         /// </summary>
         /// <param name="fileName">The file name.</param>
         /// <param name="fullPath">The normalized entry path.</param>
         /// <param name="sizeInBytes">The uncompressed file size in bytes.</param>
-        /// <param name="buffer">The raw image bytes.</param>
         /// <returns>The constructed <see cref="ArchiveFilePreviewModel" />.</returns>
-        private static ArchiveFilePreviewModel CreateImagePreview(string fileName, string fullPath, long sizeInBytes, byte[] buffer)
+        private static ArchiveFilePreviewModel CreateImagePreview(string fileName, string fullPath, long sizeInBytes)
         {
-            var contentType = ImageMimeTypes.GetValueOrDefault(Path.GetExtension(fileName), "image/png");
-
             return new ArchiveFilePreviewModel
             {
                 FileName = fileName,
                 FullPath = fullPath,
                 SizeInBytes = sizeInBytes,
-                PreviewKind = ArchiveFilePreviewKind.Image,
-                ImageDataUri = $"data:{contentType};base64,{Convert.ToBase64String(buffer)}"
+                PreviewKind = ArchiveFilePreviewKind.Image
             };
         }
 
@@ -391,16 +429,48 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Asynchronously reads all bytes from the given <see cref="ZipArchiveEntry" />.
+        /// Asynchronously reads bytes from the given <see cref="ZipArchiveEntry" /> while enforcing
+        /// <paramref name="maxPreviewBytes" />.
         /// </summary>
         /// <param name="entry">The zip archive entry to read.</param>
+        /// <param name="maxPreviewBytes">The maximum number of bytes allowed to decompress.</param>
         /// <param name="token">The cancellation token.</param>
-        /// <returns>A byte array containing the entry bytes.</returns>
-        private static async Task<byte[]> ReadEntryBytesAsync(ZipArchiveEntry entry, CancellationToken token)
+        /// <returns>
+        /// A byte array containing the entry bytes, or <see langword="null" /> if the uncompressed stream exceeds
+        /// <paramref name="maxPreviewBytes" />.
+        /// </returns>
+        private static async Task<byte[]> ReadEntryBytesAsync(ZipArchiveEntry entry, long maxPreviewBytes, CancellationToken token)
         {
+            // Enforce maxPreviewBytes while streaming rather than trusting entry.Length to prevent zip bombs.
+            var effectiveMaxBytes = Math.Max(maxPreviewBytes, 0);
+            var clampedCapacity = (int)Math.Clamp(entry.Length, 0, Math.Min(effectiveMaxBytes, MaxInitialMemoryStreamCapacity));
             await using var entryStream = await entry.OpenAsync(token);
-            using var memoryStream = new MemoryStream((int)entry.Length);
-            await entryStream.CopyToAsync(memoryStream, token);
+
+            using var memoryStream = new MemoryStream(clampedCapacity);
+            var buffer = new byte[EntryReadBufferSize];
+            long totalBytesRead = 0;
+
+            while (true)
+            {
+                var remainingAllowed = effectiveMaxBytes - totalBytesRead;
+                var bytesToRead = remainingAllowed >= buffer.Length ? buffer.Length : (int)remainingAllowed + 1;
+                var bytesRead = await entryStream.ReadAsync(buffer.AsMemory(0, bytesToRead), token);
+
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                totalBytesRead += bytesRead;
+
+                if (totalBytesRead > effectiveMaxBytes)
+                {
+                    return null;
+                }
+
+                memoryStream.Write(buffer, 0, bytesRead);
+            }
+
             return memoryStream.ToArray();
         }
 

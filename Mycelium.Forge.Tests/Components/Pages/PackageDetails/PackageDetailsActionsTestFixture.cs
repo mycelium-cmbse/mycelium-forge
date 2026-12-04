@@ -249,17 +249,30 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
                 .Add(p => p.Owner, this.organization)
                 .Add(p => p.SelectedVersion, this.packageVersion));
 
+            var markupWithExtension = component.Markup;
             var labelWithExtension = component.Instance.GetDownloadLabel();
             var downloadUrl = component.Instance.GetDownloadUrl();
 
             this.packageVersion.FileExtension = string.Empty;
-            var labelWithoutExtension = component.Instance.GetDownloadLabel();
+
+            var componentWithoutExtension = this.context.Render<PackageDetailsActions>(parameters => parameters
+                .Add(p => p.Package, this.package)
+                .Add(p => p.Owner, this.organization)
+                .Add(p => p.SelectedVersion, this.packageVersion));
+
+            var markupWithoutExtension = componentWithoutExtension.Markup;
+            var labelWithoutExtension = componentWithoutExtension.Instance.GetDownloadLabel();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(labelWithExtension, Is.EqualTo("Download kpar"));
                 Assert.That(labelWithoutExtension, Is.EqualTo("Download"));
                 Assert.That(downloadUrl, Is.EqualTo("/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download"));
+                Assert.That(markupWithExtension, Does.Contain("href=\"/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download\""));
+                Assert.That(markupWithExtension, Does.Contain("data-enhance-nav=\"false\""));
+                Assert.That(markupWithExtension, Does.Contain("Download kpar"));
+                Assert.That(markupWithoutExtension, Does.Not.Contain("Download kpar"));
+                Assert.That(markupWithoutExtension, Does.Contain("Download"));
             }
         }
     }

@@ -120,14 +120,70 @@ namespace Mycelium.Forge.Tests.Services
                 .Setup(x => x.ResolveUserContextAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(ErrorOrFactory.From(UserContext.CreateAnonymous()));
 
-            // Case 2: Missing version returns 404
+            // Case 2: Package resolution error maps to HTTP 403 without cache headers
+            this.packageServiceMock
+                .Setup(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Error.Forbidden());
+
+            var forbiddenContext = this.CreateHttpContext();
+            var forbiddenResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", forbiddenContext);
+            await forbiddenResult.ExecuteAsync(forbiddenContext);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(forbiddenContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status403Forbidden));
+                Assert.That(forbiddenContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(forbiddenContext.Response.Headers.CacheControl.ToString(), Is.Empty);
+            }
+
+            // Restore package coordinate lookup
+            this.packageServiceMock
+                .Setup(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(this.package);
+
+            // Case 3: Empty package.Version list returns 404 without querying versions
+            this.package.Version = [];
+            var emptyVersionsContext = this.CreateHttpContext();
+            var emptyVersionsResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", emptyVersionsContext);
+            await emptyVersionsResult.ExecuteAsync(emptyVersionsContext);
+            this.package.Version = [this.packageVersion.Id];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyVersionsContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+                Assert.That(emptyVersionsContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(emptyVersionsContext.Response.Headers.CacheControl.ToString(), Is.Empty);
+            }
+
+            // Case 4: PackageVersionService error maps to HTTP 500 without cache headers
+            this.packageVersionServiceMock
+                .Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.packageVersion.Id)))
+                .ReturnsAsync(Error.Failure());
+
+            var versionErrorContext = this.CreateHttpContext();
+            var versionErrorResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", versionErrorContext);
+            await versionErrorResult.ExecuteAsync(versionErrorContext);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(versionErrorContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status500InternalServerError));
+                Assert.That(versionErrorContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(versionErrorContext.Response.Headers.CacheControl.ToString(), Is.Empty);
+            }
+
+            // Restore PackageVersionService lookup
+            this.packageVersionServiceMock
+                .Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.packageVersion.Id)))
+                .ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.packageVersion));
+
+            // Case 5: Missing version returns 404
             var missingVersionContext = this.CreateHttpContext();
             var missingVersionResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "9.9.9", missingVersionContext);
             await missingVersionResult.ExecuteAsync(missingVersionContext);
 
             Assert.That(missingVersionContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
 
-            // Case 3: Matching ETag returns 304 Not Modified without calling ArtifactStore
+            // Case 6: Matching ETag returns 304 Not Modified without calling ArtifactStore
             var notModifiedContext = this.CreateHttpContext();
             notModifiedContext.Request.Headers.IfNoneMatch = "\"deadbeef1234\"";
             var notModifiedResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", notModifiedContext);
@@ -141,7 +197,7 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(notModifiedContext.Response.Headers.CacheControl.ToString(), Is.EqualTo("private, max-age=3600, immutable"));
             }
 
-            // Case 4: ArtifactStore error maps to HTTP 404
+            // Case 7: ArtifactStore error maps to HTTP 404 without cache headers
             this.artifactStoreMock
                 .Setup(x => x.GetArtifactAsync("deadbeef1234", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Error.NotFound());
@@ -150,9 +206,14 @@ namespace Mycelium.Forge.Tests.Services
             var storeErrorResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", storeErrorContext);
             await storeErrorResult.ExecuteAsync(storeErrorContext);
 
-            Assert.That(storeErrorContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(storeErrorContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+                Assert.That(storeErrorContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(storeErrorContext.Response.Headers.CacheControl.ToString(), Is.Empty);
+            }
 
-            // Case 5: Successful download streams bytes with ETag, Cache-Control, and extension
+            // Case 8: Successful download streams bytes with ETag, Cache-Control, and extension
             var payload = "archive-binary-content"u8.ToArray();
 
             this.artifactStoreMock
@@ -169,11 +230,13 @@ namespace Mycelium.Forge.Tests.Services
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(successContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+                Assert.That(successContext.Response.Headers.ETag.ToString(), Is.EqualTo("\"deadbeef1234\""));
+                Assert.That(successContext.Response.Headers.CacheControl.ToString(), Is.EqualTo("private, max-age=3600, immutable"));
                 Assert.That(successContext.Response.Headers[HeaderNames.ContentDisposition].ToString(), Does.Contain("ecss-mm-pwr-1.3.0.kpar"));
                 Assert.That(downloadedBytes, Is.EqualTo(payload));
             }
 
-            // Case 6: Empty FileExtension omits trailing dot in Content-Disposition filename
+            // Case 9: Empty FileExtension omits trailing dot in Content-Disposition filename
             this.packageVersion.FileExtension = string.Empty;
 
             this.artifactStoreMock
@@ -186,9 +249,27 @@ namespace Mycelium.Forge.Tests.Services
 
             using (Assert.EnterMultipleScope())
             {
-                this.packageServiceMock.Verify(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>()), Times.Exactly(5));
                 Assert.That(noExtContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
                 Assert.That(noExtContext.Response.Headers[HeaderNames.ContentDisposition].ToString(), Does.Contain("filename=ecss-mm-pwr-1.3.0;"));
+            }
+
+            // Case 10: Empty CheckSum omits ETag and Cache-Control headers
+            this.packageVersion.CheckSum = string.Empty;
+
+            this.artifactStoreMock
+                .Setup(x => x.GetArtifactAsync(string.Empty, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new MemoryStream(payload));
+
+            var noCheckSumContext = this.CreateHttpContext();
+            var noCheckSumResult = await this.service.DownloadPackageVersionAsync("starion", "ecss-mm-pwr", "1.3.0", noCheckSumContext);
+            await noCheckSumResult.ExecuteAsync(noCheckSumContext);
+
+            using (Assert.EnterMultipleScope())
+            {
+                this.packageServiceMock.Verify(x => x.ReadByCoordinateAsync(It.IsAny<IUserContext>(), "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>()), Times.Exactly(9));
+                Assert.That(noCheckSumContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+                Assert.That(noCheckSumContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(noCheckSumContext.Response.Headers.CacheControl.ToString(), Is.Empty);
             }
         }
 
@@ -214,7 +295,23 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(notModifiedContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status304NotModified));
             }
 
-            // Case 3: Corrupted archive returns 400 and cleans up temp file
+            // Case 3: Spool failure maps to HTTP 500 without cache headers
+            this.packageArchiveServiceMock
+                .Setup(x => x.SpoolArchiveToTempFileAsync("deadbeef1234", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Error.Failure());
+
+            var spoolErrorContext = this.CreateHttpContext();
+            var spoolErrorResult = await this.service.GetPackageVersionRawFileAsync("starion", "ecss-mm-pwr", "1.3.0", "docs/guide.md", spoolErrorContext);
+            await spoolErrorResult.ExecuteAsync(spoolErrorContext);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(spoolErrorContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status500InternalServerError));
+                Assert.That(spoolErrorContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(spoolErrorContext.Response.Headers.CacheControl.ToString(), Is.Empty);
+            }
+
+            // Case 4: Corrupted archive returns 400 without cache headers and cleans up temp file
             var corruptZipPath = Path.Combine(this.tempDir, "corrupt.zip");
             await File.WriteAllTextAsync(corruptZipPath, "not-a-zip");
 
@@ -230,9 +327,11 @@ namespace Mycelium.Forge.Tests.Services
             {
                 this.packageArchiveServiceMock.Verify(x => x.CleanupTempFile(corruptZipPath), Times.Once);
                 Assert.That(corruptContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
+                Assert.That(corruptContext.Response.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(corruptContext.Response.Headers.CacheControl.ToString(), Is.Empty);
             }
 
-            // Valid archive setup for Cases 4-6
+            // Valid archive setup for Cases 5-7
             var validZipPath = Path.Combine(this.tempDir, "valid.zip");
             byte[] binaryPayload = [0x01, 0x02, 0x03, 0x04];
 
@@ -258,18 +357,26 @@ namespace Mycelium.Forge.Tests.Services
                 .Setup(x => x.SpoolArchiveToTempFileAsync("deadbeef1234", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(validZipPath);
 
-            // Case 4: Missing entry returns 404 and cleans up temp file
-            var missingEntryContext = this.CreateHttpContext();
+            // Case 5: Missing entry returns 404 without cache headers and registers composite disposable that cleans up temp file
+            var (missingEntryContext, missingEntryDisposables, missingEntryResponse) = this.CreateHttpContextWithDisposableCapture();
             var missingEntryResult = await this.service.GetPackageVersionRawFileAsync("starion", "ecss-mm-pwr", "1.3.0", "docs/missing.md", missingEntryContext);
             await missingEntryResult.ExecuteAsync(missingEntryContext);
 
-            using (Assert.EnterMultipleScope())
+            foreach (var disposable in missingEntryDisposables)
             {
-                this.packageArchiveServiceMock.Verify(x => x.CleanupTempFile(validZipPath), Times.Once);
-                Assert.That(missingEntryContext.Response.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+                disposable.Dispose();
             }
 
-            // Case 5: Found text entry streams content, sets security headers, and registers composite disposable
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(missingEntryDisposables, Has.Count.EqualTo(1));
+                this.packageArchiveServiceMock.Verify(x => x.CleanupTempFile(validZipPath), Times.Once);
+                Assert.That(missingEntryResponse.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+                Assert.That(missingEntryResponse.Headers.ETag.ToString(), Is.Empty);
+                Assert.That(missingEntryResponse.Headers.CacheControl.ToString(), Is.Empty);
+            }
+
+            // Case 6: Found text entry streams content, sets cache and security headers, and registers composite disposable
             this.archiveFilePreviewServiceMock
                 .Setup(x => x.ResolveRawContentType("docs/guide.md"))
                 .Returns("text/plain; charset=utf-8");
@@ -291,12 +398,14 @@ namespace Mycelium.Forge.Tests.Services
             {
                 Assert.That(textDisposables, Has.Count.EqualTo(1));
                 Assert.That(textResponse.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+                Assert.That(textResponse.Headers.ETag.ToString(), Is.EqualTo("\"deadbeef1234\""));
+                Assert.That(textResponse.Headers.CacheControl.ToString(), Is.EqualTo("private, max-age=3600, immutable"));
                 Assert.That(textResponse.Headers.ContentSecurityPolicy.ToString(), Is.EqualTo("sandbox"));
                 Assert.That(textResponse.Headers.XContentTypeOptions.ToString(), Is.EqualTo("nosniff"));
                 Assert.That(streamedText, Is.EqualTo("# Guide"));
             }
 
-            // Case 6: Found binary entry (application/octet-stream) sets Content-Disposition filename and registers composite disposable
+            // Case 7: Found binary entry (application/octet-stream) sets Content-Disposition filename and registers composite disposable
             this.archiveFilePreviewServiceMock
                 .Setup(x => x.ResolveRawContentType("data/archive.bin"))
                 .Returns("application/octet-stream");

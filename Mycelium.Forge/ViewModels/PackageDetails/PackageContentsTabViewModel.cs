@@ -9,6 +9,8 @@
 
 namespace Mycelium.Forge.ViewModels.PackageDetails
 {
+    using System.Reactive.Linq;
+
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Extensions;
@@ -29,19 +31,39 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         private const long MaximumFilePreviewSizeInBytes = 5 * 1024 * 1024;
 
         /// <summary>
+        /// The (injected) <see cref="IArchiveFilePreviewService" /> used to resolve default files and load previews.
+        /// </summary>
+        private readonly IArchiveFilePreviewService archiveFilePreviewService;
+
+        /// <summary>
+        /// The cancellation token linked to <see cref="disposalTokenSource" />.
+        /// </summary>
+        /// <remarks>
+        /// Cancels in-flight archive spooling or file reads when navigating away or switching tabs mid-load so the
+        /// temporary spooled file is cleaned up cleanly. Cached as a value-type token so <see cref="CancellationToken.IsCancellationRequested" />
+        /// remains safe to query after <see cref="disposalTokenSource" /> is disposed.
+        /// </remarks>
+        private readonly CancellationToken disposalToken;
+
+        /// <summary>
+        /// The cancellation token source cancelled when this view model is disposed.
+        /// </summary>
+        private readonly CancellationTokenSource disposalTokenSource = new();
+
+        /// <summary>
         /// The (injected) <see cref="ILogger{PackageContentsTabViewModel}" /> used for diagnostic logging.
         /// </summary>
         private readonly ILogger<PackageContentsTabViewModel> logger;
 
         /// <summary>
+        /// The (injected) <see cref="INotificationService" /> used to surface preview loading failures.
+        /// </summary>
+        private readonly INotificationService notificationService;
+
+        /// <summary>
         /// The (injected) <see cref="IPackageArchiveService" /> used to spool and inspect archives.
         /// </summary>
         private readonly IPackageArchiveService packageArchiveService;
-
-        /// <summary>
-        /// The (injected) <see cref="IArchiveFilePreviewService" /> used to resolve default files and load previews.
-        /// </summary>
-        private readonly IArchiveFilePreviewService archiveFilePreviewService;
 
         /// <summary>
         /// The file path to the temporary spooled archive on local disk.
@@ -53,19 +75,22 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// </summary>
         /// <param name="packageArchiveService">The (injected) <see cref="IPackageArchiveService" />.</param>
         /// <param name="archiveFilePreviewService">The (injected) <see cref="IArchiveFilePreviewService" />.</param>
+        /// <param name="notificationService">The (injected) <see cref="INotificationService" />.</param>
         /// <param name="configuration">The (injected) <see cref="IConfiguration" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{PackageContentsTabViewModel}" />.</param>
-        public PackageContentsTabViewModel(IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService, IConfiguration configuration, ILogger<PackageContentsTabViewModel> logger)
+        public PackageContentsTabViewModel(IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService, INotificationService notificationService, IConfiguration configuration, ILogger<PackageContentsTabViewModel> logger)
         {
             this.packageArchiveService = packageArchiveService;
             this.archiveFilePreviewService = archiveFilePreviewService;
+            this.notificationService = notificationService;
             this.logger = logger;
+            this.disposalToken = this.disposalTokenSource.Token;
 
             var configuredLimitMb = configuration.GetValue<int?>(ConfigurationConstants.MaximumArchivePreviewSizeInMb);
             var limitMb = configuredLimitMb is > 0 ? configuredLimitMb.Value : ConfigurationConstants.DefaultMaximumArchivePreviewSizeInMb;
             this.MaximumPreviewSize = (long)limitMb * 1024 * 1024;
 
-            this.Disposables.Add(this.WhenAnyValue(x => x.SelectedNode).SubscribeAsync(this.LoadFilePreviewAsync));
+            this.Disposables.Add(this.WhenAnyValue(x => x.SelectedNode).Select(node => Observable.FromAsync(previewToken => this.LoadFilePreviewAsync(node, previewToken))).Switch().Subscribe());
         }
 
         /// <summary>
@@ -95,12 +120,20 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// <summary>
         /// Gets a value indicating whether the archive exceeds the configured preview size threshold.
         /// </summary>
-        public bool IsTooLarge { get; private set; }
+        public bool IsTooLarge
+        {
+            get;
+            private set => this.RaiseAndSetIfChanged(ref field, value);
+        }
 
         /// <summary>
         /// Gets the error message when archive loading fails, or an empty string when no error occurred.
         /// </summary>
-        public string ErrorMessage { get; private set; } = string.Empty;
+        public string ErrorMessage
+        {
+            get;
+            private set => this.RaiseAndSetIfChanged(ref field, value);
+        } = string.Empty;
 
         /// <summary>
         /// Gets the configured maximum archive size in bytes permitted for inline preview.
@@ -145,7 +178,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
         public async Task InitializeAsync(IPackage package, IScope owner, IPackageVersion packageVersion, CancellationToken token = default)
         {
-            if (package == null || owner == null || packageVersion == null)
+            if (this.disposalToken.IsCancellationRequested || package == null || owner == null || packageVersion == null)
             {
                 return;
             }
@@ -160,7 +193,8 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
                 return;
             }
 
-            await this.LoadArchiveAsync(package, owner, packageVersion, token);
+            using var linkedTokenSource = CancellationTokenSource.CreateLinkedTokenSource(token, this.disposalToken);
+            await this.LoadArchiveAsync(package, owner, packageVersion, linkedTokenSource.Token);
         }
 
         /// <summary>
@@ -172,17 +206,20 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// </param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (!disposing || this.disposalToken.IsCancellationRequested)
             {
-                this.packageArchiveService.CleanupTempFile(this.spooledArchivePath);
-                this.spooledArchivePath = string.Empty;
+                return;
             }
 
-            base.Dispose(disposing);
+            this.disposalTokenSource.Cancel();
+            base.Dispose(true);
+            this.packageArchiveService.CleanupTempFile(this.spooledArchivePath);
+            this.spooledArchivePath = string.Empty;
+            this.disposalTokenSource.Dispose();
         }
 
         /// <summary>
-        /// Spools the archive to a temporary file, parses its tree hierarchy, and selects the default displayable file.
+        /// Spools the archive to a temporary file, parses its tree hierarchy, and loads the default displayable file preview.
         /// </summary>
         /// <param name="package">The package DTO.</param>
         /// <param name="owner">The owning scope DTO.</param>
@@ -192,6 +229,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         private async Task LoadArchiveAsync(IPackage package, IScope owner, IPackageVersion packageVersion, CancellationToken token)
         {
             this.IsLoading = true;
+            var archivePath = string.Empty;
 
             try
             {
@@ -199,12 +237,21 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 
                 if (spoolResult.IsError)
                 {
+                    token.ThrowIfCancellationRequested();
                     this.ErrorMessage = spoolResult.FirstError.Description;
                     return;
                 }
 
+                if (token.IsCancellationRequested)
+                {
+                    this.packageArchiveService.CleanupTempFile(spoolResult.Value);
+                    token.ThrowIfCancellationRequested();
+                }
+
                 this.spooledArchivePath = spoolResult.Value;
-                var treeResult = this.packageArchiveService.ReadArchiveTree(this.spooledArchivePath);
+                archivePath = this.spooledArchivePath;
+                var treeResult = await this.packageArchiveService.ReadArchiveTreeAsync(archivePath, token);
+                token.ThrowIfCancellationRequested();
 
                 if (treeResult.IsError)
                 {
@@ -214,7 +261,18 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 
                 this.TreeNodes = treeResult.Value.Nodes;
                 this.TotalFileCount = treeResult.Value.TotalFileCount;
-                this.SelectedNode = this.archiveFilePreviewService.FindDefaultDisplayableFile(this.TreeNodes);
+                var defaultFileNode = this.archiveFilePreviewService.FindDefaultDisplayableFile(this.TreeNodes);
+
+                if (defaultFileNode != null)
+                {
+                    await this.ReadAndApplyPreviewAsync(defaultFileNode, token);
+                    token.ThrowIfCancellationRequested();
+
+                    if (this.SelectedFilePreview != null)
+                    {
+                        this.SelectedNode = defaultFileNode;
+                    }
+                }
             }
             catch (OperationCanceledException exception)
             {
@@ -226,59 +284,118 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             catch (Exception exception)
             {
                 this.logger.LogError(exception, "Failed to initialize package archive browser for {Scope}/{Package} {Version}.", owner.ShortName, package.ShortName, packageVersion.GetVersion());
-                this.ErrorMessage = "Unable to load the package archive contents.";
+
+                if (!token.IsCancellationRequested)
+                {
+                    this.ErrorMessage = "Unable to load the package archive contents.";
+                }
             }
             finally
             {
-                this.IsLoading = false;
+                if (this.disposalToken.IsCancellationRequested)
+                {
+                    this.packageArchiveService.CleanupTempFile(archivePath);
+                }
+                else
+                {
+                    this.IsLoading = false;
+                }
             }
         }
 
         /// <summary>
-        /// Loads the preview model for the given file node.
+        /// Loads the preview model for the given file node while cancelling any superseded preview request.
         /// </summary>
         /// <param name="fileNode">The selected file <see cref="ArchiveTreeNode" />.</param>
+        /// <param name="token">The cancellation token triggered when selection changes.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous preview load.</returns>
-        private async Task LoadFilePreviewAsync(ArchiveTreeNode fileNode)
+        private async Task LoadFilePreviewAsync(ArchiveTreeNode fileNode, CancellationToken token)
         {
-            if (fileNode == null || fileNode.IsDirectory || string.IsNullOrWhiteSpace(this.spooledArchivePath))
+            if (this.disposalToken.IsCancellationRequested || string.IsNullOrWhiteSpace(this.spooledArchivePath))
             {
                 return;
             }
 
+            if (fileNode == null || fileNode.IsDirectory)
+            {
+                if (this.TreeNodes.Count > 0)
+                {
+                    this.IsLoading = false;
+                }
+
+                return;
+            }
+
+            if (string.Equals(this.SelectedFilePreview?.FullPath, fileNode.FullPath, StringComparison.Ordinal))
+            {
+                this.IsLoading = false;
+                return;
+            }
+
             this.IsLoading = true;
+            using var linkedTokenSource = CancellationTokenSource.CreateLinkedTokenSource(token, this.disposalToken);
 
             try
             {
-                var previewResult = await this.archiveFilePreviewService.ReadFilePreviewAsync(this.spooledArchivePath, fileNode.FullPath, MaximumFilePreviewSizeInBytes);
-
-                if (this.SelectedNode != fileNode)
+                await this.ReadAndApplyPreviewAsync(fileNode, linkedTokenSource.Token);
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested && this.SelectedNode == fileNode)
                 {
+                    this.IsLoading = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads the preview for <paramref name="fileNode" /> from the spooled archive and applies it to
+        /// <see cref="SelectedFilePreview" />.
+        /// </summary>
+        /// <param name="fileNode">The archive file node to preview.</param>
+        /// <param name="token">The cancellation token already linked to <see cref="disposalToken" />.</param>
+        /// <returns>A <see cref="Task" /> representing the asynchronous preview read.</returns>
+        private async Task ReadAndApplyPreviewAsync(ArchiveTreeNode fileNode, CancellationToken token)
+        {
+            var archivePath = this.spooledArchivePath;
+
+            try
+            {
+                var previewResult = await this.archiveFilePreviewService.ReadFilePreviewAsync(archivePath, fileNode.FullPath, MaximumFilePreviewSizeInBytes, token);
+                token.ThrowIfCancellationRequested();
+
+                if (previewResult.IsError)
+                {
+                    this.SelectedFilePreview = null;
+                    this.notificationService.AddNotification(previewResult.FirstError.Description, "Error", NotificationType.Error);
                     return;
                 }
 
-                if (!previewResult.IsError)
+                this.SelectedFilePreview = previewResult.Value;
+            }
+            catch (OperationCanceledException exception)
+            {
+                if (this.logger.IsEnabled(LogLevel.Debug))
                 {
-                    this.SelectedFilePreview = previewResult.Value;
-                    return;
+                    this.logger.LogDebug(exception, "File preview load cancelled for entry {EntryPath}.", fileNode.FullPath);
                 }
-
-                this.SelectedFilePreview = new ArchiveFilePreviewModel
-                {
-                    FileName = fileNode.Name,
-                    FullPath = fileNode.FullPath,
-                    SizeInBytes = fileNode.SizeInBytes,
-                    PreviewKind = ArchiveFilePreviewKind.Unsupported,
-                    UnsupportedReason = previewResult.FirstError.Description
-                };
             }
             catch (Exception exception)
             {
                 this.logger.LogError(exception, "Failed to load file preview for entry {EntryPath}.", fileNode.FullPath);
+
+                if (!token.IsCancellationRequested)
+                {
+                    this.SelectedFilePreview = null;
+                    this.notificationService.AddNotification("Unable to load the selected file preview.", "Error", NotificationType.Error);
+                }
             }
             finally
             {
-                this.IsLoading = false;
+                if (this.disposalToken.IsCancellationRequested)
+                {
+                    this.packageArchiveService.CleanupTempFile(archivePath);
+                }
             }
         }
     }
