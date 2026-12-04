@@ -46,7 +46,7 @@ namespace Mycelium.Forge.Tests.Extensions
                 Assert.That(whitespaceResult, Is.Null);
                 Assert.That(directoryResult, Is.Null);
                 Assert.That(slashNormalizedResult, Is.Not.Null);
-                Assert.That(slashNormalizedResult!.Name, Is.EqualTo("guide.md"));
+                Assert.That(slashNormalizedResult!.FullName, Is.EqualTo("docs\\guide.md"));
                 Assert.That(rootResult, Is.Not.Null);
                 Assert.That(rootResult!.FullName, Is.EqualTo("README.md"));
                 Assert.That(missingResult, Is.Null);
