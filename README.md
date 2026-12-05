@@ -40,6 +40,8 @@ on every release, as `ghcr.io/mycelium-cmbse/mycelium-forge`.
 
 To run Forge on your own server, without the source code, see [Deploying Mycelium Forge](docs/deployment.md).
 
+To cut a release, see [Releasing Mycelium Forge](docs/releasing.md).
+
 ## Solution layout
 
 project                                | Purpose
