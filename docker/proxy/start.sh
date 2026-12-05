@@ -17,6 +17,7 @@ nameserver=$(sed -n 's/^nameserver[[:space:]]*//p' /etc/resolv.conf | head -n 1)
 
 case "$nameserver" in
     *:*) nameserver="[$nameserver]" ;;
+    *) ;;
 esac
 
 echo "resolver $nameserver valid=10s;" > /tmp/forge/00-resolver.conf

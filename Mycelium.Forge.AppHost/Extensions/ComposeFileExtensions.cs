@@ -65,6 +65,16 @@ namespace Mycelium.Forge.AppHost.Extensions
         private const string ChallengeVolume = "forge-acme-challenge";
 
         /// <summary>
+        /// The path where the Let's Encrypt account and certificates are mounted.
+        /// </summary>
+        private const string LetsEncryptDirectory = "/etc/letsencrypt";
+
+        /// <summary>
+        /// The path where the HTTP-01 challenge files are mounted.
+        /// </summary>
+        private const string ChallengeDirectory = "/var/www/certbot";
+
+        /// <summary>
         /// The network every published service is attached to.
         /// </summary>
         private const string Network = "aspire";
@@ -108,7 +118,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// operator who already runs a reverse proxy on the host is not affected. None of them mounts the container
             /// runtime's socket. Variables used here have a default, because Compose resolves them even when the profile is
             /// inactive. The proxy and certbot keep a writable root file system, because Compose cannot place an embedded file
-            /// in a read-only container; they write only to <c>/tmp</c> and the two volumes.
+            /// in a read-only container; apart from the two volumes they only write to their own container's temporary
+            /// directory.
             /// </remarks>
             /// <param name="proxyDirectory">The absolute path of the directory holding the proxy configuration and scripts.</param>
             public void AddReverseProxy(string proxyDirectory)
@@ -122,7 +133,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                     Image = ProxyImage,
                     Profiles = [LetsEncryptProfile, OwnCertificateProfile],
                     User = "0:0",
-                    Entrypoint = ["chown", ProxyUser, "/etc/letsencrypt", "/var/www/certbot"],
+                    Entrypoint = ["chown", ProxyUser, LetsEncryptDirectory, ChallengeDirectory],
                     NetworkMode = "none",
                     ReadOnly = true,
                     CapDrop = ["ALL"],
@@ -130,8 +141,8 @@ namespace Mycelium.Forge.AppHost.Extensions
                     SecurityOpt = ["no-new-privileges:true"]
                 };
 
-                volumePermissions.AddVolume(NamedVolume(LetsEncryptVolume, "/etc/letsencrypt", false));
-                volumePermissions.AddVolume(NamedVolume(ChallengeVolume, "/var/www/certbot", false));
+                volumePermissions.AddVolume(NamedVolume(LetsEncryptVolume, LetsEncryptDirectory, false));
+                volumePermissions.AddVolume(NamedVolume(ChallengeVolume, ChallengeDirectory, false));
                 composeFile.AddService(volumePermissions);
 
                 var proxy = new Service
@@ -144,14 +155,13 @@ namespace Mycelium.Forge.AppHost.Extensions
                     Ports = ["${HTTP_PORT:-80}:8080", "${HTTPS_PORT:-443}:8443"],
                     Networks = [Network],
                     Restart = "unless-stopped",
-                    Tmpfs = ["/tmp"],
                     CapDrop = ["ALL"],
                     SecurityOpt = ["no-new-privileges:true"]
                 };
 
                 proxy.DependsOn[volumePermissions.Name] = new ServiceDependency { Condition = "service_completed_successfully" };
-                proxy.AddVolume(NamedVolume(LetsEncryptVolume, "/etc/letsencrypt", true));
-                proxy.AddVolume(NamedVolume(ChallengeVolume, "/var/www/certbot", true));
+                proxy.AddVolume(NamedVolume(LetsEncryptVolume, LetsEncryptDirectory, true));
+                proxy.AddVolume(NamedVolume(ChallengeVolume, ChallengeDirectory, true));
 
                 proxy.AddVolume(new Volume
                 {
@@ -177,7 +187,6 @@ namespace Mycelium.Forge.AppHost.Extensions
                     Entrypoint = ["/bin/sh", "/etc/forge/certbot.sh"],
                     Networks = [Network],
                     Restart = "unless-stopped",
-                    Tmpfs = ["/tmp"],
                     CapDrop = ["ALL"],
                     SecurityOpt = ["no-new-privileges:true"],
                     Environment = new Dictionary<string, string>
@@ -191,8 +200,8 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                 certbot.DependsOn[volumePermissions.Name] = new ServiceDependency { Condition = "service_completed_successfully" };
                 certbot.DependsOn[proxy.Name] = new ServiceDependency { Condition = "service_started" };
-                certbot.AddVolume(NamedVolume(LetsEncryptVolume, "/etc/letsencrypt", false));
-                certbot.AddVolume(NamedVolume(ChallengeVolume, "/var/www/certbot", false));
+                certbot.AddVolume(NamedVolume(LetsEncryptVolume, LetsEncryptDirectory, false));
+                certbot.AddVolume(NamedVolume(ChallengeVolume, ChallengeDirectory, false));
                 composeFile.EmbedFile(certbot, "proxy-certbot", Path.Combine(proxyDirectory, "certbot.sh"), "/etc/forge/certbot.sh");
                 composeFile.AddService(certbot);
             }

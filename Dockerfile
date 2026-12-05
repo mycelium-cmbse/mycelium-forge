@@ -54,13 +54,14 @@ WORKDIR /app
 # Npgsql (F-07, DD-18) probes for libgssapi_krb5 at startup to support GSSAPI authentication, which
 # this image otherwise lacks - harmless (password auth still works) but logs a scary-looking warning
 # on every start without it.
+#
+# ASP.NET Core keeps its data-protection keys in /home/app/.aspnet; they sign the sign-in cookie and
+# antiforgery tokens. The directory is created up front and owned by the image's non-root user so
+# that a volume mounted on it is writable, which keeps users signed in when the container is replaced.
 RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
-    && rm -rf /var/lib/apt/lists/*
-
-# ASP.NET Core keeps its data-protection keys here; they sign the sign-in cookie and antiforgery
-# tokens. The directory is created up front and owned by the image's non-root user so that a volume
-# mounted on it is writable, which keeps users signed in when the container is replaced.
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R "$APP_UID" /home/app/.aspnet
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/app/.aspnet/DataProtection-Keys \
+    && chown -R "$APP_UID" /home/app/.aspnet
 
 COPY --from=build /app/publish .
 
