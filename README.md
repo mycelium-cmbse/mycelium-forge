@@ -38,6 +38,10 @@ project                                                                         
 The container image is published to [GitHub Container Registry](https://github.com/mycelium-cmbse/mycelium-forge/pkgs/container/mycelium-forge)
 on every release, as `ghcr.io/mycelium-cmbse/mycelium-forge`.
 
+To run Forge on your own server, without the source code, see [Deploying Mycelium Forge](docs/deployment.md).
+
+To cut a release, see [Releasing Mycelium Forge](docs/releasing.md).
+
 ## Solution layout
 
 project                                | Purpose
