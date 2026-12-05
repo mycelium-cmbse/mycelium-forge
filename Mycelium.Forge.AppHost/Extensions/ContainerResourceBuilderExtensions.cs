@@ -101,7 +101,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                     keycloakPublicUrlParameter = builder.AddParameter("keycloak-public-url");
                     var forgePublicUrlParameter = builder.AddParameter("forge-public-url");
 
-                    container.WithArgs("start", "--import-realm")
+                    container.WithArgs("start", "--optimized", "--import-realm")
                         .WithEnvironment("KC_HOSTNAME", keycloakPublicUrlParameter)
                         .WithEnvironment("KC_HTTP_ENABLED", "true")
                         .WithEnvironment("KC_PROXY_HEADERS", "xforwarded")
@@ -124,13 +124,6 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                 return container.PublishAsDockerComposeService((_, service) =>
                 {
-                    service.Build = new Build
-                    {
-                        Context = "docker/keycloak",
-                        Dockerfile = "Dockerfile"
-                    };
-
-                    service.Image = null;
                     service.Restart = "unless-stopped";
                     service.Ports = ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"];
                     service.DependsOn[AppHostConstants.PostgresAuthentication].Condition = "service_healthy";
