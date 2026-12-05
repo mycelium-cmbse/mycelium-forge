@@ -62,8 +62,8 @@ EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 
 # Drop root for the running process. The aspnet base image ships a non-root "app" user and exposes
-# its UID as APP_UID; it is set after apt-get, which needs root. Port 8080 needs no privilege to bind
-# and the only runtime writes go to /tmp.
+# its UID as APP_UID; it is set after apt-get, which needs root. Port 8080 needs no privilege to bind.
+# Runtime writes go to /tmp (upload staging) and /home/app (ASP.NET Core data-protection keys).
 USER $APP_UID
 
 ENTRYPOINT ["dotnet", "Mycelium.Forge.dll"]
