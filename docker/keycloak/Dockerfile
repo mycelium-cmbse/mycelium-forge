@@ -8,7 +8,7 @@ RUN mvn -q -B dependency:go-offline
 COPY spi/src src
 RUN mvn -q -B package -DskipTests
 
-FROM quay.io/keycloak/keycloak:26.0@sha256:09a381c715ab0b111835b70f2905955274843a219c6f27efb348e4d9f4086858
+FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
 
 COPY --from=spi /build/target/forge-keycloak-spi.jar /opt/keycloak/providers/forge-keycloak-spi.jar
 COPY themes/forge /opt/keycloak/themes/forge
