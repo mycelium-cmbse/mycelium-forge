@@ -5,6 +5,11 @@ publishes everything, and publishes the GitHub release itself as its last step.
 
 ## Cut a release
 
+Two repository rulesets guard this: `main` only changes through an approved pull request with
+passing checks, and only administrators can create, move or delete `v*` tags. Administrators bypass
+both rules, so cutting a release takes an administrator: they bring `main` up to date with
+`development` (a fast-forward push) and push the tag.
+
 1. Make sure `main` holds what you want to release and its checks pass.
 2. Optionally, write the release notes first: on GitHub, draft a new release, type the new tag
    name (for example `v0.3.0`) without publishing, write the notes, and **save it as a draft**.
