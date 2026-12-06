@@ -128,9 +128,12 @@ namespace Mycelium.Forge.AppHost.Extensions
                     service.Ports = ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"];
                     service.DependsOn[AppHostConstants.PostgresAuthentication].Condition = "service_healthy";
 
+                    // Keycloak is ready when /health/ready answers 200. The body is not a reliable signal: while
+                    // Keycloak is still initialising it answers 503 with an overall DOWN status that lists
+                    // individual checks as UP, so a search for "UP" in the body passes too early.
                     service.Healthcheck = new Healthcheck
                     {
-                        Test = ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"],
+                        Test = ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"],
                         Interval = "10s",
                         Timeout = "5s",
                         Retries = 15,
