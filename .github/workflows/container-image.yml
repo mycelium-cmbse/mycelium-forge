@@ -1,39 +1,77 @@
 name: Container image
 
-# Builds the deployable with the invocation §15.1 fixes for every Starion product:
+# Builds the deployables with the invocation §15.1 fixes for every Starion product:
 #
-#     docker buildx build --sbom=true --provenance=true
+#     docker buildx build --sbom=true --provenance=mode=max
 #
 # --sbom=true satisfies SSS-CC-SUP-SBM; BuildKit scans the final stage and emits SPDX.
-# --provenance=true is above requirement and deliberately retained.
+# --provenance is above requirement and deliberately retained, at its most detailed level.
+#
+# Two images are built: Forge itself, and the Keycloak image that carries Forge's realm, theme and
+# username validator. They are released together under the same tag so they always match.
+#
+# Branches and pull requests: both images are built and scanned, and nothing is published.
+#
+# Releases: pushing a tag v<major>.<minor>.<patch> publishes the release. Running the workflow by
+# hand on such a tag does the same, for a release whose earlier run failed. In order:
+#
+#   1. both images are built, scanned, pushed, signed, and given signed provenance and SBOM
+#      attestations;
+#   2. the install files are generated and attested: docker-compose.yaml, install.sh and
+#      checksums.txt;
+#   3. the GitHub release is created as a draft, or a draft already prepared for the tag is used,
+#      every file is attached, the image digests are added to its notes, and it is published.
+#
+# Everything is attached before the release is published, so the repository can use immutable
+# releases. A consumer verifies an image with:
+#
+#     gh attestation verify oci://ghcr.io/<owner>/<image>:<tag> --owner <owner>
+#     cosign verify ghcr.io/<owner>/<image>:<tag> \
+#       --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+#       --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/container-image\.yml@refs/tags/v'
 #
 # Attestations are stored as separate OCI manifests referring to the image, so they travel with a
-# registry pull but are lost by `docker save`. Air-gapped sites take delivery as a tarball, so on a
-# release the SPDX document is additionally attached as a standalone release file. Without it
+# registry pull but are lost by `docker save`. Air-gapped sites take delivery as a tarball, so the
+# SPDX document is additionally attached to the release as a standalone file. Without it
 # SSS-CC-SUP-SBM is silently unmet for exactly the customers most likely to require it.
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened]
-  release:
-    types: [published]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A release run is never cancelled: it would leave a release half published.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
-  contents: write   # attach the SBOM to the release
-  packages: write   # push the image to GHCR
+  contents: read
 
 jobs:
+  # ---------- Branches and pull requests ----------
+
   image:
     name: Build image, SBOM and provenance
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: forge
+            context: .
+            title: mycelium-forge
+          - id: keycloak
+            context: docker/keycloak
+            title: mycelium-forge-keycloak
+
     env:
-      IMAGE: ghcr.io/${{ github.repository }}
+      CONTEXT: ${{ matrix.context }}
 
     steps:
       - name: Checkout repository
@@ -44,50 +82,328 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c  # v4.2.0
 
-      # Not a release: prove the image, the SBOM and the provenance all still build. The OCI
-      # exporter is used rather than type=docker because the docker exporter drops attestations.
-      - name: Build image
-        if: github.event_name != 'release'
+      - name: Build image for scanning
+        run: docker buildx build --tag "scan/${{ matrix.id }}:ci" --load "$CONTEXT"
+
+      # Reported only, so a newly published vulnerability does not block unrelated pull requests.
+      - name: Scan image for vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
+        with:
+          image: scan/${{ matrix.id }}:ci
+          fail-build: false
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      # Prove the image, the SBOM and the provenance all still build. The OCI exporter is used
+      # rather than type=docker because the docker exporter drops attestations.
+      - name: Build image, SBOM and provenance
         run: |
           docker buildx build \
             --sbom=true \
-            --provenance=true \
-            --tag "$IMAGE:ci" \
-            --output type=oci,dest=/tmp/mycelium-forge-oci.tar \
-            .
+            --provenance=mode=max \
+            --tag "${{ matrix.title }}:ci" \
+            --output "type=oci,dest=$RUNNER_TEMP/image-oci.tar" \
+            "$CONTEXT"
+
+  # ---------- Releases ----------
+
+  release-image:
+    name: Release image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write       # push the image to GHCR
+      id-token: write       # identity for keyless signing and attestations
+      attestations: write   # store the attestations
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: forge
+            image: ghcr.io/${{ github.repository }}
+            context: .
+            title: mycelium-forge
+          - id: keycloak
+            image: ghcr.io/${{ github.repository }}-keycloak
+            context: docker/keycloak
+            title: mycelium-forge-keycloak
+
+    env:
+      IMAGE: ${{ matrix.image }}
+      CONTEXT: ${{ matrix.context }}
+      TITLE: ${{ matrix.title }}
+      SOURCE: https://github.com/${{ github.repository }}
+      REVISION: ${{ github.sha }}
+      VERSION: ${{ github.ref_name }}
+      SBOM_FILE: ${{ matrix.title }}-${{ github.ref_name }}.spdx.json
+
+    steps:
+      - name: Check the version
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "A release tag looks like v1.2.3 or v1.2.3-rc.1; got '$VERSION'." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c  # v4.2.0
+
+      # The same labels go on both builds, so a pulled image can be traced back to its source. The
+      # values hold no spaces, because the list is passed to the build commands unquoted.
+      - name: Compose image labels
+        run: |
+          {
+            echo "LABELS<<EOF"
+            echo "--label org.opencontainers.image.title=$TITLE"
+            echo "--label org.opencontainers.image.source=$SOURCE"
+            echo "--label org.opencontainers.image.revision=$REVISION"
+            echo "--label org.opencontainers.image.version=$VERSION"
+            echo "--label org.opencontainers.image.licenses=Apache-2.0"
+            echo "--label org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      # Loaded into the local image store only, so it is scanned before anything is published.
+      - name: Build image for scanning
+        run: |
+          # shellcheck disable=SC2086
+          docker buildx build $LABELS --tag "scan/${{ matrix.id }}:ci" --load "$CONTEXT"
+
+      # A release stops here on a critical vulnerability that has a fix.
+      - name: Scan image for vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
+        with:
+          image: scan/${{ matrix.id }}:ci
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
 
       - name: Log in to GHCR
-        if: github.event_name == 'release'
         uses: docker/login-action@abd2ef45e78c5afb21d64d4ca52ee8550d9572c7  # v4.5.1
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # A pre-release (v1.2.3-rc.1) does not move the latest tag.
       - name: Build and push image
-        if: github.event_name == 'release'
+        id: push
         run: |
+          tags=(--tag "$IMAGE:$VERSION")
+          [[ "$VERSION" == *-* ]] || tags+=(--tag "$IMAGE:latest")
+
+          # shellcheck disable=SC2086
           docker buildx build \
             --sbom=true \
-            --provenance=true \
-            --tag "$IMAGE:${{ github.event.release.tag_name }}" \
-            --tag "$IMAGE:latest" \
+            --provenance=mode=max \
+            $LABELS \
+            --annotation "index:org.opencontainers.image.source=$SOURCE" \
+            --annotation "index:org.opencontainers.image.revision=$REVISION" \
+            --annotation "index:org.opencontainers.image.version=$VERSION" \
+            "${tags[@]}" \
+            --metadata-file "$RUNNER_TEMP/metadata.json" \
             --push \
-            .
+            "$CONTEXT"
+
+          digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/metadata.json")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Pushed $IMAGE@$digest"
+
+      # Everything below refers to the image by digest, never by tag: a tag can be moved.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ${{ matrix.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
       # docker save does not carry the attestation, so the SPDX document is pulled back out of the
       # registry and published as a file the customer can hand to procurement.
       - name: Extract the SBOM
-        if: github.event_name == 'release'
         run: |
-          docker buildx imagetools inspect "$IMAGE:${{ github.event.release.tag_name }}" \
+          mkdir -p "$RUNNER_TEMP/release"
+          docker buildx imagetools inspect "$IMAGE@${{ steps.push.outputs.digest }}" \
             --format '{{ json .SBOM.SPDX }}' \
-            > "mycelium-forge-${{ github.event.release.tag_name }}.spdx.json"
+            > "$RUNNER_TEMP/release/$SBOM_FILE"
+          echo "$IMAGE:$VERSION ${{ steps.push.outputs.digest }}" > "$RUNNER_TEMP/release/digest-${{ matrix.id }}.txt"
 
-      - name: Attach the SBOM to the release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228  # v3.0.2
+      - name: Attest the SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e  # v4.1.0
         with:
-          files: mycelium-forge-${{ github.event.release.tag_name }}.spdx.json
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          subject-name: ${{ matrix.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/release/${{ env.SBOM_FILE }}
+          push-to-registry: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      # Keyless: the signature is bound to this workflow's identity, so there is no key to keep.
+      - name: Sign the image
+        run: cosign sign --yes "$IMAGE@${{ steps.push.outputs.digest }}"
+
+      - name: Keep the SBOM and digest for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-image-${{ matrix.id }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  release-install-files:
+    name: Release install files
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write       # identity for the attestation
+      attestations: write   # store the attestation
+
+    env:
+      VERSION: ${{ github.ref_name }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: '10.0.x'
+
+      # The Aspire CLI version follows the AppHost SDK version, so the two cannot drift apart.
+      - name: Install the Aspire CLI
+        run: |
+          version=$(sed -n 's|.*Aspire\.AppHost\.Sdk/\([0-9.]*\)".*|\1|p' Mycelium.Forge.AppHost/Mycelium.Forge.AppHost.csproj)
+          test -n "$version"
+          dotnet tool install --global Aspire.Cli --version "$version"
+
+      - name: Generate the Docker Compose file
+        working-directory: Mycelium.Forge.AppHost
+        run: aspire publish --output-path "$RUNNER_TEMP/publish" --non-interactive
+
+      - name: Assemble the install files
+        run: |
+          mkdir install-files
+          cp "$RUNNER_TEMP/publish/docker-compose.yaml" install-files/docker-compose.yaml
+          sed "s/__FORGE_VERSION__/$VERSION/" deploy/install.sh > install-files/install.sh
+
+          # The compose file must stand on its own: no image built from source, no file mounted
+          # from the repository.
+          if grep -n -E '^\s+build:|source: "\./docker' install-files/docker-compose.yaml; then
+            echo "docker-compose.yaml still depends on files from the repository" >&2
+            exit 1
+          fi
+
+          bash -n install-files/install.sh
+          (cd install-files && sha256sum docker-compose.yaml install.sh > checksums.txt)
+          cat install-files/checksums.txt
+
+      - name: Attest the install files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: install-files/*
+
+      - name: Keep the install files for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-install-files
+          path: install-files/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [release-image, release-install-files]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write       # create, fill and publish the release
+
+    env:
+      VERSION: ${{ github.ref_name }}
+      REPOSITORY: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Collect the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+
+      # A draft prepared by hand for this tag keeps its title and notes; otherwise a draft with
+      # generated notes is created. A published release cannot be filled any more.
+      - name: Create or find the draft release
+        run: |
+          release=$(gh api --paginate "repos/$REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$VERSION\") | {id, draft}" | head -n 1)
+
+          if [[ -z "$release" ]]; then
+            gh release create "$VERSION" --repo "$REPOSITORY" --verify-tag --draft \
+              --title "$VERSION" --generate-notes
+          elif [[ "$(jq -r .draft <<< "$release")" != true ]]; then
+            echo "Release $VERSION is already published and cannot be changed." >&2
+            exit 1
+          else
+            echo "Using the draft release prepared for $VERSION."
+          fi
+
+      - name: Attach the release files
+        run: |
+          gh release upload "$VERSION" --repo "$REPOSITORY" --clobber \
+            release/*.spdx.json release/docker-compose.yaml release/install.sh release/checksums.txt
+
+      # The digests let a consumer deploy and verify exactly what this release built.
+      - name: Add the image digests to the release notes
+        run: |
+          gh release view "$VERSION" --repo "$REPOSITORY" --json body --jq .body > notes.md
+
+          if ! grep -q '^## Container images$' notes.md; then
+            {
+              echo
+              echo "## Container images"
+              echo
+              echo "| Image | Digest |"
+              echo "|---|---|"
+              for file in release/digest-forge.txt release/digest-keycloak.txt; do
+                read -r image digest < "$file"
+                echo "| \`$image\` | \`$digest\` |"
+              done
+              echo
+              echo "Verify that an image was built by this repository:"
+              echo
+              echo '```'
+              for file in release/digest-forge.txt release/digest-keycloak.txt; do
+                read -r image _ < "$file"
+                echo "gh attestation verify oci://$image --owner $OWNER"
+              done
+              echo '```'
+              echo
+              echo "To install, see [Deploying Mycelium Forge](https://github.com/$REPOSITORY/blob/$VERSION/docs/deployment.md)."
+            } >> notes.md
+
+            gh release edit "$VERSION" --repo "$REPOSITORY" --notes-file notes.md
+          fi
+
+      # Last, so that an immutable release is complete when it becomes immutable. A pre-release
+      # tag (v1.2.3-rc.1) is published as a pre-release and does not become the latest release.
+      - name: Publish the release
+        run: |
+          if [[ "$VERSION" == *-* ]]; then
+            gh release edit "$VERSION" --repo "$REPOSITORY" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$VERSION" --repo "$REPOSITORY" --draft=false --latest
+          fi

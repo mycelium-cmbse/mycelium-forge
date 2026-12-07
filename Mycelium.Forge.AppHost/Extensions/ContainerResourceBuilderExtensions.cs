@@ -101,7 +101,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                     keycloakPublicUrlParameter = builder.AddParameter("keycloak-public-url");
                     var forgePublicUrlParameter = builder.AddParameter("forge-public-url");
 
-                    container.WithArgs("start", "--import-realm")
+                    container.WithArgs("start", "--optimized", "--import-realm")
                         .WithEnvironment("KC_HOSTNAME", keycloakPublicUrlParameter)
                         .WithEnvironment("KC_HTTP_ENABLED", "true")
                         .WithEnvironment("KC_PROXY_HEADERS", "xforwarded")
@@ -124,20 +124,16 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                 return container.PublishAsDockerComposeService((_, service) =>
                 {
-                    service.Build = new Build
-                    {
-                        Context = "docker/keycloak",
-                        Dockerfile = "Dockerfile"
-                    };
-
-                    service.Image = null;
                     service.Restart = "unless-stopped";
                     service.Ports = ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"];
                     service.DependsOn[AppHostConstants.PostgresAuthentication].Condition = "service_healthy";
 
+                    // Keycloak is ready when /health/ready answers 200. The body is not a reliable signal: while
+                    // Keycloak is still initialising it answers 503 with an overall DOWN status that lists
+                    // individual checks as UP, so a search for "UP" in the body passes too early.
                     service.Healthcheck = new Healthcheck
                     {
-                        Test = ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"],
+                        Test = ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"],
                         Interval = "10s",
                         Timeout = "5s",
                         Retries = 15,

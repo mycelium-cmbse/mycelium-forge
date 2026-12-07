@@ -1,0 +1,18 @@
+version: 2
+
+updates:
+  # Base images are pinned by digest; this keeps the digests current.
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /docker/keycloak
+    target-branch: development
+    schedule:
+      interval: weekly
+
+  # Workflow actions are pinned to a commit; this keeps the commits current.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: development
+    schedule:
+      interval: weekly

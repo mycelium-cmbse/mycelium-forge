@@ -1,5 +1,7 @@
 # ---------- Build stage ----------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Base images are pinned by digest so the same commit always builds from the same inputs; the tag
+# is kept for readability. Dependabot proposes the digest updates.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
 
 WORKDIR /src
 
@@ -45,15 +47,21 @@ RUN test -s /app/publish/wwwroot/_framework/blazor.web.js \
 
 
 # ---------- Runtime stage ----------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5 AS final
 
 WORKDIR /app
 
 # Npgsql (F-07, DD-18) probes for libgssapi_krb5 at startup to support GSSAPI authentication, which
 # this image otherwise lacks - harmless (password auth still works) but logs a scary-looking warning
 # on every start without it.
+#
+# ASP.NET Core keeps its data-protection keys in /home/app/.aspnet; they sign the sign-in cookie and
+# antiforgery tokens. The directory is created up front and owned by the image's non-root user so
+# that a volume mounted on it is writable, which keeps users signed in when the container is replaced.
 RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/app/.aspnet/DataProtection-Keys \
+    && chown -R "$APP_UID" /home/app/.aspnet
 
 COPY --from=build /app/publish .
 
