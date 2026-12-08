@@ -32,6 +32,11 @@ namespace Mycelium.Forge.Services
         public const string SyncFailedErrorCode = "Keycloak.SyncFailed";
 
         /// <summary>
+        /// The endpoint template used when logging failures for single-user Keycloak requests.
+        /// </summary>
+        private const string UserByIdEndpoint = "users/{id}";
+
+        /// <summary>
         /// The injected <see cref="HttpClient" /> used to communicate with Keycloak.
         /// </summary>
         private readonly HttpClient httpClient;
@@ -84,7 +89,7 @@ namespace Mycelium.Forge.Services
             {
                 var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
                 using var getResponse = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
-                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, "users/{id}");
+                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, UserByIdEndpoint);
 
                 if (getStatusResult.IsError)
                 {
@@ -105,8 +110,39 @@ namespace Mycelium.Forge.Services
                 using var content = JsonContent.Create(user);
                 using var putResponse = await this.SendAuthenticatedAsync(HttpMethod.Put, requestUri, accessToken, content, cancellationToken);
 
-                return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, "users/{id}");
+                return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, UserByIdEndpoint);
             }, "update Keycloak user", cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously checks whether a Keycloak user with the specified identifier exists in the configured realm.
+        /// </summary>
+        /// <param name="userId">The unique identifier of the Keycloak user.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{TValue}" /> containing <see langword="true" /> if the user exists,
+        /// <see langword="false" /> if not found, or an error if the request failed.
+        /// </returns>
+        public Task<ErrorOr<bool>> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            return this.ExecuteAdminOperationAsync<bool>(async accessToken =>
+            {
+                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+                using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
+
+                if (response.StatusCode == HttpStatusCode.OK)
+                {
+                    return true;
+                }
+
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return false;
+                }
+
+                var statusResult = this.EnsureSuccessStatus(response, HttpMethod.Get, UserByIdEndpoint);
+                return statusResult.Errors;
+            }, "check Keycloak user existence", cancellationToken);
         }
 
         /// <summary>
@@ -145,15 +181,19 @@ namespace Mycelium.Forge.Services
         /// Asynchronously imports a collection of user representations into the configured Keycloak realm using partial import.
         /// </summary>
         /// <param name="users">The user representation payloads to import.</param>
+        /// <param name="overwriteExisting">
+        /// <see langword="true" /> to overwrite existing users (<c>OVERWRITE</c>); <see langword="false" /> to skip them
+        /// (<c>SKIP</c>).
+        /// </param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the import succeeded.</returns>
-        public Task<ErrorOr<Success>> PartialImportUsersAsync(IEnumerable<object> users, CancellationToken cancellationToken = default)
+        public Task<ErrorOr<Success>> PartialImportUsersAsync(IEnumerable<object> users, bool overwriteExisting, CancellationToken cancellationToken = default)
         {
             return this.ExecuteAdminOperationAsync(async accessToken =>
             {
                 var payload = new
                 {
-                    ifResourceExists = "OVERWRITE",
+                    ifResourceExists = overwriteExisting ? "OVERWRITE" : "SKIP",
                     users
                 };
 
@@ -195,13 +235,27 @@ namespace Mycelium.Forge.Services
 
         /// <summary>
         /// Acquires an administrator access token, runs the supplied Keycloak operation, and translates failures into
-        /// <see cref="ErrorOr{TValue}" /> errors.
+        /// <see cref="ErrorOr{Success}" /> errors.
         /// </summary>
         /// <param name="operation">The operation to execute with the acquired bearer token.</param>
         /// <param name="operationDescription">A short description of the operation for error logging.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> containing the operation result or an error.</returns>
-        private async Task<ErrorOr<Success>> ExecuteAdminOperationAsync(Func<string, Task<ErrorOr<Success>>> operation, string operationDescription, CancellationToken cancellationToken)
+        private Task<ErrorOr<Success>> ExecuteAdminOperationAsync(Func<string, Task<ErrorOr<Success>>> operation, string operationDescription, CancellationToken cancellationToken)
+        {
+            return this.ExecuteAdminOperationAsync<Success>(operation, operationDescription, cancellationToken);
+        }
+
+        /// <summary>
+        /// Acquires an administrator access token, runs the supplied Keycloak operation, and translates failures into
+        /// <see cref="ErrorOr{TValue}" /> errors.
+        /// </summary>
+        /// <typeparam name="TResult">The result value type returned by the operation.</typeparam>
+        /// <param name="operation">The operation to execute with the acquired bearer token.</param>
+        /// <param name="operationDescription">A short description of the operation for error logging.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the operation result or an error.</returns>
+        private async Task<ErrorOr<TResult>> ExecuteAdminOperationAsync<TResult>(Func<string, Task<ErrorOr<TResult>>> operation, string operationDescription, CancellationToken cancellationToken)
         {
             var sanitizedDescription = operationDescription.SanitizeForLog();
 
@@ -251,7 +305,7 @@ namespace Mycelium.Forge.Services
             var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
             using var response = await this.SendAuthenticatedAsync(HttpMethod.Delete, requestUri, accessToken, null, cancellationToken);
 
-            return this.EnsureSuccessStatus(response, HttpMethod.Delete, "users/{id}");
+            return this.EnsureSuccessStatus(response, HttpMethod.Delete, UserByIdEndpoint);
         }
 
         /// <summary>

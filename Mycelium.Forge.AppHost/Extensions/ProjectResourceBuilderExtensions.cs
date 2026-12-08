@@ -71,7 +71,38 @@ namespace Mycelium.Forge.AppHost.Extensions
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production");
                 }
 
-                return project.PublishAsDockerComposeService((_, service) => { service.DependsOn[AppHostConstants.Postgres].Condition = "service_healthy"; });
+                return project.PublishAsDockerComposeService((_, service) => { service.DependsOn[AppHostConstants.Postgres].Condition = ServiceConditionConstants.ServiceHealthy; });
+            }
+
+            /// <summary>
+            /// Configures the baseline seeder service for Docker Compose publishing.
+            /// </summary>
+            /// <param name="builder">The distributed application builder.</param>
+            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
+            public IResourceBuilder<ProjectResource> WithSeederPublishConfiguration(IDistributedApplicationBuilder builder)
+            {
+                if (builder.ExecutionContext.IsPublishMode)
+                {
+                    project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production");
+                }
+
+                return project.PublishAsDockerComposeService((_, service) =>
+                {
+                    service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
+                    {
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
+                    };
+
+                    service.DependsOn[AppHostConstants.Postgres] = new ServiceDependency
+                    {
+                        Condition = ServiceConditionConstants.ServiceHealthy
+                    };
+
+                    service.DependsOn[AppHostConstants.Keycloak] = new ServiceDependency
+                    {
+                        Condition = ServiceConditionConstants.ServiceHealthy
+                    };
+                });
             }
 
             /// <summary>
@@ -114,7 +145,8 @@ namespace Mycelium.Forge.AppHost.Extensions
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
                         .WithEnvironment("Authentication__Authority", $"{keycloakPublicUrlParameter}/realms/forge")
                         .WithEnvironment("Authentication__MetadataAddress", $"http://{AppHostConstants.Keycloak}:8080/realms/forge/.well-known/openid-configuration")
-                        .WaitForCompletion(migrator);
+                        .WaitForCompletion(migrator)
+                        .WaitForCompletion(seeder);
                 }
                 else
                 {
@@ -129,11 +161,16 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
                     {
-                        Condition = "service_completed_successfully"
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
                     };
 
-                    service.DependsOn[AppHostConstants.Garage].Condition = "service_healthy";
-                    service.DependsOn[AppHostConstants.Keycloak].Condition = "service_healthy";
+                    service.DependsOn[AppHostConstants.Seeder] = new ServiceDependency
+                    {
+                        Condition = ServiceConditionConstants.ServiceCompletedSuccessfully
+                    };
+
+                    service.DependsOn[AppHostConstants.Garage].Condition = ServiceConditionConstants.ServiceHealthy;
+                    service.DependsOn[AppHostConstants.Keycloak].Condition = ServiceConditionConstants.ServiceHealthy;
                 });
             }
         }

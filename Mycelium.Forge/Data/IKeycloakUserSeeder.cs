@@ -10,13 +10,13 @@
 namespace Mycelium.Forge.Data
 {
     /// <summary>
-    /// Defines the seeding of the development users into Forge's Keycloak.
+    /// Defines the seeding of baseline and development users into Forge's Keycloak.
     /// </summary>
     public interface IKeycloakUserSeeder
     {
         /// <summary>
-        /// Asynchronously creates one Keycloak user per seeded account, with the account identifier as user identifier and
-        /// the account roles as realm roles. Existing users are replaced.
+        /// Asynchronously seeds the baseline bootstrap administrator user into Keycloak idempotently without removing
+        /// existing users.
         /// </summary>
         /// <param name="cancellationToken">The cancellation token to abort the seeding operation.</param>
         /// <returns>
@@ -24,5 +24,16 @@ namespace Mycelium.Forge.Data
         /// successfully; otherwise <see langword="false" />.
         /// </returns>
         Task<bool> SeedAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Asynchronously replaces all Keycloak users with the development sample accounts, assigning their configured realm
+        /// roles.
+        /// </summary>
+        /// <param name="cancellationToken">The cancellation token to abort the seeding operation.</param>
+        /// <returns>
+        /// A task representing the asynchronous operation, resolving to <see langword="true" /> if seeding completed
+        /// successfully; otherwise <see langword="false" />.
+        /// </returns>
+        Task<bool> SeedDevAsync(CancellationToken cancellationToken = default);
     }
 }

@@ -13,7 +13,7 @@ namespace Mycelium.Forge.Data
     using Mycelium.Forge.Serializer.Json;
 
     /// <summary>
-    /// Provides centralized development seed data entities loaded from disk for database persistence.
+    /// Provides centralized baseline and development seed data entities loaded from disk for database persistence.
     /// </summary>
     public static class SeedData
     {
@@ -170,6 +170,100 @@ namespace Mycelium.Forge.Data
         /// Gets the master list of API keys.
         /// </summary>
         public static IReadOnlyList<APIKey> ApiKeys { get; }
+
+        /// <summary>
+        /// Creates a system <see cref="UserContext" /> with installation administrator permissions for database and Keycloak
+        /// seeding operations.
+        /// </summary>
+        /// <returns>A configured <see cref="UserContext" /> instance.</returns>
+        public static UserContext CreateSystemUserContext()
+        {
+            return new UserContext
+            {
+                AccountId = Guid.Empty,
+                Username = "system",
+                CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline bootstrap administrator <see cref="Account" /> owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <param name="options">The bootstrap administrator configuration options.</param>
+        /// <returns>A configured baseline <see cref="Account" /> entity.</returns>
+        public static Account CreateBaselineAccount(Guid forgeId, BootstrapAdminOptions options)
+        {
+            return new Account
+            {
+                Id = Guid.NewGuid(),
+                Owner = forgeId,
+                Name = options.Name,
+                ShortName = options.ShortName,
+                Email = options.Email,
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline root <see cref="Common.Forge" /> entity associated with the specified bootstrap administrator.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier to assign to the <see cref="Common.Forge" />.</param>
+        /// <param name="adminAccountId">The unique identifier of the initial administrator <see cref="Account" />.</param>
+        /// <returns>A configured baseline <see cref="Common.Forge" /> entity.</returns>
+        public static Forge CreateBaselineForge(Guid forgeId, Guid adminAccountId)
+        {
+            return new Forge
+            {
+                Id = forgeId,
+                Name = "Mycelium Forge",
+                ShortName = "forge",
+                Description = "The central package registry and distribution platform for MBSE model libraries.",
+                Administrator = [adminAccountId],
+                Account = [adminAccountId]
+            };
+        }
+
+        /// <summary>
+        /// Creates the baseline ISO 3166-1 <see cref="Country" /> reference entities owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <returns>A read-only list of configured <see cref="Country" /> entities.</returns>
+        public static IReadOnlyList<Country> CreateCountries(Guid forgeId)
+        {
+            return
+            [
+                .. Countries.Select(country => new Country
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Alpha2Code = country.Alpha2Code,
+                    Alpha3Code = country.Alpha3Code,
+                    NumericCode = country.NumericCode,
+                    Name = country.Name
+                })
+            ];
+        }
+
+        /// <summary>
+        /// Creates the baseline <see cref="PackageType" /> reference entities owned by the specified Forge instance.
+        /// </summary>
+        /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>
+        /// <returns>A read-only list of configured <see cref="PackageType" /> entities.</returns>
+        public static IReadOnlyList<PackageType> CreatePackageTypes(Guid forgeId)
+        {
+            return
+            [
+                .. PackageTypes.Select(packageType => new PackageType
+                {
+                    Id = Guid.NewGuid(),
+                    Owner = forgeId,
+                    Name = packageType.Name,
+                    Description = packageType.Description
+                })
+            ];
+        }
 
         /// <summary>
         /// Loads and deserializes seed entities from the specified JSON file path.
