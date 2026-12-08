@@ -141,24 +141,6 @@ namespace Mycelium.Forge.Data
         /// <param name="artifactStore">The optional artifact storage service for seed archive blobs.</param>
         public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, IArtifactStore artifactStore = null)
         {
-            ArgumentNullException.ThrowIfNull(forgeService);
-            ArgumentNullException.ThrowIfNull(countryService);
-            ArgumentNullException.ThrowIfNull(packageTypeService);
-            ArgumentNullException.ThrowIfNull(licenseService);
-            ArgumentNullException.ThrowIfNull(accountService);
-            ArgumentNullException.ThrowIfNull(organizationService);
-            ArgumentNullException.ThrowIfNull(organizationInvitationService);
-            ArgumentNullException.ThrowIfNull(packageService);
-            ArgumentNullException.ThrowIfNull(packageVersionService);
-            ArgumentNullException.ThrowIfNull(packageInvitationService);
-            ArgumentNullException.ThrowIfNull(apiKeyService);
-            ArgumentNullException.ThrowIfNull(databaseConfig);
-            ArgumentNullException.ThrowIfNull(logger);
-            ArgumentNullException.ThrowIfNull(databaseMigrator);
-            ArgumentNullException.ThrowIfNull(databaseSource);
-            ArgumentNullException.ThrowIfNull(bootstrapAdminOptions);
-            ArgumentNullException.ThrowIfNull(seedDataProvider);
-
             this.forgeService = forgeService;
             this.countryService = countryService;
             this.packageTypeService = packageTypeService;
@@ -223,7 +205,21 @@ namespace Mycelium.Forge.Data
             {
                 var seedData = this.seedDataProvider.GetDevSeedData();
 
-                if (!await this.ResetDatabaseAsync(cancellationToken) || !await this.SeedArtifactAsync(cancellationToken))
+                if (this.artifactStore == null)
+                {
+                    this.logger.LogError("Artifact store is not configured.");
+                    return false;
+                }
+
+                var artifactFilePath = this.seedDataProvider.GetArtifactFilePath();
+
+                if (!File.Exists(artifactFilePath))
+                {
+                    this.logger.LogError("Seed artifact file was not found at '{ArtifactFilePath}'.", artifactFilePath);
+                    return false;
+                }
+
+                if (!await this.ResetDatabaseAsync(cancellationToken) || !await this.SeedArtifactAsync(artifactFilePath, cancellationToken))
                 {
                     return false;
                 }
@@ -409,27 +405,14 @@ namespace Mycelium.Forge.Data
         /// <summary>
         /// Uploads the configured seed archive from disk to object storage when not already present.
         /// </summary>
+        /// <param name="artifactFilePath">The resolved path on disk to the seed artifact archive.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>
         /// A task resolving to <see langword="true" /> if the seed artifact was stored successfully; otherwise
         /// <see langword="false" />.
         /// </returns>
-        private async Task<bool> SeedArtifactAsync(CancellationToken cancellationToken)
+        private async Task<bool> SeedArtifactAsync(string artifactFilePath, CancellationToken cancellationToken)
         {
-            if (this.artifactStore == null)
-            {
-                this.logger.LogError("Artifact store is not configured.");
-                return false;
-            }
-
-            var artifactFilePath = this.seedDataProvider.GetArtifactFilePath();
-
-            if (!File.Exists(artifactFilePath))
-            {
-                this.logger.LogError("Seed artifact file was not found at '{ArtifactFilePath}'.", artifactFilePath);
-                return false;
-            }
-
             await using var artifactStream = File.OpenRead(artifactFilePath);
             var result = await this.artifactStore.StoreArtifactAsync(artifactStream, "application/zip", cancellationToken);
 

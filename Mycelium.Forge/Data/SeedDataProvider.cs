@@ -83,19 +83,46 @@ namespace Mycelium.Forge.Data
         /// <returns>The resolved seed artifact file path.</returns>
         public string GetArtifactFilePath()
         {
-            var devFilePath = this.ResolveDevFilePath();
-            return Path.Combine(Path.GetDirectoryName(devFilePath) ?? AppContext.BaseDirectory, "seed_model.kpar");
+            return ResolveFilePath(this.options.ArtifactFilePath, "seed_model.kpar");
+        }
+
+        /// <summary>
+        /// Verifies that every role mapping refers to a seeded account and that every seeded account has a role mapping.
+        /// </summary>
+        /// <param name="accounts">The seeded accounts.</param>
+        /// <param name="accountRoles">The account-to-role mappings.</param>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when a mapping refers to an unknown account or an account has no
+        /// mapping.
+        /// </exception>
+        private static void ValidateAccountRoles(List<Account> accounts, Dictionary<Guid, IReadOnlyList<RoleKind>> accountRoles)
+        {
+            var unknownAccountId = accountRoles.Keys.FirstOrDefault(accountId => accounts.TrueForAll(account => account.Id != accountId));
+
+            if (unknownAccountId != Guid.Empty)
+            {
+                throw new InvalidOperationException($"Seed roles refer to account '{unknownAccountId}', which is not defined in the development seed data.");
+            }
+
+            var unmappedAccount = accounts.Find(account => !accountRoles.ContainsKey(account.Id));
+
+            if (unmappedAccount != null)
+            {
+                throw new InvalidOperationException($"Account '{unmappedAccount.ShortName}' ({unmappedAccount.Id}) has no entry in the seed roles.");
+            }
         }
 
         /// <summary>
         /// Resolves a configured path against the current working directory when present, otherwise relative to
-        /// <see cref="AppContext.BaseDirectory" />, when not already rooted.
+        /// <see cref="AppContext.BaseDirectory" />, when not already rooted. Falls back to the default seed resources
+        /// location when no path is configured.
         /// </summary>
-        /// <param name="path">The configured file path.</param>
+        /// <param name="configuredPath">The configured file path.</param>
+        /// <param name="defaultFileName">The default seed resource file name.</param>
         /// <returns>The resolved absolute file path.</returns>
-        private static string ResolvePath(string path)
+        private static string ResolveFilePath(string configuredPath, string defaultFileName)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            var path = string.IsNullOrWhiteSpace(configuredPath) ? Path.Combine("Data", "Resources", defaultFileName) : configuredPath;
 
             if (Path.IsPathRooted(path))
             {
@@ -124,38 +151,12 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Resolves the configured reference seed data JSON file path, falling back to the default path when unset.
-        /// </summary>
-        /// <returns>The resolved reference seed data JSON file path.</returns>
-        private string ResolveReferenceFilePath()
-        {
-            var configuredPath = string.IsNullOrWhiteSpace(this.options.ReferenceFilePath)
-                ? Path.Combine("Data", "Resources", "seed-reference.json")
-                : this.options.ReferenceFilePath;
-
-            return ResolvePath(configuredPath);
-        }
-
-        /// <summary>
-        /// Resolves the configured development seed data JSON file path, falling back to the default path when unset.
-        /// </summary>
-        /// <returns>The resolved development seed data JSON file path.</returns>
-        private string ResolveDevFilePath()
-        {
-            var configuredPath = string.IsNullOrWhiteSpace(this.options.DevFilePath)
-                ? Path.Combine("Data", "Resources", "seed-dev.json")
-                : this.options.DevFilePath;
-
-            return ResolvePath(configuredPath);
-        }
-
-        /// <summary>
         /// Loads and constructs the reference <see cref="SeedData" /> instance from disk.
         /// </summary>
         /// <returns>The populated reference <see cref="SeedData" /> instance.</returns>
         private SeedData LoadReferenceData()
         {
-            var referenceFilePath = this.ResolveReferenceFilePath();
+            var referenceFilePath = ResolveFilePath(this.options.ReferenceFilePath, "seed-reference.json");
 
             if (!File.Exists(referenceFilePath))
             {
@@ -180,7 +181,7 @@ namespace Mycelium.Forge.Data
         private SeedData LoadDevSeedData()
         {
             var referenceSeedData = this.GetReferenceData();
-            var devFilePath = this.ResolveDevFilePath();
+            var devFilePath = ResolveFilePath(this.options.DevFilePath, "seed-dev.json");
 
             if (!File.Exists(devFilePath))
             {
@@ -216,8 +217,9 @@ namespace Mycelium.Forge.Data
                 clonedPackageTypes.Add(cloned);
             }
 
-            var rolesFilePath = Path.Combine(Path.GetDirectoryName(devFilePath) ?? AppContext.BaseDirectory, "seed-roles.json");
-            var accountRoles = LoadRoles(rolesFilePath);
+            var accounts = things.OfType<Account>().ToList();
+            var accountRoles = LoadRoles(ResolveFilePath(this.options.RolesFilePath, "seed-roles.json"));
+            ValidateAccountRoles(accounts, accountRoles);
 
             return new SeedData
             {
@@ -225,7 +227,7 @@ namespace Mycelium.Forge.Data
                 Countries = clonedCountries,
                 PackageTypes = clonedPackageTypes,
                 Licenses = referenceSeedData.Licenses,
-                Accounts = [.. things.OfType<Account>()],
+                Accounts = accounts,
                 AccountRoles = accountRoles,
                 Organizations = [.. things.OfType<Organization>()],
                 OrganizationInvitations = [.. things.OfType<OrganizationInvitation>()],

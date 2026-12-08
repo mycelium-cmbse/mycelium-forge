@@ -29,5 +29,15 @@ namespace Mycelium.Forge.Common
         /// Gets or sets the path to the development seed data JSON file.
         /// </summary>
         public string DevFilePath { get; set; } = Path.Combine("Data", "Resources", "seed-dev.json");
+
+        /// <summary>
+        /// Gets or sets the path to the development account role mappings JSON file.
+        /// </summary>
+        public string RolesFilePath { get; set; } = Path.Combine("Data", "Resources", "seed-roles.json");
+
+        /// <summary>
+        /// Gets or sets the path to the development seed artifact archive file.
+        /// </summary>
+        public string ArtifactFilePath { get; set; } = Path.Combine("Data", "Resources", "seed_model.kpar");
     }
 }

@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="SeedDataProviderTestFixture.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -144,10 +144,10 @@ namespace Mycelium.Forge.Tests.Data
             WriteSeedFile(validDevPath, devThings);
 
             var companionRolesPath = Path.Combine(validDirectory, "seed-roles.json");
-            var rolesJson = JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.InstallationAdministrator), nameof(RoleKind.Account)] } });
+            var rolesJson = JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.InstallationAdministrator), nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] } });
             File.WriteAllText(companionRolesPath, rolesJson);
 
-            var provider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath }));
+            var provider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = companionRolesPath }));
             var referenceData = provider.GetReferenceData();
             var firstDevSeedData = provider.GetDevSeedData();
             var secondDevSeedData = provider.GetDevSeedData();
@@ -167,7 +167,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(firstDevSeedData.Licenses[0].SpdxIdentifier, Is.EqualTo("MIT"));
                 Assert.That(referenceData.Countries[0].Owner, Is.EqualTo(referenceForgeId));
                 Assert.That(referenceData.PackageTypes[0].Owner, Is.EqualTo(referenceForgeId));
-                Assert.That(firstDevSeedData.AccountRoles, Has.Count.EqualTo(1));
+                Assert.That(firstDevSeedData.AccountRoles, Has.Count.EqualTo(2));
                 Assert.That(firstDevSeedData.AccountRoles[adminAccountId], Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
                 Assert.That(secondDevSeedData, Is.SameAs(firstDevSeedData));
             }
@@ -178,7 +178,7 @@ namespace Mycelium.Forge.Tests.Data
             var noRolesDevPath = Path.Combine(noRolesDirectory, "seed-dev.json");
             WriteSeedFile(noRolesDevPath, devThings);
 
-            var noRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = noRolesDevPath }));
+            var noRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = noRolesDevPath, RolesFilePath = Path.Combine(noRolesDirectory, "seed-roles.json") }));
             Assert.That(() => noRolesProvider.GetDevSeedData(), Throws.TypeOf<FileNotFoundException>());
 
             // Case 3: Missing DevFilePath does not throw in constructor (lazy) and throws FileNotFoundException on GetDevSeedData
@@ -209,39 +209,54 @@ namespace Mycelium.Forge.Tests.Data
             Directory.CreateDirectory(invalidRolesSyntaxDirectory);
             var invalidRolesSyntaxDevPath = Path.Combine(invalidRolesSyntaxDirectory, "seed-dev.json");
             WriteSeedFile(invalidRolesSyntaxDevPath, devThings);
-            File.WriteAllText(Path.Combine(invalidRolesSyntaxDirectory, "seed-roles.json"), "{ invalid");
-            var invalidRolesSyntaxProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRolesSyntaxDevPath }));
+            var invalidRolesSyntaxRolesPath = Path.Combine(invalidRolesSyntaxDirectory, "seed-roles.json");
+            File.WriteAllText(invalidRolesSyntaxRolesPath, "{ invalid");
+            var invalidRolesSyntaxProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRolesSyntaxDevPath, RolesFilePath = invalidRolesSyntaxRolesPath }));
             Assert.That(() => invalidRolesSyntaxProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
 
             var invalidRoleValueDirectory = Path.Combine(this.tempDirectory, "invalid-role-value");
             Directory.CreateDirectory(invalidRoleValueDirectory);
             var invalidRoleValueDevPath = Path.Combine(invalidRoleValueDirectory, "seed-dev.json");
             WriteSeedFile(invalidRoleValueDevPath, devThings);
-            File.WriteAllText(Path.Combine(invalidRoleValueDirectory, "seed-roles.json"), JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, ["UnknownRole"] } }));
-            var invalidRoleValueProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRoleValueDevPath }));
+            var invalidRoleValueRolesPath = Path.Combine(invalidRoleValueDirectory, "seed-roles.json");
+            File.WriteAllText(invalidRoleValueRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, ["UnknownRole"] } }));
+            var invalidRoleValueProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRoleValueDevPath, RolesFilePath = invalidRoleValueRolesPath }));
             Assert.That(() => invalidRoleValueProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
+
+            // Case 7: Role mappings that refer to an unknown account, or accounts without a role mapping, throw InvalidOperationException
+            var unknownAccountRolesPath = Path.Combine(validDirectory, "unknown-account-roles.json");
+            File.WriteAllText(unknownAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.NewGuid(), [nameof(RoleKind.Account)] } }));
+            var unknownAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unknownAccountRolesPath }));
+            Assert.That(() => unknownAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("not defined"));
+
+            var unmappedAccountRolesPath = Path.Combine(validDirectory, "unmapped-account-roles.json");
+            File.WriteAllText(unmappedAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] } }));
+            var unmappedAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unmappedAccountRolesPath }));
+            Assert.That(() => unmappedAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
         }
 
         [Test]
         public void VerifyGetArtifactFilePath()
         {
-            var absoluteDevPath = Path.Combine(this.tempDirectory, "custom", "seed-dev.json");
-            var defaultAbsoluteProvider = new SeedDataProvider(Options.Create(new SeedOptions { DevFilePath = absoluteDevPath }));
+            var absoluteArtifactPath = Path.Combine(this.tempDirectory, "custom", "model.kpar");
+            var absoluteProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = absoluteArtifactPath }));
 
-            var relativeDevPath = Path.Combine("relative-seed-dir", "seed-dev.json");
-            var defaultRelativeProvider = new SeedDataProvider(Options.Create(new SeedOptions { DevFilePath = relativeDevPath }));
+            var relativeArtifactPath = Path.Combine("relative-seed-dir", "model.kpar");
+            var relativeProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = relativeArtifactPath }));
+
+            var defaultProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = string.Empty }));
 
             var cwdDirectory = Path.Combine(this.tempDirectory, "cwd-seed");
             Directory.CreateDirectory(cwdDirectory);
-            var cwdDevFilePath = Path.Combine(cwdDirectory, "seed-dev.json");
-            File.WriteAllText(cwdDevFilePath, "[]");
+            var cwdArtifactFilePath = Path.Combine(cwdDirectory, "model.kpar");
+            File.WriteAllText(cwdArtifactFilePath, string.Empty);
             var originalCurrentDirectory = Directory.GetCurrentDirectory();
             string cwdResolvedArtifactPath;
 
             try
             {
                 Directory.SetCurrentDirectory(this.tempDirectory);
-                var cwdProvider = new SeedDataProvider(Options.Create(new SeedOptions { DevFilePath = Path.Combine("cwd-seed", "seed-dev.json") }));
+                var cwdProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = Path.Combine("cwd-seed", "model.kpar") }));
                 cwdResolvedArtifactPath = cwdProvider.GetArtifactFilePath();
             }
             finally
@@ -251,9 +266,10 @@ namespace Mycelium.Forge.Tests.Data
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(defaultAbsoluteProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(this.tempDirectory, "custom", "seed_model.kpar")));
-                Assert.That(defaultRelativeProvider.GetArtifactFilePath(), Is.EqualTo(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "relative-seed-dir", "seed_model.kpar"))));
-                Assert.That(cwdResolvedArtifactPath, Is.EqualTo(Path.Combine(cwdDirectory, "seed_model.kpar")));
+                Assert.That(absoluteProvider.GetArtifactFilePath(), Is.EqualTo(absoluteArtifactPath));
+                Assert.That(relativeProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, relativeArtifactPath)));
+                Assert.That(defaultProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, "Data", "Resources", "seed_model.kpar")));
+                Assert.That(cwdResolvedArtifactPath, Is.EqualTo(cwdArtifactFilePath));
             }
         }
 

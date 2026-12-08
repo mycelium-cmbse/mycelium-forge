@@ -491,9 +491,11 @@ namespace Mycelium.Forge.Tests.Data
             this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Failed to upload seed artifact"));
             Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
-            // Case 3b: Missing artifact file on disk returns false
+            // Case 3b: Missing artifact file on disk returns false without resetting database
+            this.ClearInvocations();
             this.seedDataProviderMock.Setup(x => x.GetArtifactFilePath()).Returns(Path.Combine(this.tempDirectory, "missing_seed_model.kpar"));
             Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
+            this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             this.seedDataProviderMock.Setup(x => x.GetArtifactFilePath()).Returns(() => this.tempArtifactFilePath);
 
             // Case 4: Forge creation failure returns false and returns ErrorOr error to trigger transaction rollback
@@ -558,6 +560,39 @@ namespace Mycelium.Forge.Tests.Data
             Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
             this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+
+            // Case 9: Forge administrators that match no account fall back to the first account as the seeding user context
+            var firstAccount = new Account { Id = Guid.NewGuid(), Owner = this.testSeedData.Forge.Id, Name = "First User", ShortName = "first-user", Email = "first@forge.local", Origin = "local", Status = ScopeStatusKind.ACTIVE };
+            var secondAccount = new Account { Id = Guid.NewGuid(), Owner = this.testSeedData.Forge.Id, Name = "Second User", ShortName = "second-user", Email = "second@forge.local", Origin = "local", Status = ScopeStatusKind.ACTIVE };
+            var unmatchedAdministratorSeedData = new SeedData { Forge = new Forge { Id = this.testSeedData.Forge.Id, Name = "Mycelium Forge", ShortName = "forge", Administrator = [Guid.NewGuid()], Account = [firstAccount.Id, secondAccount.Id] }, Accounts = [firstAccount, secondAccount] };
+            this.ClearInvocations();
+            this.seedDataProviderMock.Setup(x => x.GetDevSeedData()).Returns(unmatchedAdministratorSeedData);
+            IUserContext? fallbackAccountUserContext = null;
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((context, _, _, _) => fallbackAccountUserContext = context).ReturnsAsync(Result.Created);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.True);
+                Assert.That(fallbackAccountUserContext, Is.Not.Null);
+                Assert.That(fallbackAccountUserContext!.AccountId, Is.EqualTo(firstAccount.Id));
+                Assert.That(fallbackAccountUserContext.Username, Is.EqualTo(firstAccount.ShortName));
+            }
+
+            // Case 10: Seed data without any account falls back to the system user context
+            var withoutAccountsSeedData = new SeedData { Forge = this.testSeedData.Forge };
+            var systemUserContext = SeedData.GenerateSystemUserContext();
+            this.ClearInvocations();
+            this.seedDataProviderMock.Setup(x => x.GetDevSeedData()).Returns(withoutAccountsSeedData);
+            IUserContext? systemFallbackUserContext = null;
+            this.forgeServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IForge>, CancellationToken>((context, _, _, _) => systemFallbackUserContext = context).ReturnsAsync(Result.Created);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.True);
+                Assert.That(systemFallbackUserContext, Is.Not.Null);
+                Assert.That(systemFallbackUserContext!.AccountId, Is.EqualTo(systemUserContext.AccountId));
+                Assert.That(systemFallbackUserContext.Username, Is.EqualTo(systemUserContext.Username));
+            }
         }
 
         private static bool IsMatchingUserContext(IUserContext context, Guid expectedAccountId, string expectedUsername)
