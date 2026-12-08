@@ -24,8 +24,9 @@ namespace Mycelium.Forge.AppHost
     /// production Docker Compose manifest.
     /// </summary>
     /// <remarks>
-    /// In run mode, every credential defaults to a fixed, checked-in, dev-only value. In publish mode,
-    /// secrets are emitted as unpopulated parameters and the seeder is excluded.
+    /// In run mode, every credential defaults to a fixed, checked-in, dev-only value and the <c>seeder</c> runs
+    /// <c>seed dev</c> to reset and populate development sample data. In publish mode, secrets are emitted as unpopulated
+    /// parameters and the <c>seeder</c> runs <c>seed</c> idempotently on startup.
     /// </remarks>
     [ExcludeFromCodeCoverage]
     public static class Program
@@ -129,14 +130,25 @@ namespace Mycelium.Forge.AppHost
                 .WithMigratorPublishConfiguration(builder);
 
             var seeder = builder.AddProject<Mycelium_Forge>(AppHostConstants.Seeder, options => options.ExcludeLaunchProfile = true)
-                .WithArgs("seed")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
-                .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
                 .WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword)
                 .WaitForCompletion(migrator)
-                .WaitFor(garage)
-                .WaitFor(keycloak)
-                .ExcludeFromManifest();
+                .WaitFor(keycloak);
+
+            if (builder.ExecutionContext.IsPublishMode)
+            {
+                var bootstrapAdminPassword = builder.AddSecretParameter("bootstrap-admin-password", "admin");
+
+                seeder.WithArgs("seed")
+                    .WithEnvironment("BootstrapAdmin__Password", bootstrapAdminPassword)
+                    .WithSeederPublishConfiguration(builder);
+            }
+            else
+            {
+                seeder.WithArgs("seed", "dev")
+                    .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
+                    .WaitFor(garage);
+            }
 
             var forge = builder.AddProject<Mycelium_Forge>(AppHostConstants.Forge, "http")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)

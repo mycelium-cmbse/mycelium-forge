@@ -170,7 +170,7 @@ namespace Mycelium.Forge.Tests.Services
                 return new HttpResponseMessage { StatusCode = HttpStatusCode.OK };
             });
 
-            var importResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var importResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using var jsonDocument = JsonDocument.Parse(capturedBody!);
             var root = jsonDocument.RootElement;
@@ -182,11 +182,25 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(root.GetProperty("users").GetArrayLength(), Is.EqualTo(1));
             }
 
+            // Case 1b: Sends POST partialImport with SKIP when overwriteExisting is false
+            capturedBody = null;
+            var skipImportResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], false, CancellationToken.None);
+
+            using var skipJsonDocument = JsonDocument.Parse(capturedBody!);
+            var skipRoot = skipJsonDocument.RootElement;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(skipImportResult.IsError, Is.False);
+                Assert.That(skipRoot.GetProperty("ifResourceExists").GetString(), Is.EqualTo("SKIP"));
+                Assert.That(skipRoot.GetProperty("users").GetArrayLength(), Is.EqualTo(1));
+            }
+
             // Case 2: Unconfigured BaseUrl returns Keycloak.SyncFailed error without HTTP calls
             var unconfiguredHandlerMock = new Mock<HttpMessageHandler>();
             var unconfiguredClient = new KeycloakAdminClient(new HttpClient(unconfiguredHandlerMock.Object), Options.Create(new KeycloakOptions { BaseUrl = string.Empty, Realm = "forge" }), this.loggerMock.Object);
 
-            var unconfiguredResult = await unconfiguredClient.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var unconfiguredResult = await unconfiguredClient.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -199,7 +213,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 3: Non-success status returns Validation error
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/partialImport")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
 
-            var errorResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], CancellationToken.None);
+            var errorResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -359,6 +373,72 @@ namespace Mycelium.Forge.Tests.Services
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new OperationCanceledException(canceledToken));
 
             Assert.That(async () => await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", canceledToken), Throws.InstanceOf<OperationCanceledException>());
+        }
+
+        [Test]
+        public async Task VerifyUserExistsAsync()
+        {
+            var userId = Guid.NewGuid();
+
+            // Case 1: 200 OK returns true
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
+
+            var existsResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(existsResult.IsError, Is.False);
+                Assert.That(existsResult.Value, Is.True);
+            }
+
+            // Case 2: 404 NotFound returns false
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NotFound });
+
+            var notFoundResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(notFoundResult.IsError, Is.False);
+                Assert.That(notFoundResult.Value, Is.False);
+            }
+
+            // Case 3: Unexpected HTTP status returns Keycloak.SyncFailed error
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.InternalServerError });
+
+            var serverErrorResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serverErrorResult.IsError, Is.True);
+                Assert.That(serverErrorResult.FirstError.Code, Is.EqualTo(KeycloakAdminClient.SyncFailedErrorCode));
+                Assert.That(serverErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+
+            // Case 4: HttpRequestException returns Failure error
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new HttpRequestException("Connection refused"));
+
+            var exceptionResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(exceptionResult.IsError, Is.True);
+                Assert.That(exceptionResult.FirstError.Code, Is.EqualTo(KeycloakAdminClient.SyncFailedErrorCode));
+                Assert.That(exceptionResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+
+            // Case 5: Unconfigured BaseUrl returns Validation error without HTTP calls
+            var unconfiguredHandlerMock = new Mock<HttpMessageHandler>();
+            var unconfiguredClient = new KeycloakAdminClient(new HttpClient(unconfiguredHandlerMock.Object), Options.Create(new KeycloakOptions { BaseUrl = string.Empty, Realm = "forge" }), this.loggerMock.Object);
+
+            var unconfiguredResult = await unconfiguredClient.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unconfiguredResult.IsError, Is.True);
+                Assert.That(unconfiguredResult.FirstError.Code, Is.EqualTo(KeycloakAdminClient.SyncFailedErrorCode));
+                Assert.That(unconfiguredResult.FirstError.Type, Is.EqualTo(ErrorType.Validation));
+                unconfiguredHandlerMock.Protected().Verify(SendAsync, Times.Never(), ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+            }
         }
     }
 }
