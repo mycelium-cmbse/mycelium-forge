@@ -137,7 +137,7 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                     service.Healthcheck = new Healthcheck
                     {
-                        Test = ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"],
+                        Test = ["CMD-SHELL", @"exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"],
                         Interval = "10s",
                         Timeout = "5s",
                         Retries = 15,
