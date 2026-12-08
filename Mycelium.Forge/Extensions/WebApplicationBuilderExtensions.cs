@@ -88,6 +88,7 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddSingleton<IFileUploadStagingService, FileUploadStagingService>();
                 builder.Services.AddSingleton<IForgeContext, ForgeContext>();
                 builder.Services.AddHostedService<ForgeInitializationHostedService>();
+                builder.Services.AddHostedService<ArchivePreviewCacheCleanupHostedService>();
 
                 return builder;
             }

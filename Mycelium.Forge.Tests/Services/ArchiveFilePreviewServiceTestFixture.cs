@@ -44,6 +44,7 @@ namespace Mycelium.Forge.Tests.Services
             WriteTextEntry(archive, "model/sample.afm", "<afm/>");
             WriteTextEntry(archive, "docs/readme.md", "# Title\n\nSome **bold** text.");
             WriteTextEntry(archive, "manifest.json", "{\"name\":\"forge\"}");
+            WriteTextEntry(archive, "metadata.json", "{\"description\":\"Système <A&B> it's 1.0+build\"}");
             WriteTextEntry(archive, "large.txt", new string('A', 200));
             WriteBytesEntry(archive, "logo.png", [0x89, 0x50, 0x4E, 0x47]);
             WriteBytesEntry(archive, "archive.bin", [0x01, 0x02, 0x03]);
@@ -140,6 +141,19 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(jsonPreview.IsError, Is.False);
                 Assert.That(jsonPreview.Value.PreviewKind, Is.EqualTo(ArchiveFilePreviewKind.Json));
                 Assert.That(jsonPreview.Value.Lines, Has.Count.GreaterThan(1));
+            }
+
+            // Case 5b: JSON entry preserves non-ASCII characters and &, <, >, ', + without Unicode escaping
+            var metadataPreview = await this.service.ReadFilePreviewAsync(this.tempArchivePath, "metadata.json", 1024);
+            var metadataText = string.Join("\n", metadataPreview.Value.Lines);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(metadataPreview.IsError, Is.False);
+                Assert.That(metadataPreview.Value.PreviewKind, Is.EqualTo(ArchiveFilePreviewKind.Json));
+                Assert.That(metadataText, Does.Contain("Système <A&B> it's 1.0+build"));
+                Assert.That(metadataText, Does.Not.Contain("\\u00E8"));
+                Assert.That(metadataText, Does.Not.Contain("\\u0026"));
             }
 
             // Case 6: Entry exceeding maxPreviewBytes via header length returns Unsupported

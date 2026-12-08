@@ -23,6 +23,11 @@ namespace Mycelium.Forge.Services
     public class PackageArchiveService : IPackageArchiveService
     {
         /// <summary>
+        /// The temporary subdirectory name used for spooled archive preview files.
+        /// </summary>
+        public const string CacheDirectoryName = "mycelium_forge_archive_previews";
+
+        /// <summary>
         /// The buffer size in bytes used when spooling archive streams to temporary files.
         /// </summary>
         private const int BufferSize = 128 * 1024;
@@ -51,7 +56,7 @@ namespace Mycelium.Forge.Services
         {
             this.artifactStore = artifactStore;
             this.logger = logger;
-            this.cacheDirectory = Path.Combine(Path.GetTempPath(), "mycelium_forge_archive_previews");
+            this.cacheDirectory = Path.Combine(Path.GetTempPath(), CacheDirectoryName);
         }
 
         /// <summary>

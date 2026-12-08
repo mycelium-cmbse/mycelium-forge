@@ -11,6 +11,7 @@ namespace Mycelium.Forge.Services
 {
     using System.IO.Compression;
     using System.Text;
+    using System.Text.Encodings.Web;
     using System.Text.Json;
 
     using ErrorOr;
@@ -39,7 +40,8 @@ namespace Mycelium.Forge.Services
         /// </summary>
         private static readonly JsonSerializerOptions IndentedJsonOptions = new()
         {
-            WriteIndented = true
+            WriteIndented = true,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
 
         /// <summary>
