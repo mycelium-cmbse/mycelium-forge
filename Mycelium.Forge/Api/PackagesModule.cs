@@ -34,7 +34,7 @@ namespace Mycelium.Forge.Api
         /// </param>
         public void AddRoutes(IEndpointRouteBuilder app)
         {
-            var packages = app.MapGroup("/api/v1/packages");
+            var packages = app.MapGroup(ApiRoutes.Packages);
 
             // SSS-FG-REG-Q7G: free-text search with pagination, sort and filters.
             packages.MapGet("/", () => Results.StatusCode(StatusCodes.Status501NotImplemented))
@@ -52,10 +52,10 @@ namespace Mycelium.Forge.Api
             packages.MapGet("/{scope}/{name}/{version}/kpar", (string scope, string name, string version) => Results.StatusCode(StatusCodes.Status501NotImplemented))
                 .WithName("DownloadKpar");
 
-            app.MapGet(ApiRoutes.PackageVersionDownload, DownloadPackageVersion)
+            packages.MapGet(ApiRoutes.PackageVersionArtifact, DownloadPackageVersion)
                 .WithName("DownloadPackageVersion");
 
-            app.MapGet(ApiRoutes.PackageVersionRawFile, GetPackageVersionRawFile)
+            packages.MapGet(ApiRoutes.PackageVersionRawFile, GetPackageVersionRawFile)
                 .WithName("GetPackageVersionRawFile");
 
             // SSS-FG-REG-A5E: atomic publish of a kpar, authenticated by a scoped API key.

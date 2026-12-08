@@ -11,6 +11,8 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 {
     using System.Reactive.Linq;
 
+    using Microsoft.Extensions.Options;
+
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Extensions;
@@ -76,9 +78,9 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// <param name="packageArchiveService">The (injected) <see cref="IPackageArchiveService" />.</param>
         /// <param name="archiveFilePreviewService">The (injected) <see cref="IArchiveFilePreviewService" />.</param>
         /// <param name="notificationService">The (injected) <see cref="INotificationService" />.</param>
-        /// <param name="configuration">The (injected) <see cref="IConfiguration" />.</param>
+        /// <param name="packageLimitsOptions">The (injected) <see cref="IOptions{PackageLimitsOptions}" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{PackageContentsTabViewModel}" />.</param>
-        public PackageContentsTabViewModel(IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService, INotificationService notificationService, IConfiguration configuration, ILogger<PackageContentsTabViewModel> logger)
+        public PackageContentsTabViewModel(IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService, INotificationService notificationService, IOptions<PackageLimitsOptions> packageLimitsOptions, ILogger<PackageContentsTabViewModel> logger)
         {
             this.packageArchiveService = packageArchiveService;
             this.archiveFilePreviewService = archiveFilePreviewService;
@@ -86,9 +88,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             this.logger = logger;
             this.disposalToken = this.disposalTokenSource.Token;
 
-            var configuredLimitMb = configuration.GetValue<int?>(ConfigurationConstants.MaximumArchivePreviewSizeInMb);
-            var limitMb = configuredLimitMb is > 0 ? configuredLimitMb.Value : ConfigurationConstants.DefaultMaximumArchivePreviewSizeInMb;
-            this.MaximumPreviewSize = (long)limitMb * 1024 * 1024;
+            this.MaximumPreviewSize = packageLimitsOptions.Value.MaximumArchivePreviewSizeInMb.MegabytesToBytes();
 
             this.Disposables.Add(this.WhenAnyValue(x => x.SelectedNode).Select(node => Observable.FromAsync(previewToken => this.LoadFilePreviewAsync(node, previewToken))).Switch().Subscribe());
         }

@@ -80,7 +80,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         /// <returns>The formatted download route URL string.</returns>
         public string GetDownloadUrl(IPackageVersion version)
         {
-            return ApiRoutes.GetPackageVersionDownloadRoute(this.Owner.ShortName, this.Package.ShortName, version.GetVersion());
+            return ApiRoutes.GetPackageVersionArtifactRoute(this.Owner.ShortName, this.Package.ShortName, version.GetVersion());
         }
     }
 }

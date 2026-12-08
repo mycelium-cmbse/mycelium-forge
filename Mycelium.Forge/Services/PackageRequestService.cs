@@ -14,6 +14,7 @@ namespace Mycelium.Forge.Services
 
     using ErrorOr;
 
+    using Microsoft.Extensions.Options;
     using Microsoft.Net.Http.Headers;
 
     using Mycelium.Forge.Api;
@@ -52,6 +53,11 @@ namespace Mycelium.Forge.Services
         private readonly IPackageArchiveService packageArchiveService;
 
         /// <summary>
+        /// The configured package upload and archive preview limits.
+        /// </summary>
+        private readonly PackageLimitsOptions packageLimitsOptions;
+
+        /// <summary>
         /// The (injected) <see cref="IPackageService" /> used to resolve package coordinates.
         /// </summary>
         private readonly IPackageService packageService;
@@ -75,7 +81,8 @@ namespace Mycelium.Forge.Services
         /// <param name="artifactStore">The (injected) <see cref="IArtifactStore" />.</param>
         /// <param name="packageArchiveService">The (injected) <see cref="IPackageArchiveService" />.</param>
         /// <param name="archiveFilePreviewService">The (injected) <see cref="IArchiveFilePreviewService" />.</param>
-        public PackageRequestService(IUserContextResolver userContextResolver, IPackageService packageService, IPackageVersionService packageVersionService, IArtifactStore artifactStore, IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService)
+        /// <param name="packageLimitsOptions">The (injected) <see cref="IOptions{PackageLimitsOptions}" />.</param>
+        public PackageRequestService(IUserContextResolver userContextResolver, IPackageService packageService, IPackageVersionService packageVersionService, IArtifactStore artifactStore, IPackageArchiveService packageArchiveService, IArchiveFilePreviewService archiveFilePreviewService, IOptions<PackageLimitsOptions> packageLimitsOptions)
         {
             this.userContextResolver = userContextResolver;
             this.packageService = packageService;
@@ -83,6 +90,7 @@ namespace Mycelium.Forge.Services
             this.artifactStore = artifactStore;
             this.packageArchiveService = packageArchiveService;
             this.archiveFilePreviewService = archiveFilePreviewService;
+            this.packageLimitsOptions = packageLimitsOptions.Value;
         }
 
         /// <summary>
@@ -119,8 +127,7 @@ namespace Mycelium.Forge.Services
             }
 
             ApplyCacheHeaders(httpContext, packageVersion.CheckSum);
-            var baseName = $"{package.ShortName}-{packageVersion.GetVersion()}";
-            var fileName = string.IsNullOrWhiteSpace(packageVersion.FileExtension) ? baseName : $"{baseName}.{packageVersion.FileExtension}";
+            var fileName = packageVersion.GetArchiveFileName(package);
             return Results.Stream(artifactResult.Value, "application/octet-stream", fileName);
         }
 
@@ -151,6 +158,13 @@ namespace Mycelium.Forge.Services
             }
 
             var packageVersion = resolved.Value.PackageVersion;
+
+            var maximumArchivePreviewSizeInBytes = this.packageLimitsOptions.MaximumArchivePreviewSizeInMb.MegabytesToBytes();
+
+            if (packageVersion.SizeInBytes > maximumArchivePreviewSizeInBytes)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Unprocessable Content", detail: $"The package archive ({((long)packageVersion.SizeInBytes).FormatFileSize()}) exceeds the {maximumArchivePreviewSizeInBytes.FormatFileSize()} maximum archive preview size.");
+            }
 
             if (IsNotModified(httpContext, packageVersion.CheckSum))
             {
@@ -281,7 +295,7 @@ namespace Mycelium.Forge.Services
                 return versionsResult.Errors;
             }
 
-            var matchedVersion = versionsResult.Value.FirstOrDefault(candidate => string.Equals(candidate.GetVersion(), version, StringComparison.OrdinalIgnoreCase));
+            var matchedVersion = versionsResult.Value.FirstOrDefault(candidate => string.Equals(candidate.GetVersion(), version, StringComparison.Ordinal));
 
             return matchedVersion == null
                 ? versionNotFoundError

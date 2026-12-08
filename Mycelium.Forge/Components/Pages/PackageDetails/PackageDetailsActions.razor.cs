@@ -124,8 +124,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>The formatted download button label string.</returns>
         public string GetDownloadLabel()
         {
-            var extension = this.ViewModel.SelectedVersion.FileExtension;
-            return string.IsNullOrWhiteSpace(extension) ? "Download" : $"Download {extension}";
+            return this.ViewModel.SelectedVersion.GetDownloadLabel();
         }
 
         /// <summary>
@@ -134,7 +133,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// <returns>The formatted download route URL string.</returns>
         public string GetDownloadUrl()
         {
-            return ApiRoutes.GetPackageVersionDownloadRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.SelectedVersion.GetVersion());
+            return ApiRoutes.GetPackageVersionArtifactRoute(this.ViewModel.Owner.ShortName, this.ViewModel.Package.ShortName, this.ViewModel.SelectedVersion.GetVersion());
         }
 
         /// <summary>

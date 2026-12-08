@@ -17,13 +17,14 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
 
     using ErrorOr;
 
-    using Microsoft.Extensions.Configuration;
     using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
+    using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.PackageDetails;
     using Mycelium.Forge.Services;
     using Mycelium.Forge.ViewModels.PackageDetails;
@@ -35,7 +36,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
         private Mock<IArchiveFilePreviewService> archiveFilePreviewServiceMock;
         private Mock<INotificationService> notificationServiceMock;
         private Mock<ILogger<PackageContentsTabViewModel>> loggerMock;
-        private IConfiguration configuration;
+        private IOptions<PackageLimitsOptions> packageLimitsOptions;
         private PackageContentsTabViewModel viewModel;
         private Package package;
         private Organization owner;
@@ -49,12 +50,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.notificationServiceMock = new Mock<INotificationService>();
             this.loggerMock = new Mock<ILogger<PackageContentsTabViewModel>>();
 
-            this.configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    { ConfigurationConstants.MaximumArchivePreviewSizeInMb, "10" }
-                })
-                .Build();
+            this.packageLimitsOptions = Options.Create(new PackageLimitsOptions { MaximumArchivePreviewSizeInMb = 10 });
 
             this.owner = new Organization { Id = Guid.NewGuid(), ShortName = "starion", Name = "Starion" };
             this.package = new Package { Id = Guid.NewGuid(), ShortName = "ecss-mm-pwr", Name = "ECSS-MM-PWR", Owner = this.owner.Id };
@@ -68,7 +64,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 SizeInBytes = 1024
             };
 
-            this.viewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            this.viewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
         }
 
         [TearDown]
@@ -85,17 +81,18 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.packageArchiveServiceMock.Verify(x => x.SpoolArchiveToTempFileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
 
             // Case 2: Too large version sets IsTooLarge without spooling
-            var largeVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.0.0", SizeInBytes = 20 * 1024 * 1024 };
+            var largeVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "2.0.0", SizeInBytes = (int)20L.MegabytesToBytes() };
             await this.viewModel.InitializeAsync(this.package, this.owner, largeVersion);
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(this.viewModel.MaximumPreviewSize, Is.EqualTo(10L.MegabytesToBytes()));
                 Assert.That(this.viewModel.IsTooLarge, Is.True);
                 this.packageArchiveServiceMock.Verify(x => x.SpoolArchiveToTempFileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
             // Case 3: Spooling error sets ErrorMessage
-            using var errorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            using var errorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
 
             this.packageArchiveServiceMock.Setup(x => x.SpoolArchiveToTempFileAsync("hash123", It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Storage down"));
 
@@ -109,7 +106,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             }
 
             // Case 4: Archive tree read error sets ErrorMessage
-            using var treeErrorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            using var treeErrorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
 
             this.packageArchiveServiceMock.Setup(x => x.SpoolArchiveToTempFileAsync("hash123", It.IsAny<CancellationToken>())).ReturnsAsync("corrupt-tree.zip");
             this.packageArchiveServiceMock.Setup(x => x.ReadArchiveTreeAsync("corrupt-tree.zip", It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Corrupt zip"));
@@ -124,7 +121,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             }
 
             // Case 5: Default file preview failure during initialization notifies and leaves SelectedNode null
-            using var defaultPreviewErrorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            using var defaultPreviewErrorViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
             var readmeNode = new ArchiveTreeNode { Name = "README.md", FullPath = "README.md", IsDirectory = false, SizeInBytes = 10 };
 
             this.packageArchiveServiceMock.Setup(x => x.SpoolArchiveToTempFileAsync("hash123", It.IsAny<CancellationToken>())).ReturnsAsync("broken-default.zip");
@@ -143,7 +140,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             }
 
             // Case 6: Happy path spools archive, reads tree, loads default file preview once during initialization, and cleans up on dispose
-            var happyViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            var happyViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
             var expectedPreview = new ArchiveFilePreviewModel { FileName = "README.md", FullPath = "README.md", PreviewKind = ArchiveFilePreviewKind.Markdown, MarkdownContent = "# Hi" };
 
             this.packageArchiveServiceMock.Setup(x => x.SpoolArchiveToTempFileAsync("hash123", It.IsAny<CancellationToken>())).ReturnsAsync("archive1.zip");
@@ -330,7 +327,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             }
 
             // Case 5: Dispose cancels in-flight spooling
-            var inFlightViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.configuration, this.loggerMock.Object);
+            var inFlightViewModel = new PackageContentsTabViewModel(this.packageArchiveServiceMock.Object, this.archiveFilePreviewServiceMock.Object, this.notificationServiceMock.Object, this.packageLimitsOptions, this.loggerMock.Object);
             var spoolStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var spoolCancelled = false;
 

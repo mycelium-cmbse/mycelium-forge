@@ -114,7 +114,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(tooLargeTab.Markup, Does.Contain("Package archive is too large to preview"));
-                Assert.That(tooLargeTab.Markup, Does.Contain(ApiRoutes.GetPackageVersionDownloadRoute("starion", "ecss-mm-pwr", "1.3.0")));
+                Assert.That(tooLargeTab.Markup, Does.Contain(ApiRoutes.GetPackageVersionArtifactRoute("starion", "ecss-mm-pwr", "1.3.0")));
             }
 
             // Case 3: Loading state displays loading indicator

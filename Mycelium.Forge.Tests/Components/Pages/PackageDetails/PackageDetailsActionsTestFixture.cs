@@ -267,8 +267,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
             {
                 Assert.That(labelWithExtension, Is.EqualTo("Download kpar"));
                 Assert.That(labelWithoutExtension, Is.EqualTo("Download"));
-                Assert.That(downloadUrl, Is.EqualTo("/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download"));
-                Assert.That(markupWithExtension, Does.Contain("href=\"/api/v1/packages/starion/ecss-mm-pwr/1.3.0/download\""));
+                Assert.That(downloadUrl, Is.EqualTo("/api/v1/packages/starion/ecss-mm-pwr/1.3.0/artifact"));
+                Assert.That(markupWithExtension, Does.Contain("href=\"/api/v1/packages/starion/ecss-mm-pwr/1.3.0/artifact\""));
                 Assert.That(markupWithExtension, Does.Contain("data-enhance-nav=\"false\""));
                 Assert.That(markupWithExtension, Does.Contain("Download kpar"));
                 Assert.That(markupWithoutExtension, Does.Not.Contain("Download kpar"));

@@ -12,6 +12,8 @@ namespace Mycelium.Forge.Components.Common
     using Microsoft.AspNetCore.Components;
     using Microsoft.AspNetCore.Components.Forms;
 
+    using Mycelium.Forge.Extensions;
+
     /// <summary>
     /// Represents a common dropzone file upload component styled according to the Forge design specification.
     /// </summary>
@@ -129,7 +131,7 @@ namespace Mycelium.Forge.Components.Common
         /// <summary>
         /// Gets the maximum allowed file size in bytes, computed from the configured megabyte limit.
         /// </summary>
-        private long MaxFileSize => this.MaxFileSizeInMb * 1024 * 1024;
+        private long MaxFileSize => this.MaxFileSizeInMb.MegabytesToBytes();
 
         /// <summary>
         /// Gets the computed CSS class string for the outer dropzone container.

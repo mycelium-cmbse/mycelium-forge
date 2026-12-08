@@ -25,25 +25,30 @@ namespace Mycelium.Forge.Common
         public const string ScopeShortNameExists = "/api/v1/internal/scopes/shortnames/{shortName}/exists";
 
         /// <summary>
-        /// The route template for downloading a package version archive.
+        /// The base route group path for package-oriented API endpoints.
         /// </summary>
-        public const string PackageVersionDownload = "/api/v1/packages/{scope}/{name}/{version}/download";
+        public const string Packages = "/api/v1/packages";
 
         /// <summary>
-        /// The route template for retrieving a raw file entry from a package version archive.
+        /// The relative route template for downloading a package version artifact archive within the <see cref="Packages" /> route group.
         /// </summary>
-        public const string PackageVersionRawFile = "/api/v1/packages/{scope}/{name}/{version}/raw";
+        public const string PackageVersionArtifact = "/{scope}/{name}/{version}/artifact";
 
         /// <summary>
-        /// Builds the download route URL for the specified package version.
+        /// The relative route template for retrieving a raw file entry from a package version archive within the <see cref="Packages" /> route group.
+        /// </summary>
+        public const string PackageVersionRawFile = "/{scope}/{name}/{version}/raw";
+
+        /// <summary>
+        /// Builds the artifact download route URL for the specified package version.
         /// </summary>
         /// <param name="scope">The owning scope short name.</param>
         /// <param name="name">The package short name.</param>
         /// <param name="version">The package version string.</param>
-        /// <returns>The formatted package version download route URL.</returns>
-        public static string GetPackageVersionDownloadRoute(string scope, string name, string version)
+        /// <returns>The formatted package version artifact download route URL.</returns>
+        public static string GetPackageVersionArtifactRoute(string scope, string name, string version)
         {
-            return $"/api/v1/packages/{Uri.EscapeDataString(scope)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}/download";
+            return $"{Packages}/{Uri.EscapeDataString(scope)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}/artifact";
         }
 
         /// <summary>
@@ -56,7 +61,7 @@ namespace Mycelium.Forge.Common
         /// <returns>The formatted raw file route URL.</returns>
         public static string GetPackageVersionRawFileRoute(string scope, string name, string version, string entryPath)
         {
-            return $"/api/v1/packages/{Uri.EscapeDataString(scope)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}/raw?path={Uri.EscapeDataString(entryPath)}";
+            return $"{Packages}/{Uri.EscapeDataString(scope)}/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}/raw?path={Uri.EscapeDataString(entryPath)}";
         }
     }
 }

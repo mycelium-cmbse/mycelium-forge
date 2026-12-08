@@ -20,7 +20,7 @@
                     Size="16"
                     Class="text-muted-foreground shrink-0"/>
         <span class="text-13 leading-xs font-semibold text-foreground truncate">
-            @(string.IsNullOrWhiteSpace(this.PackageVersion.FileExtension) ? $"{this.Package.ShortName}-{this.PackageVersion.GetVersion()}" : $"{this.Package.ShortName}-{this.PackageVersion.GetVersion()}.{this.PackageVersion.FileExtension}")
+            @(this.PackageVersion.GetArchiveFileName(this.Package))
         </span>
         <span class="text-xs leading-2xs font-normal text-muted-foreground shrink-0">
             @(this.GetArchiveStatsText())
@@ -51,12 +51,12 @@
             </div>
             <BbButton Variant="ButtonVariant.Outline"
                       Size="ButtonSize.Small"
-                      Href="@(ApiRoutes.GetPackageVersionDownloadRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion()))"
+                      Href="@(ApiRoutes.GetPackageVersionArtifactRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion()))"
                       data-enhance-nav="false">
                 <LucideIcon Name="download"
                             Size="15"
                             Class="shrink-0"/>
-                <span>@(string.IsNullOrWhiteSpace(this.PackageVersion.FileExtension) ? "Download" : $"Download {this.PackageVersion.FileExtension}")</span>
+                <span>@(this.PackageVersion.GetDownloadLabel())</span>
             </BbButton>
         </div>
     }

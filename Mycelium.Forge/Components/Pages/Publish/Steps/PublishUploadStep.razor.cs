@@ -13,6 +13,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
 
     using Microsoft.AspNetCore.Components;
     using Microsoft.AspNetCore.Components.Forms;
+    using Microsoft.Extensions.Options;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
@@ -64,12 +65,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         private SupportedPackageFormat selectedFormat;
 
         /// <summary>
-        /// Gets or sets the application configuration.
-        /// </summary>
-        [Inject]
-        public IConfiguration Configuration { get; set; }
-
-        /// <summary>
         /// Gets or sets the JavaScript interop service.
         /// </summary>
         [Inject]
@@ -80,6 +75,12 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// </summary>
         [Inject]
         public INotificationService NotificationService { get; set; }
+
+        /// <summary>
+        /// Gets or sets the configured package size limits.
+        /// </summary>
+        [Inject]
+        public IOptions<PackageLimitsOptions> PackageLimitsOptions { get; set; }
 
         /// <summary>
         /// Gets or sets the view model for the package publishing page.
@@ -131,8 +132,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         {
             base.OnInitialized();
 
-            var configuredSizeInMb = this.Configuration.GetValue<long?>(ConfigurationConstants.MaximumUploadFileSizeInMb);
-            this.maxAllowedFileSizeInMb = configuredSizeInMb ?? 250L;
+            this.maxAllowedFileSizeInMb = this.PackageLimitsOptions.Value.MaximumUploadFileSizeInMb;
         }
 
         /// <summary>
