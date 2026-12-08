@@ -26,7 +26,6 @@ namespace Mycelium.Forge.Tests.Components.Layout
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Layout;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Services;
 
     /// <summary>
@@ -43,9 +42,6 @@ namespace Mycelium.Forge.Tests.Components.Layout
 
         private Mock<IUserService> userServiceMock;
 
-        /// <summary>
-        /// Sets up mock dependencies and test context before each test.
-        /// </summary>
         [SetUp]
         public void SetUp()
         {
@@ -61,8 +57,18 @@ namespace Mycelium.Forge.Tests.Components.Layout
             this.themeServiceMock.Setup(x => x.ToggleDarkMode()).Returns(Task.CompletedTask);
             this.themeServiceMock.Setup(x => x.InitializeThemeAsync()).Returns(Task.CompletedTask);
 
+            var testAccount = new Account
+            {
+                Id = Guid.NewGuid(),
+                Name = "R. André",
+                ShortName = "r-andre",
+                Email = "regis.andre@starion.eu",
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
+
             this.userServiceMock = new Mock<IUserService>();
-            this.userServiceMock.Setup(s => s.GetCurrentUser(It.IsAny<bool>())).ReturnsAsync(SeedData.RegisAccount);
+            this.userServiceMock.Setup(s => s.GetCurrentUser(It.IsAny<bool>())).ReturnsAsync(testAccount);
             this.userServiceMock.Setup(s => s.GetUserContext(It.IsAny<bool>())).ReturnsAsync(new UserContext { Username = "regis", CurrentRoles = [RoleKind.Account] });
 
             this.context.Services.AddSingleton(this.themeServiceMock.Object);
@@ -72,19 +78,12 @@ namespace Mycelium.Forge.Tests.Components.Layout
             this.context.Services.AddScoped<ToastService>();
         }
 
-        /// <summary>
-        /// Tears down the BUnit context after each test.
-        /// </summary>
-        /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         [TearDown]
         public async Task TearDown()
         {
             await this.context.DisposeAsync();
         }
 
-        /// <summary>
-        /// Verifies that the account menu is rendered when the user is authenticated.
-        /// </summary>
         [Test]
         public void VerifyAccountMenu()
         {
@@ -96,14 +95,11 @@ namespace Mycelium.Forge.Tests.Components.Layout
             Assert.That(accountMenu, Is.Not.Null);
         }
 
-        /// <summary>
-        /// Verifies that disposing the header component unsubscribes from events without throwing.
-        /// </summary>
         [Test]
         public void VerifyDispose()
         {
             var header = this.context.Render<Header>();
-            Assert.DoesNotThrow(() => header.Instance.Dispose());
+            Assert.That(() => header.Instance.Dispose(), Throws.Nothing);
         }
 
         /// <summary>

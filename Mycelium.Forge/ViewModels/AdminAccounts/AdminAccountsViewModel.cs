@@ -10,7 +10,6 @@
 namespace Mycelium.Forge.ViewModels.AdminAccounts
 {
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Admin;
 
@@ -35,20 +34,26 @@ namespace Mycelium.Forge.ViewModels.AdminAccounts
         public List<AdminAccountModel> FilteredAccounts { get; set; } = [];
 
         /// <summary>
-        /// Initializes the view model state and loads initial seed accounts.
+        /// Initializes the view model state and loads initial mock accounts.
         /// </summary>
         /// <param name="searchQuery">The initial search filter query string.</param>
         /// <param name="statusFilter">The initial status filter.</param>
         /// <param name="verificationFilter">The initial verification filter option.</param>
         public void InitializeViewModel(string searchQuery = "", string statusFilter = AllStatusFilter, VerificationFilterOption verificationFilter = VerificationFilterOption.All)
         {
+            var regisAccount = new Account { Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331601"), Name = "R. André", ShortName = "r-andre", Email = "regis.andre@starion.eu", Status = ScopeStatusKind.ACTIVE };
+            var stefanAccount = new Account { Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331602"), Name = "S. Kramer", ShortName = "s-kramer", Email = "stefan.kramer@starion.eu", Status = ScopeStatusKind.ACTIVE };
+            var kleinAccount = new Account { Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331603"), Name = "J. Klein", ShortName = "j-klein", Email = "j.klein@esa.int", Status = ScopeStatusKind.ACTIVE };
+            var blancAccount = new Account { Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331604"), Name = "M. Blanc", ShortName = "m-blanc", Email = "m.blanc@starion.eu", Status = ScopeStatusKind.DEACTIVATED };
+            var novakAccount = new Account { Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331605"), Name = "A. Novak", ShortName = "a-novak", Email = "a.novak@esa.int", Status = ScopeStatusKind.ACTIVE };
+
             this.Accounts =
             [
-                new AdminAccountModel(SeedData.RegisAccount, true, "Verified", "@starion (admin), @esa (admin)"),
-                new AdminAccountModel(SeedData.StefanAccount, false, "Verified", "@starion (admin)"),
-                new AdminAccountModel(SeedData.KleinAccount, false, "Verified", "@starion (publisher)"),
-                new AdminAccountModel(SeedData.BlancAccount, false, "Pending", "@starion (member)"),
-                new AdminAccountModel(SeedData.NovakAccount, false, "Verified", "@esa (member)")
+                new AdminAccountModel(regisAccount, true, "Verified", "@starion (admin), @esa (admin)"),
+                new AdminAccountModel(stefanAccount, false, "Verified", "@starion (admin)"),
+                new AdminAccountModel(kleinAccount, false, "Verified", "@starion (publisher)"),
+                new AdminAccountModel(blancAccount, false, "Pending", "@starion (member)", ScopeStatusKind.DEACTIVATED),
+                new AdminAccountModel(novakAccount, false, "Verified", "@esa (member)")
             ];
 
             this.ApplyFilters(searchQuery, statusFilter, verificationFilter);

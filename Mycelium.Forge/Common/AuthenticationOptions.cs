@@ -13,12 +13,12 @@ namespace Mycelium.Forge.Common
     /// Configuration options for user authentication via OpenID Connect, bound from the
     /// <see cref="SectionName" /> section of the application settings.
     /// </summary>
-    public class AuthenticationOptions
+    public class AuthenticationOptions : IOptionsSection
     {
         /// <summary>
-        /// The name of the configuration section holding the authentication settings.
+        /// Gets the name of the configuration section holding the authentication settings.
         /// </summary>
-        public const string SectionName = "Authentication";
+        public static string SectionName => "Authentication";
 
         /// <summary>
         /// Gets or sets the base address of the identity provider authority.

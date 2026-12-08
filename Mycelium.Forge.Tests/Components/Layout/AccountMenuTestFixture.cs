@@ -9,6 +9,7 @@
 
 namespace Mycelium.Forge.Tests.Components.Layout
 {
+    using System;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -23,7 +24,6 @@ namespace Mycelium.Forge.Tests.Components.Layout
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Components.Common;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Services;
 
     [TestFixture]
@@ -40,8 +40,18 @@ namespace Mycelium.Forge.Tests.Components.Layout
             this.context.Services.AddBlazorBlueprintPrimitives();
             this.context.Services.AddBlazorBlueprintComponents();
 
+            var testAccount = new Account
+            {
+                Id = Guid.NewGuid(),
+                Name = "R. André",
+                ShortName = "r-andre",
+                Email = "regis.andre@starion.eu",
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
+
             this.userServiceMock = new Mock<IUserService>();
-            this.userServiceMock.Setup(s => s.GetCurrentUser(It.IsAny<bool>())).ReturnsAsync(SeedData.RegisAccount);
+            this.userServiceMock.Setup(s => s.GetCurrentUser(It.IsAny<bool>())).ReturnsAsync(testAccount);
             this.userServiceMock.Setup(s => s.GetUserContext(It.IsAny<bool>())).ReturnsAsync(new UserContext { Username = "regis", CurrentRoles = [RoleKind.Account] });
             this.context.Services.AddSingleton(this.userServiceMock.Object);
 

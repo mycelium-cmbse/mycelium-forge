@@ -10,8 +10,6 @@
 namespace Mycelium.Forge.Models.Package
 {
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Common.Extensions;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.ViewModels.Rows;
 
@@ -37,14 +35,7 @@ namespace Mycelium.Forge.Models.Package
         /// <param name="tags">The tags string.</param>
         /// <param name="downloadCount">The number of downloads.</param>
         /// <param name="dependentsCount">The number of dependents.</param>
-        public PackageModel(
-            IPackage package,
-            string publisher = "",
-            string version = "",
-            string format = PackageFormatConstants.SysMlV2,
-            string tags = "",
-            int downloadCount = 0,
-            int dependentsCount = 0)
+        public PackageModel(IPackage package, string publisher = "", string version = "", string format = PackageFormatConstants.SysMlV2, string tags = "", int downloadCount = 0, int dependentsCount = 0)
         {
             this.Package = package;
             this.Publisher = publisher;
@@ -78,7 +69,7 @@ namespace Mycelium.Forge.Models.Package
             : this.Name ?? string.Empty;
 
         /// <summary>
-        /// Gets or sets the package description.
+        /// Gets the package description.
         /// </summary>
         public string Description => this.Package?.Description ?? string.Empty;
 
@@ -113,7 +104,7 @@ namespace Mycelium.Forge.Models.Package
         public int DependentsCount { get; set; }
 
         /// <summary>
-        /// Gets or sets the visibility of the package from the underlying package DTO.
+        /// Gets the visibility of the package from the underlying package DTO.
         /// </summary>
         public VisibilityKind Visibility => this.Package?.Visibility ?? VisibilityKind.PUBLIC;
 
@@ -138,48 +129,5 @@ namespace Mycelium.Forge.Models.Package
         /// Gets or sets the SPDX license identifier of the package.
         /// </summary>
         public string License { get; set; } = "Apache-2.0";
-
-        /// <summary>
-        /// Gets the default caret-prefixed version constraint expression based on the release version.
-        /// </summary>
-        /// <returns>The formatted default version constraint string.</returns>
-        public string GetDefaultVersionConstraint()
-        {
-            if (string.IsNullOrWhiteSpace(this.Version))
-            {
-                return "^1.0.0";
-            }
-
-            var cleanVersion = this.Version.TrimStart('v', 'V');
-            return $"^{cleanVersion}";
-        }
-
-        /// <summary>
-        /// Creates a <see cref="PackageModel" /> by resolving publisher, version, and format information from seed data.
-        /// </summary>
-        /// <param name="package">The underlying package DTO.</param>
-        /// <returns>A new <see cref="PackageModel" />.</returns>
-        public static PackageModel FromPackage(IPackage package)
-        {
-            var publisher = SeedData.Organizations.FirstOrDefault(o => o.Id == package.Owner);
-            var publisherScope = publisher != null ? $"@{publisher.ShortName}" : "@starion";
-            var version = SeedData.PackageVersions.FirstOrDefault(v => v.Owner == package.Id);
-            var versionString = version?.Version ?? "1.0.0";
-            var packageType = SeedData.PackageTypes.FirstOrDefault(t => t.Id == package.PackageType);
-            var format = packageType?.Name ?? PackageFormatConstants.SysMlV2;
-            var downloadCount = package.ComputeDownloadCount(SeedData.PackageVersions);
-
-            var tags = PackageRowViewModel.ResolveTagsForPackage(package);
-            var dependentsCount = PackageRowViewModel.ResolveDependentsCountForPackage(package);
-
-            return new PackageModel(
-                package,
-                publisherScope,
-                versionString,
-                format,
-                tags,
-                downloadCount,
-                dependentsCount);
-        }
     }
 }

@@ -114,6 +114,11 @@ namespace Mycelium.Forge.Data
         private readonly IPackageVersionService packageVersionService;
 
         /// <summary>
+        /// The seed data provider service.
+        /// </summary>
+        private readonly ISeedDataProvider seedDataProvider;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="DatabaseSeeder" /> class.
         /// </summary>
         /// <param name="forgeService">The domain service for <see cref="IForge" /> entities.</param>
@@ -132,8 +137,9 @@ namespace Mycelium.Forge.Data
         /// <param name="databaseMigrator">The database migration service.</param>
         /// <param name="databaseSource">The database connection provider.</param>
         /// <param name="bootstrapAdminOptions">The bootstrap administrator configuration options.</param>
+        /// <param name="seedDataProvider">The seed data provider service.</param>
         /// <param name="artifactStore">The optional artifact storage service for seed archive blobs.</param>
-        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, IArtifactStore artifactStore = null)
+        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, IArtifactStore artifactStore = null)
         {
             ArgumentNullException.ThrowIfNull(forgeService);
             ArgumentNullException.ThrowIfNull(countryService);
@@ -151,6 +157,7 @@ namespace Mycelium.Forge.Data
             ArgumentNullException.ThrowIfNull(databaseMigrator);
             ArgumentNullException.ThrowIfNull(databaseSource);
             ArgumentNullException.ThrowIfNull(bootstrapAdminOptions);
+            ArgumentNullException.ThrowIfNull(seedDataProvider);
 
             this.forgeService = forgeService;
             this.countryService = countryService;
@@ -168,6 +175,7 @@ namespace Mycelium.Forge.Data
             this.databaseMigrator = databaseMigrator;
             this.databaseSource = databaseSource;
             this.bootstrapAdminOptions = bootstrapAdminOptions.Value;
+            this.seedDataProvider = seedDataProvider;
             this.artifactStore = artifactStore;
         }
 
@@ -183,7 +191,7 @@ namespace Mycelium.Forge.Data
         {
             try
             {
-                var systemUserContext = SeedData.CreateSystemUserContext();
+                var systemUserContext = SeedData.GenerateSystemUserContext();
 
                 if (!await this.RunInTransactionAsync(transaction => this.SeedBaselineInTransactionAsync(systemUserContext, transaction, cancellationToken), cancellationToken))
                 {
@@ -213,19 +221,14 @@ namespace Mycelium.Forge.Data
         {
             try
             {
+                var seedData = this.seedDataProvider.GetDevSeedData();
+
                 if (!await this.ResetDatabaseAsync(cancellationToken) || !await this.SeedArtifactAsync(cancellationToken))
                 {
                     return false;
                 }
 
-                var seederUserContext = new UserContext
-                {
-                    AccountId = SeedData.RegisAccount.Id,
-                    Username = SeedData.RegisAccount.ShortName,
-                    CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
-                };
-
-                if (!await this.RunInTransactionAsync(transaction => this.SeedDevelopmentInTransactionAsync(seederUserContext, transaction, cancellationToken), cancellationToken))
+                if (!await this.RunInTransactionAsync(transaction => this.SeedDevelopmentInTransactionAsync(seedData, transaction, cancellationToken), cancellationToken))
                 {
                     return false;
                 }
@@ -238,6 +241,29 @@ namespace Mycelium.Forge.Data
                 this.logger.LogError(exception, "Development database seeding failed unexpectedly.");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Generates the development seeding <see cref="UserContext" /> from the configured administrator account so
+        /// ownership and maintainer permission checks succeed without hardcoded account identifiers.
+        /// </summary>
+        /// <param name="seedData">The loaded development seed dataset.</param>
+        /// <returns>A configured <see cref="UserContext" /> instance.</returns>
+        private static UserContext GenerateDevSeederUserContext(SeedData seedData)
+        {
+            var administratorAccount = seedData.Forge?.Administrator.Select(administratorId => seedData.Accounts.FirstOrDefault(account => account.Id == administratorId)).FirstOrDefault(account => account != null) ?? seedData.Accounts.FirstOrDefault();
+
+            if (administratorAccount == null)
+            {
+                return SeedData.GenerateSystemUserContext();
+            }
+
+            return new UserContext
+            {
+                AccountId = administratorAccount.Id,
+                Username = administratorAccount.ShortName,
+                CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
+            };
         }
 
         /// <summary>
@@ -300,8 +326,8 @@ namespace Mycelium.Forge.Data
             if (existingForgesResult.Value.Count == 0)
             {
                 forgeId = Guid.NewGuid();
-                var systemAccount = SeedData.CreateBaselineAccount(forgeId, this.bootstrapAdminOptions);
-                var baselineForge = SeedData.CreateBaselineForge(forgeId, systemAccount.Id);
+                var systemAccount = SeedData.GenerateBaselineAccount(forgeId, this.bootstrapAdminOptions);
+                var baselineForge = SeedData.GenerateBaselineForge(forgeId, systemAccount.Id);
 
                 if (!await this.SeedThing(systemUserContext, transaction, this.forgeService, [baselineForge], cancellationToken) || !await this.SeedThing(systemUserContext, transaction, this.accountService, [systemAccount], cancellationToken))
                 {
@@ -313,31 +339,38 @@ namespace Mycelium.Forge.Data
                 forgeId = existingForgesResult.Value[0].Id;
             }
 
-            return await this.SeedMissingAsync(systemUserContext, transaction, this.countryService, SeedData.CreateCountries(forgeId), country => country.Alpha2Code, cancellationToken) &&
-                   await this.SeedMissingAsync(systemUserContext, transaction, this.packageTypeService, SeedData.CreatePackageTypes(forgeId), packageType => packageType.Name, cancellationToken) &&
-                   await this.SeedMissingAsync(systemUserContext, transaction, this.licenseService, SeedData.Licenses, license => license.SpdxIdentifier, cancellationToken);
+            var seedData = this.seedDataProvider.GetReferenceData();
+
+            return await this.SeedMissingAsync(systemUserContext, transaction, this.countryService, seedData.GenerateCountries(forgeId), country => country.Alpha2Code, cancellationToken) &&
+                   await this.SeedMissingAsync(systemUserContext, transaction, this.packageTypeService, seedData.GeneratePackageTypes(forgeId), packageType => packageType.Name, cancellationToken) &&
+                   await this.SeedMissingAsync(systemUserContext, transaction, this.licenseService, seedData.Licenses, license => license.SpdxIdentifier, cancellationToken);
         }
 
         /// <summary>
         /// Seeds the development sample entities within an active transaction.
         /// </summary>
-        /// <param name="userContext">The user context with installation administrator roles.</param>
+        /// <param name="seedData">The loaded development seed dataset.</param>
         /// <param name="transaction">The active database transaction.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>A task resolving to <see langword="true" /> if development seeding succeeded; otherwise <see langword="false" />.</returns>
-        private async Task<bool> SeedDevelopmentInTransactionAsync(IUserContext userContext, NpgsqlTransaction transaction, CancellationToken cancellationToken)
+        /// <returns>
+        /// A task resolving to <see langword="true" /> if development seeding succeeded; otherwise
+        /// <see langword="false" />.
+        /// </returns>
+        private async Task<bool> SeedDevelopmentInTransactionAsync(SeedData seedData, NpgsqlTransaction transaction, CancellationToken cancellationToken)
         {
-            return await this.SeedThing(userContext, transaction, this.forgeService, [SeedData.Forge], cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.countryService, SeedData.Countries, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.packageTypeService, SeedData.PackageTypes, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.licenseService, SeedData.Licenses, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.accountService, SeedData.Accounts, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.organizationService, SeedData.Organizations, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.organizationInvitationService, SeedData.OrganizationInvitations, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.packageService, SeedData.Packages, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.packageVersionService, SeedData.PackageVersions, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.packageInvitationService, SeedData.PackageInvitations, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.apiKeyService, SeedData.ApiKeys, cancellationToken);
+            var userContext = GenerateDevSeederUserContext(seedData);
+
+            return await this.SeedThing(userContext, transaction, this.forgeService, [seedData.Forge], cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.countryService, seedData.Countries, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageTypeService, seedData.PackageTypes, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.licenseService, seedData.Licenses, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.accountService, seedData.Accounts, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.organizationService, seedData.Organizations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.organizationInvitationService, seedData.OrganizationInvitations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageService, seedData.Packages, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageVersionService, seedData.PackageVersions, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.packageInvitationService, seedData.PackageInvitations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.apiKeyService, seedData.ApiKeys, cancellationToken);
         }
 
         /// <summary>
@@ -374,10 +407,13 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Uploads the embedded seed archive to object storage when not already present.
+        /// Uploads the configured seed archive from disk to object storage when not already present.
         /// </summary>
         /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>A task resolving to <see langword="true" /> if the seed artifact was stored successfully; otherwise <see langword="false" />.</returns>
+        /// <returns>
+        /// A task resolving to <see langword="true" /> if the seed artifact was stored successfully; otherwise
+        /// <see langword="false" />.
+        /// </returns>
         private async Task<bool> SeedArtifactAsync(CancellationToken cancellationToken)
         {
             if (this.artifactStore == null)
@@ -386,20 +422,20 @@ namespace Mycelium.Forge.Data
                 return false;
             }
 
-            const string seedResourceName = "Mycelium.Forge.Data.Resources.seed_model.kpar";
-            await using var artifactStream = typeof(DatabaseSeeder).Assembly.GetManifestResourceStream(seedResourceName);
+            var artifactFilePath = this.seedDataProvider.GetArtifactFilePath();
 
-            if (artifactStream == null)
+            if (!File.Exists(artifactFilePath))
             {
-                this.logger.LogError("Embedded seed artifact resource '{ResourceName}' was not found.", seedResourceName);
+                this.logger.LogError("Seed artifact file was not found at '{ArtifactFilePath}'.", artifactFilePath);
                 return false;
             }
 
+            await using var artifactStream = File.OpenRead(artifactFilePath);
             var result = await this.artifactStore.StoreArtifactAsync(artifactStream, "application/zip", cancellationToken);
 
             if (result.IsError)
             {
-                this.logger.LogError("Failed to upload seed artifact '{ResourceName}': {Errors}", seedResourceName, string.Join(", ", result.Errors));
+                this.logger.LogError("Failed to upload seed artifact '{ArtifactFilePath}': {Errors}", artifactFilePath, string.Join(", ", result.Errors));
                 return false;
             }
 

@@ -1,0 +1,1176 @@
+﻿[
+  {
+    "@type": "Forge",
+    "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730",
+    "account": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+      }
+    ],
+    "administrator": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "country": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "curatedTags": [],
+    "description": "The central package registry and distribution platform for MBSE model libraries.",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "Mycelium Forge",
+    "organization": [],
+    "packageType": [],
+    "profileType": [],
+    "shortName": "forge",
+    "tag": []
+  },
+  {
+    "@type": "Account",
+    "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601",
+    "address": [],
+    "apiKey": [],
+    "avatarBlobReference": null,
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "regis.andre@starion.eu",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "R. Andr\u00E9",
+    "origin": "Toulouse, France",
+    "ownedOrganizationInvitation": [],
+    "ownedPackage": [],
+    "ownedPackageInvitation": [
+      {
+        "@id": "3142468b-4c7b-40df-abf5-0c86781ec61d"
+      }
+    ],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "r-andre",
+    "status": "ACTIVE",
+    "website": "https://stariongroup.eu"
+  },
+  {
+    "@type": "Account",
+    "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602",
+    "address": [],
+    "apiKey": [],
+    "avatarBlobReference": null,
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "stefan.kramer@starion.eu",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "S. Kramer",
+    "origin": "local",
+    "ownedOrganizationInvitation": [],
+    "ownedPackage": [],
+    "ownedPackageInvitation": [
+      {
+        "@id": "06914ec3-6236-4ccb-95a9-8174e78660fa"
+      }
+    ],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "s-kramer",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Account",
+    "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603",
+    "address": [],
+    "apiKey": [],
+    "avatarBlobReference": null,
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "j.klein@esa.int",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "J. Klein",
+    "origin": "local",
+    "ownedOrganizationInvitation": [],
+    "ownedPackage": [],
+    "ownedPackageInvitation": [
+      {
+        "@id": "f424ecce-ea0f-4648-b5cf-8a66a37a61a3"
+      }
+    ],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "j-klein",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Account",
+    "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604",
+    "address": [],
+    "apiKey": [],
+    "avatarBlobReference": null,
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "m.blanc@starion.eu",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "M. Blanc",
+    "origin": "local",
+    "ownedOrganizationInvitation": [],
+    "ownedPackage": [],
+    "ownedPackageInvitation": [
+      {
+        "@id": "87364831-a985-49d6-8f68-44bb41b51962"
+      }
+    ],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "m-blanc",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Account",
+    "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605",
+    "address": [],
+    "apiKey": [],
+    "avatarBlobReference": null,
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "a.novak@esa.int",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "A. Novak",
+    "origin": "local",
+    "ownedOrganizationInvitation": [],
+    "ownedPackage": [],
+    "ownedPackageInvitation": [
+      {
+        "@id": "a7fe3232-81e1-467c-b784-4bea8b807022"
+      }
+    ],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "a-novak",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Organization",
+    "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078",
+    "address": [],
+    "administrator": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "contact@stariongroup.eu",
+    "logoBlobReference": null,
+    "member": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+      }
+    ],
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "Starion Group",
+    "origin": "Systems engineering models and ECSS mission libraries for early-phase spacecraft design.",
+    "ownedPackage": [],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "starion",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Organization",
+    "@id": "d41ead96-135a-46c3-ba22-36078fa9fc40",
+    "address": [],
+    "administrator": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+      }
+    ],
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "contact@esa.int",
+    "logoBlobReference": null,
+    "member": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+      }
+    ],
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "European Space Agency",
+    "origin": "European Space Agency engineering libraries and flight dynamics models.",
+    "ownedPackage": [],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "esa",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "Organization",
+    "@id": "ab0fdd5a-156c-48a0-9d26-93bb9aec99e5",
+    "address": [],
+    "administrator": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "billingEmail": null,
+    "createdAt": "0001-01-01T00:00:00",
+    "defaultPackageVisibility": "PRIVATE",
+    "email": "info@omg.org",
+    "logoBlobReference": null,
+    "member": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "Object Management Group",
+    "origin": "Official SysML v2 and KerML specification standard libraries.",
+    "ownedPackage": [],
+    "owner": {
+      "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
+    },
+    "primaryAddress": null,
+    "profileLink": [],
+    "shortName": "omg",
+    "status": "ACTIVE",
+    "website": null
+  },
+  {
+    "@type": "OrganizationInvitation",
+    "@id": "f3912222-e210-4966-94fd-4f15e3f04206",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-09T15:35:31.378858Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "organization": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "organizationInvitationKind": "MEMBER",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+    }
+  },
+  {
+    "@type": "OrganizationInvitation",
+    "@id": "8a9b2861-d479-4159-9dfe-c5055edbe5e7",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-09T15:35:31.3788923Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "organization": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "organizationInvitationKind": "ADMINISTRATOR",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+    }
+  },
+  {
+    "@type": "Package",
+    "@id": "72d5fa0a-3401-4411-8b6d-65417e9384b5",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Standard quantities and units definition package for SysML v2 models based on ISO/IEC 80000.",
+    "documentationUrl": "https://www.omg.org/spec/SysML/2.0/About-SysML",
+    "homepageUrl": "https://www.omg.org/spec/SysML/2.0",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "SysMLv2-ISQ-Quantities",
+    "owner": {
+      "@id": "ab0fdd5a-156c-48a0-9d26-93bb9aec99e5"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": "https://github.com/Systems-Modeling/SysML-v2-Release",
+    "shortName": "sysmlv2-isq-quantities",
+    "version": [
+      {
+        "@id": "f14ed309-63ac-490f-9e03-da4422b5d7fd"
+      },
+      {
+        "@id": "bce82bdc-f526-4baf-96d2-7ee092caf04a"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "54a3fa8b-9e90-4abe-9e5c-2b5bf8b553b1",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Fundamental KerML metamodel library containing base types, collections, and control functions.",
+    "documentationUrl": "https://www.omg.org/spec/KerML/1.0",
+    "homepageUrl": null,
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "SysMLv2-Kernel-Library",
+    "owner": {
+      "@id": "ab0fdd5a-156c-48a0-9d26-93bb9aec99e5"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": "https://github.com/Systems-Modeling/SysML-v2-Release",
+    "shortName": "sysmlv2-kernel-library",
+    "version": [
+      {
+        "@id": "0dbc8c8a-e4e0-4c13-ab9d-b727f4a7eefc"
+      },
+      {
+        "@id": "ea4686b9-e7fb-4bfb-8265-827e1be832ca"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "a9a00525-ab46-44e0-83c8-7d13d99b2c5d",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Space environment definitions and planetary constants for mission analysis and spacecraft design.",
+    "documentationUrl": "https://ecss.nl/standards/ecss-e-standards/",
+    "homepageUrl": "https://ecss.nl/standard/ecss-e-st-10-04c-rev-1-space-environment-15-june-2020/",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "ECSS-E-ST-10-04C",
+    "owner": {
+      "@id": "d41ead96-135a-46c3-ba22-36078fa9fc40"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": null,
+    "shortName": "ecss-e-st-10-04c",
+    "version": [
+      {
+        "@id": "4fa3ee35-f24f-4b50-bb1c-b5f90c046d09"
+      },
+      {
+        "@id": "2555cb42-7518-4da7-946d-62d51b605413"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "791aca3f-d63b-4be7-af93-190a46ed4116",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "ECSS mission model: Power subsystem. Part definitions for power bus, battery, solar array, and PCU.",
+    "documentationUrl": "https://docs.mycelium-forge.eu/packages/ecss-mm-pwr",
+    "homepageUrl": "https://stariongroup.eu/solutions/mbse",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "ECSS-MM-PWR",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": "https://github.com/STARIONGROUP/ecss-mm-pwr",
+    "shortName": "ecss-mm-pwr",
+    "version": [
+      {
+        "@id": "e70b118f-94e6-4db5-8648-7d7bc8d21007"
+      },
+      {
+        "@id": "ae06e707-4cc7-45f3-b1b8-f2c3beef93c5"
+      },
+      {
+        "@id": "5f760af0-b28e-4ffe-8991-376a14718efe"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "88757e9b-b41b-488c-b020-36e596d6e3fd",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Parametric smallsat platform model including propulsion and telemetry budget templates.",
+    "documentationUrl": null,
+    "homepageUrl": null,
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "SmallSat-Platform-Model",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": "https://github.com/STARIONGROUP/smallsat-platform-model",
+    "shortName": "smallsat-platform-model",
+    "version": [
+      {
+        "@id": "c0eb9518-a780-4684-a6e3-1ba7c8c01582"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "e2fe0b94-ff6c-4ba8-a372-c408314fa09f",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "RF telecommunication link budget and space communication interfaces.",
+    "documentationUrl": null,
+    "homepageUrl": null,
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "ecss-e-st-32-10c",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": null,
+    "shortName": "ecss-e-st-32-10c",
+    "version": [
+      {
+        "@id": "956d39a2-f02c-4b94-941a-ce3bd7b7edce"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "e1f966e1-5253-4607-b510-3e18dfd5fa3e",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Core concurrent engineering data definitions and iteration exchange schemas for ECSS-E-TM-10-25.",
+    "documentationUrl": "https://docs.cdp4.org",
+    "homepageUrl": "https://www.cdp4.org",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "CDP4-COMET-Core",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageType": {
+      "@id": "2ba41b61-930d-4ff4-a3ca-5251fe1c8968"
+    },
+    "repositoryUrl": "https://github.com/STARIONGROUP/COMET-SDK-Community-Edition",
+    "shortName": "cdp4-comet-core",
+    "version": [
+      {
+        "@id": "30c1dc5b-b872-4152-bc42-4082f9f430e6"
+      },
+      {
+        "@id": "c424051e-68b6-440a-bbac-1a8034154cca"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "c89cb6be-33c6-4fff-aed0-b4d30bafac62",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Arcadia methodology operational analysis and system architecture template for space instruments.",
+    "documentationUrl": null,
+    "homepageUrl": "https://mbse-capella.org",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "Capella-System-Template",
+    "owner": {
+      "@id": "d41ead96-135a-46c3-ba22-36078fa9fc40"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      },
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+      }
+    ],
+    "packageType": {
+      "@id": "b07f2143-4275-47b3-ae85-341907a5a80d"
+    },
+    "repositoryUrl": "https://github.com/eclipse-capella/capella",
+    "shortName": "capella-system-template",
+    "version": [
+      {
+        "@id": "64a0b127-7510-41e2-84a6-7b565269f296"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "Package",
+    "@id": "0398a809-95c0-44b1-9867-157fe1d70c03",
+    "appliedTags": [],
+    "createdAt": "0001-01-01T00:00:00",
+    "description": "Structural and mechanical engineering domain metamodels and loads analysis.",
+    "documentationUrl": "https://ecss.nl/standard/ecss-e-st-31-01c-thermal-control-general-requirements/",
+    "homepageUrl": null,
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "ecss-e-st-31-01c",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "packageMaintainer": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+      }
+    ],
+    "packageOwner": [
+      {
+        "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+      }
+    ],
+    "packageType": {
+      "@id": "a4f54ed0-32d6-4883-9c28-f0d183f9c186"
+    },
+    "repositoryUrl": null,
+    "shortName": "ecss-e-st-31-01c",
+    "version": [
+      {
+        "@id": "220ef4f1-35f2-4183-8328-6d9c65009402"
+      }
+    ],
+    "visibility": "PUBLIC"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "f14ed309-63ac-490f-9e03-da4422b5d7fd",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 1400,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "72d5fa0a-3401-4411-8b6d-65417e9384b5"
+    },
+    "publicationDate": "2026-11-02T15:35:31.3743789Z",
+    "readme": "# SysMLv2-ISQ-Quantities\n\nStandard International System of Quantities (ISQ) units, dimensions, and quantity kinds for **SysML v2** models.\n\n## Usage\n\n\u0060\u0060\u0060sysml\nimport ISQ::*;\nimport SI::*;\n\npart spacecraft {\n    attribute mass :\u003E ISQ::mass = 450 [kg];\n}\n\u0060\u0060\u0060\n\n## Included Libraries\n\n- Base SI and derived units\n- Mechanics, thermodynamics, and electromagnetism quantities\n- Dimensionless ratios and conversion factors",
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "2025.2.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "0dbc8c8a-e4e0-4c13-ab9d-b727f4a7eefc",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 2100,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "54a3fa8b-9e90-4abe-9e5c-2b5bf8b553b1"
+    },
+    "publicationDate": "2026-11-02T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "2025.2.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "4fa3ee35-f24f-4b50-bb1c-b5f90c046d09",
+    "applicableLicenses": [
+      {
+        "@id": "0fad6c9e-7a97-4f39-bb04-a6bc5893efdf"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 860,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "a9a00525-ab46-44e0-83c8-7d13d99b2c5d"
+    },
+    "publicationDate": "2026-10-03T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "1.0.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "e70b118f-94e6-4db5-8648-7d7bc8d21007",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 210,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "791aca3f-d63b-4be7-af93-190a46ed4116"
+    },
+    "publicationDate": "2026-11-18T15:35:31.3743789Z",
+    "readme": "# ECSS-MM-PWR\n\nECSS mission model for spacecraft electrical power subsystems.\n\n## Contents\n\n| Block | Purpose |\n| --- | --- |\n| \u0060SolarArray\u0060 | Photovoltaic generation and degradation profile |\n| \u0060BatteryPack\u0060 | Depth-of-discharge and thermal limits |\n| \u0060PowerControlUnit\u0060 | Bus regulation and load switching |\n\n## Notes\n\n\u003E Aligns with ECSS-E-ST-20C power bus requirements.",
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "1.2.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "c0eb9518-a780-4684-a6e3-1ba7c8c01582",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      },
+      {
+        "@id": "f8921e7d-cf42-474d-8a73-c91768e5f599"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 145,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "88757e9b-b41b-488c-b020-36e596d6e3fd"
+    },
+    "publicationDate": "2026-11-11T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "0.8.2"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "956d39a2-f02c-4b94-941a-ce3bd7b7edce",
+    "applicableLicenses": [
+      {
+        "@id": "78a6a53b-0661-41d2-b3a0-e058ded3f186"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 190,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "e2fe0b94-ff6c-4ba8-a372-c408314fa09f"
+    },
+    "publicationDate": "2026-10-03T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "0.3.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "30c1dc5b-b872-4152-bc42-4082f9f430e6",
+    "applicableLicenses": [
+      {
+        "@id": "c5fc77b2-0847-4c5f-aba7-5f6e7fb4af81"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 320,
+    "fileExtension": "zip",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "e1f966e1-5253-4607-b510-3e18dfd5fa3e"
+    },
+    "publicationDate": "2026-11-02T15:35:31.3743789Z",
+    "readme": "# CDP4-COMET-Core\n\nReference data model and exchange definitions compliant with **ECSS-E-TM-10-25**.\n\n- Parameter and parameter override definitions\n- Iteration and option baseline snapshots\n- Domain of expertise ownership rules",
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "10.25.1"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "64a0b127-7510-41e2-84a6-7b565269f296",
+    "applicableLicenses": [
+      {
+        "@id": "367fede7-b263-4db1-ac40-b94bb77ff4e8"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 185,
+    "fileExtension": "zip",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c89cb6be-33c6-4fff-aed0-b4d30bafac62"
+    },
+    "publicationDate": "2026-09-03T15:35:31.3743789Z",
+    "readme": "# Capella-System-Template\n\nArcadia starter template covering Operational Analysis, System Analysis, and Logical Architecture layers.",
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "6.1.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "220ef4f1-35f2-4183-8328-6d9c65009402",
+    "applicableLicenses": [],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 165,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "0398a809-95c0-44b1-9867-157fe1d70c03"
+    },
+    "publicationDate": "2026-09-03T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "1.0.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "bce82bdc-f526-4baf-96d2-7ee092caf04a",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 980,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "72d5fa0a-3401-4411-8b6d-65417e9384b5"
+    },
+    "publicationDate": "2026-08-04T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "2025.1.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "ea4686b9-e7fb-4bfb-8265-827e1be832ca",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 1450,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "54a3fa8b-9e90-4abe-9e5c-2b5bf8b553b1"
+    },
+    "publicationDate": "2026-08-04T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "2025.1.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "2555cb42-7518-4da7-946d-62d51b605413",
+    "applicableLicenses": [
+      {
+        "@id": "0fad6c9e-7a97-4f39-bb04-a6bc5893efdf"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 320,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "a9a00525-ab46-44e0-83c8-7d13d99b2c5d"
+    },
+    "publicationDate": "2026-07-05T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "0.9.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "ae06e707-4cc7-45f3-b1b8-f2c3beef93c5",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 180,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "791aca3f-d63b-4be7-af93-190a46ed4116"
+    },
+    "publicationDate": "2026-08-20T15:35:31.3743789Z",
+    "readme": "# ECSS-MM-PWR (1.1.0)\n\nInitial ECSS electrical power subsystem metamodel release.",
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "1.1.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "5f760af0-b28e-4ffe-8991-376a14718efe",
+    "applicableLicenses": [
+      {
+        "@id": "324b4f1b-4ca2-4af8-b3bc-bdbe4eb1da90"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 95,
+    "fileExtension": "kpar",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "791aca3f-d63b-4be7-af93-190a46ed4116"
+    },
+    "publicationDate": "2026-05-22T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "1.0.0"
+  },
+  {
+    "@type": "PackageVersion",
+    "@id": "c424051e-68b6-440a-bbac-1a8034154cca",
+    "applicableLicenses": [
+      {
+        "@id": "c5fc77b2-0847-4c5f-aba7-5f6e7fb4af81"
+      }
+    ],
+    "checkSum": "65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f",
+    "createdAt": "0001-01-01T00:00:00",
+    "downloadCount": 185,
+    "fileExtension": "zip",
+    "listed": true,
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "e1f966e1-5253-4607-b510-3e18dfd5fa3e"
+    },
+    "publicationDate": "2026-08-04T15:35:31.3743789Z",
+    "readme": null,
+    "releaseNotes": null,
+    "sizeInBytes": 3636,
+    "version": "10.25.0"
+  },
+  {
+    "@type": "PackageInvitation",
+    "@id": "3142468b-4c7b-40df-abf5-0c86781ec61d",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-16T15:35:31.3784912Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "package": {
+      "@id": "72d5fa0a-3401-4411-8b6d-65417e9384b5"
+    },
+    "packageInvitationKind": "MAINTAINER",
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+    }
+  },
+  {
+    "@type": "PackageInvitation",
+    "@id": "06914ec3-6236-4ccb-95a9-8174e78660fa",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-16T15:35:31.378614Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331602"
+    },
+    "package": {
+      "@id": "e1f966e1-5253-4607-b510-3e18dfd5fa3e"
+    },
+    "packageInvitationKind": "MAINTAINER",
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+    }
+  },
+  {
+    "@type": "PackageInvitation",
+    "@id": "f424ecce-ea0f-4648-b5cf-8a66a37a61a3",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-16T15:35:31.3786161Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+    },
+    "package": {
+      "@id": "c89cb6be-33c6-4fff-aed0-b4d30bafac62"
+    },
+    "packageInvitationKind": "MAINTAINER",
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+    }
+  },
+  {
+    "@type": "PackageInvitation",
+    "@id": "a7fe3232-81e1-467c-b784-4bea8b807022",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-16T15:35:31.3786166Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331605"
+    },
+    "package": {
+      "@id": "a9a00525-ab46-44e0-83c8-7d13d99b2c5d"
+    },
+    "packageInvitationKind": "MAINTAINER",
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+    }
+  },
+  {
+    "@type": "PackageInvitation",
+    "@id": "87364831-a985-49d6-8f68-44bb41b51962",
+    "createdAt": "0001-01-01T00:00:00",
+    "experiesAt": "2026-12-16T15:35:31.3786182Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331604"
+    },
+    "package": {
+      "@id": "791aca3f-d63b-4be7-af93-190a46ed4116"
+    },
+    "packageInvitationKind": "MAINTAINER",
+    "status": "PENDING",
+    "target": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
+    }
+  },
+  {
+    "@type": "APIKey",
+    "@id": "4f6b3dc3-f5c7-4d49-9ce7-171cd04b9b27",
+    "createdAt": "0001-01-01T00:00:00",
+    "expiresAt": "2026-07-01T00:00:00Z",
+    "lastUsedAt": "2026-11-29T15:35:31.3791386Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "ci-publish",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "permissions": [
+      "read",
+      "write"
+    ],
+    "revokedAt": null,
+    "secretHash": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "@type": "APIKey",
+    "@id": "43bd26a5-a526-4179-8fa5-0793cd02e6d0",
+    "createdAt": "0001-01-01T00:00:00",
+    "expiresAt": "2026-06-01T00:00:00Z",
+    "lastUsedAt": "2026-11-18T15:35:31.379465Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "release-bot",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "permissions": [
+      "read",
+      "write"
+    ],
+    "revokedAt": null,
+    "secretHash": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "@type": "APIKey",
+    "@id": "2acebbb9-f164-458b-9ad7-6a501ca91a99",
+    "createdAt": "0001-01-01T00:00:00",
+    "expiresAt": "2026-04-01T00:00:00Z",
+    "lastUsedAt": "2026-11-02T15:35:31.3794663Z",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "name": "local-dev",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "permissions": [
+      "read",
+      "write"
+    ],
+    "revokedAt": null,
+    "secretHash": [
+      1,
+      2,
+      3
+    ]
+  }
+]
