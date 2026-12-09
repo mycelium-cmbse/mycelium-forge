@@ -87,30 +87,51 @@ namespace Mycelium.Forge.Services
         {
             return this.ExecuteAdminOperationAsync(async accessToken =>
             {
-                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
-                using var getResponse = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
-                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, UserByIdEndpoint);
+                var userResult = await this.GetUserRepresentationAsync(userId, accessToken, cancellationToken);
 
-                if (getStatusResult.IsError)
+                if (userResult.IsError)
                 {
-                    return getStatusResult.Errors;
+                    return userResult.Errors;
                 }
 
-                var user = await getResponse.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
-
-                if (user == null)
-                {
-                    return Error.Failure(SyncFailedErrorCode, "Keycloak returned an empty user representation.");
-                }
-
+                var user = userResult.Value;
                 user["firstName"] = firstName;
                 user["lastName"] = lastName;
 
                 using var content = JsonContent.Create(user);
+                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
                 using var putResponse = await this.SendAuthenticatedAsync(HttpMethod.Put, requestUri, accessToken, content, cancellationToken);
 
                 return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, UserByIdEndpoint);
             }, "update Keycloak user", cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously retrieves the current email address of a Keycloak user from the configured realm.
+        /// </summary>
+        /// <param name="userId">The unique identifier of the Keycloak user.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the user's email address or an error.</returns>
+        public Task<ErrorOr<string>> GetUserEmailAsync(Guid userId, CancellationToken cancellationToken = default)
+        {
+            return this.ExecuteAdminOperationAsync<string>(async accessToken =>
+            {
+                var userResult = await this.GetUserRepresentationAsync(userId, accessToken, cancellationToken);
+
+                if (userResult.IsError)
+                {
+                    return userResult.Errors;
+                }
+
+                var email = userResult.Value["email"]?.GetValue<string>();
+
+                if (string.IsNullOrWhiteSpace(email))
+                {
+                    return Error.Failure(SyncFailedErrorCode, "Keycloak user representation did not contain an email address.");
+                }
+
+                return email;
+            }, "get Keycloak user email", cancellationToken);
         }
 
         /// <summary>
@@ -285,6 +306,34 @@ namespace Mycelium.Forge.Services
                 this.logger.LogError(exception, "Failed to {Operation}", sanitizedDescription);
                 return Error.Failure(SyncFailedErrorCode, exception.Message);
             }
+        }
+
+        /// <summary>
+        /// Retrieves the JSON representation of a Keycloak user by identifier using the supplied administrator access token.
+        /// </summary>
+        /// <param name="userId">The unique identifier of the Keycloak user.</param>
+        /// <param name="accessToken">The Keycloak administrator access token.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the user representation or an error.</returns>
+        private async Task<ErrorOr<JsonObject>> GetUserRepresentationAsync(Guid userId, string accessToken, CancellationToken cancellationToken)
+        {
+            var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+            using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
+            var statusResult = this.EnsureSuccessStatus(response, HttpMethod.Get, UserByIdEndpoint);
+
+            if (statusResult.IsError)
+            {
+                return statusResult.Errors;
+            }
+
+            var user = await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
+
+            if (user == null)
+            {
+                return Error.Failure(SyncFailedErrorCode, "Keycloak returned an empty user representation.");
+            }
+
+            return user;
         }
 
         /// <summary>

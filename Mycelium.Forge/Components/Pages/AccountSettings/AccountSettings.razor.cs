@@ -14,6 +14,7 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
     using ErrorOr;
 
     using Microsoft.AspNetCore.Components;
+    using Microsoft.Extensions.Options;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Common.Extensions;
@@ -31,6 +32,12 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
     public partial class AccountSettings : DisposableComponent
     {
         /// <summary>
+        /// Gets or sets the authentication options used to determine whether email changes are enabled.
+        /// </summary>
+        [Inject]
+        public IOptions<AuthenticationOptions> AuthenticationOptions { get; set; }
+
+        /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.
         /// </summary>
         [Inject]
@@ -47,6 +54,11 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         /// </summary>
         [Inject]
         public IAccountSettingsViewModel ViewModel { get; set; }
+
+        /// <summary>
+        /// Gets a value indicating whether self-service email change is enabled in this instance.
+        /// </summary>
+        private bool IsEmailChangeEnabled => this.AuthenticationOptions.Value.AllowEmailChange;
 
         /// <summary>
         /// Method invoked when the component is ready to start, having received its

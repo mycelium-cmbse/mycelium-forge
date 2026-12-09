@@ -132,11 +132,12 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// </summary>
             /// <param name="builder">The distributed application builder.</param>
             /// <param name="keycloakPublicUrlParameter">The publish-mode parameter representing the public Keycloak URL.</param>
+            /// <param name="verifyEmailParameter">The publish-mode parameter controlling whether email changes are enabled.</param>
             /// <param name="keycloakAdminPassword">The Keycloak administrator password parameter.</param>
             /// <param name="migrator">The migrator project resource builder.</param>
             /// <param name="seeder">The seeder project resource builder.</param>
             /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> keycloakAdminPassword, IResourceBuilder<ProjectResource> migrator, IResourceBuilder<ProjectResource> seeder)
+            public IResourceBuilder<ProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> verifyEmailParameter, IResourceBuilder<ParameterResource> keycloakAdminPassword, IResourceBuilder<ProjectResource> migrator, IResourceBuilder<ProjectResource> seeder)
             {
                 project.WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword);
 
@@ -145,19 +146,21 @@ namespace Mycelium.Forge.AppHost.Extensions
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
                         .WithEnvironment("Authentication__Authority", $"{keycloakPublicUrlParameter}/realms/forge")
                         .WithEnvironment("Authentication__MetadataAddress", $"http://{AppHostConstants.Keycloak}:8080/realms/forge/.well-known/openid-configuration")
+                        .WithEnvironment("Authentication__AllowEmailChange", verifyEmailParameter)
                         .WaitForCompletion(migrator)
                         .WaitForCompletion(seeder);
                 }
                 else
                 {
                     project.WithEnvironment("Authentication__Authority", $"{AppHostConstants.DevelopmentKeycloakPublicUrl}/realms/forge")
+                        .WithEnvironment("Authentication__AllowEmailChange", "true")
                         .WaitForCompletion(seeder);
                 }
 
                 return project.PublishAsDockerComposeService((_, service) =>
                 {
                     service.Restart = "unless-stopped";
-                    service.Ports = ["127.0.0.1:${APP_PORT:-8080}:8080"];
+                    service.Ports = ["127.0.0.1:${APP_PORT:-8080}:${FORGE_PORT:-8080}"];
 
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
                     {

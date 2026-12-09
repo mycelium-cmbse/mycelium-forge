@@ -9,9 +9,11 @@
 
 namespace Mycelium.Forge.Extensions
 {
+    using System.Globalization;
     using System.Security.Claims;
     using System.Text.Json;
 
+    using Microsoft.AspNetCore.Authentication;
     using Microsoft.AspNetCore.Authentication.Cookies;
     using Microsoft.AspNetCore.Authentication.OpenIdConnect;
     using Microsoft.IdentityModel.JsonWebTokens;
@@ -19,7 +21,10 @@ namespace Mycelium.Forge.Extensions
     using Microsoft.IdentityModel.Tokens;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Common.Extensions;
     using Mycelium.Forge.Services;
+
+    using AuthenticationOptions = Mycelium.Forge.Common.AuthenticationOptions;
 
     /// <summary>
     /// Provides extension methods registering OpenID Connect interactive authentication (F1-01, SSS-FG-AUTH-S1A).
@@ -27,14 +32,17 @@ namespace Mycelium.Forge.Extensions
     public static class AuthenticationServiceCollectionExtensions
     {
         /// <summary>
+        /// The minimum interval between periodic Keycloak email reconciliation checks in <see cref="OnValidatePrincipal" />.
+        /// </summary>
+        private static readonly TimeSpan PrincipalValidationInterval = TimeSpan.FromMinutes(1);
+
+        /// <summary>
         /// Adds the realm roles of the access token to the signed-in identity and provisions or reconciles the Forge account
         /// of the user on sign-in.
         /// </summary>
         /// <remarks>
         /// The ID token does not carry the realm roles, the access token does. Roles unknown to <see cref="RoleKind" /> are
-        /// ignored. Claims are currently reconciled on sign-in; periodic cookie/token validation and refresh can be added later
-        /// via <see cref="CookieAuthenticationEvents.OnValidatePrincipal" /> together with the refresh token or UserInfo
-        /// endpoint.
+        /// ignored. Periodic reconciliation against Keycloak is handled by <see cref="OnValidatePrincipal" />.
         /// </remarks>
         /// <param name="context">The <see cref="TokenValidatedContext" /> of the sign-in.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
@@ -79,6 +87,73 @@ namespace Mycelium.Forge.Extensions
         }
 
         /// <summary>
+        /// Periodically reconciles the signed-in cookie principal's email claim and Forge account record against Keycloak.
+        /// </summary>
+        /// <param name="context">The <see cref="CookieValidatePrincipalContext" /> of the current request.</param>
+        /// <returns>A <see cref="Task" /> representing the asynchronous validation operation.</returns>
+        public static async Task OnValidatePrincipal(CookieValidatePrincipalContext context)
+        {
+            if (context.Principal?.Identity is not ClaimsIdentity { IsAuthenticated: true } identity)
+            {
+                return;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+
+            if (TryGetLastValidatedUtc(context.Properties, out var lastValidated) && now - lastValidated < PrincipalValidationInterval)
+            {
+                return;
+            }
+
+            var subject = context.Principal.FindFirstValue(AuthenticationConstants.SubjectClaimType) ?? context.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!Guid.TryParse(subject, out var userId))
+            {
+                return;
+            }
+
+            var keycloakAdminClient = context.HttpContext.RequestServices.GetService<IKeycloakAdminClient>();
+
+            context.Properties.Items[AuthenticationConstants.LastValidatedProperty] = now.ToString("O", CultureInfo.InvariantCulture);
+            context.ShouldRenew = true;
+
+            var emailResult = await keycloakAdminClient.GetUserEmailAsync(userId, context.HttpContext.RequestAborted);
+
+            if (emailResult.IsError || string.IsNullOrWhiteSpace(emailResult.Value))
+            {
+                if (emailResult.IsError)
+                {
+                    var logger = context.HttpContext.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(AuthenticationServiceCollectionExtensions));
+                    logger?.LogWarning("Failed to reconcile principal email from Keycloak for user {UserId}: {Errors}", userId, emailResult.Errors.ToJoinedDescriptions());
+                }
+
+                return;
+            }
+
+            var normalizedEmail = emailResult.Value.Trim().ToLowerInvariant();
+            var currentEmail = context.Principal.FindFirstValue(AuthenticationConstants.EmailClaimType) ?? context.Principal.FindFirstValue(ClaimTypes.Email);
+
+            if (string.Equals(currentEmail, normalizedEmail, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var existingEmailClaims = identity.Claims
+                .Where(claim => claim.Type is AuthenticationConstants.EmailClaimType or ClaimTypes.Email)
+                .ToList();
+
+            foreach (var claim in existingEmailClaims)
+            {
+                identity.RemoveClaim(claim);
+            }
+
+            identity.AddClaim(new Claim(AuthenticationConstants.EmailClaimType, normalizedEmail));
+
+            var provisioner = context.HttpContext.RequestServices.GetService<IAccountProvisioner>();
+            await provisioner.ProvisionAsync(context.Principal, context.HttpContext.RequestAborted);
+        }
+
+        /// <summary>
         /// Adds the Forge authentication services to the specified <see cref="IServiceCollection" />.
         /// </summary>
         /// <param name="services">The <see cref="IServiceCollection" /> to configure.</param>
@@ -110,6 +185,7 @@ namespace Mycelium.Forge.Extensions
                         options.ExpireTimeSpan = TimeSpan.FromDays(7);
                         options.SlidingExpiration = true;
                         options.Cookie.SecurePolicy = securePolicy;
+                        options.Events.OnValidatePrincipal = OnValidatePrincipal;
                     })
                     .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, options =>
                     {
@@ -156,6 +232,30 @@ namespace Mycelium.Forge.Extensions
 
                 return services;
             }
+        }
+
+        /// <summary>
+        /// Reads the timestamp of the last principal validation from the authentication properties, falling back to the cookie issue time.
+        /// </summary>
+        /// <param name="properties">The authentication properties stored with the cookie.</param>
+        /// <param name="lastValidatedUtc">When this method returns, contains the parsed UTC timestamp if available.</param>
+        /// <returns><see langword="true" /> if a valid timestamp was resolved; otherwise, <see langword="false" />.</returns>
+        private static bool TryGetLastValidatedUtc(AuthenticationProperties properties, out DateTimeOffset lastValidatedUtc)
+        {
+            if (properties.Items.TryGetValue(AuthenticationConstants.LastValidatedProperty, out var rawTimestamp) &&
+                DateTimeOffset.TryParse(rawTimestamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out lastValidatedUtc))
+            {
+                return true;
+            }
+
+            if (properties.IssuedUtc.HasValue)
+            {
+                lastValidatedUtc = properties.IssuedUtc.Value;
+                return true;
+            }
+
+            lastValidatedUtc = default;
+            return false;
         }
 
         /// <summary>

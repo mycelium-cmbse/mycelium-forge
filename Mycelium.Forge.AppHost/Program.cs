@@ -120,7 +120,7 @@ namespace Mycelium.Forge.AppHost
                 .WithHttpHealthCheck("/health/ready", endpointName: "management")
                 .WithForgeContainerDefaults(AppHostConstants.Keycloak)
                 .WaitFor(authenticationPostgres)
-                .WithKeycloakEnvironmentAndPublishConfiguration(builder, out var keycloakPublicUrlParameter);
+                .WithKeycloakEnvironmentAndPublishConfiguration(builder, out var keycloakPublicUrlParameter, out var verifyEmailParameter);
 
             var migrator = builder.AddProject<Mycelium_Forge>(AppHostConstants.Migrator, options => options.ExcludeLaunchProfile = true)
                 .WithArgs("migrate")
@@ -158,7 +158,7 @@ namespace Mycelium.Forge.AppHost
                 .WithEnvironment("KeycloakSpi__ApiKey", spiApiKey)
                 .WaitFor(garage)
                 .WaitFor(keycloak)
-                .WithForgeEnvironmentAndPublishConfiguration(builder, keycloakPublicUrlParameter, keycloakAdminPassword, migrator, seeder);
+                .WithForgeEnvironmentAndPublishConfiguration(builder, keycloakPublicUrlParameter, verifyEmailParameter, keycloakAdminPassword, migrator, seeder);
 
             if (!builder.ExecutionContext.IsPublishMode)
             {
