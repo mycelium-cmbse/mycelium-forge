@@ -83,7 +83,7 @@ namespace Mycelium.Forge.Data
         /// <returns>The resolved seed artifact file path.</returns>
         public string GetArtifactFilePath()
         {
-            return ResolveFilePath(this.options.ArtifactFilePath, "seed_model.kpar");
+            return ResolveFilePath(this.options.ArtifactFilePath);
         }
 
         /// <summary>
@@ -97,11 +97,11 @@ namespace Mycelium.Forge.Data
         /// </exception>
         private static void ValidateAccountRoles(List<Account> accounts, Dictionary<Guid, IReadOnlyList<RoleKind>> accountRoles)
         {
-            var unknownAccountId = accountRoles.Keys.FirstOrDefault(accountId => accounts.TrueForAll(account => account.Id != accountId));
+            var missingAccountIds = accountRoles.Keys.Except(accounts.Select(account => account.Id)).ToList();
 
-            if (unknownAccountId != Guid.Empty)
+            if (missingAccountIds.Count > 0)
             {
-                throw new InvalidOperationException($"Seed roles refer to account '{unknownAccountId}', which is not defined in the development seed data.");
+                throw new InvalidOperationException($"Seed roles refer to undefined accounts: {string.Join(", ", missingAccountIds)}.");
             }
 
             var unmappedAccount = accounts.Find(account => !accountRoles.ContainsKey(account.Id));
@@ -114,23 +114,28 @@ namespace Mycelium.Forge.Data
 
         /// <summary>
         /// Resolves a configured path against the current working directory when present, otherwise relative to
-        /// <see cref="AppContext.BaseDirectory" />, when not already rooted. Falls back to the default seed resources
-        /// location when no path is configured.
+        /// <see cref="AppContext.BaseDirectory" />, when not already rooted.
         /// </summary>
+        /// <remarks>
+        /// Default seed resource paths are supplied exclusively by <see cref="SeedOptions" />; explicitly configuring
+        /// an empty or whitespace path fails fast rather than silently falling back to defaults.
+        /// </remarks>
         /// <param name="configuredPath">The configured file path.</param>
-        /// <param name="defaultFileName">The default seed resource file name.</param>
         /// <returns>The resolved absolute file path.</returns>
-        private static string ResolveFilePath(string configuredPath, string defaultFileName)
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="configuredPath" /> is <see langword="null" />, empty, or consists only of white-space characters.
+        /// </exception>
+        private static string ResolveFilePath(string configuredPath)
         {
-            var path = string.IsNullOrWhiteSpace(configuredPath) ? Path.Combine("Data", "Resources", defaultFileName) : configuredPath;
+            ArgumentException.ThrowIfNullOrWhiteSpace(configuredPath);
 
-            if (Path.IsPathRooted(path))
+            if (Path.IsPathRooted(configuredPath))
             {
-                return path;
+                return configuredPath;
             }
 
-            var currentDirectoryPath = Path.GetFullPath(path);
-            return File.Exists(currentDirectoryPath) ? currentDirectoryPath : Path.Combine(AppContext.BaseDirectory, path);
+            var currentDirectoryPath = Path.GetFullPath(configuredPath);
+            return File.Exists(currentDirectoryPath) ? currentDirectoryPath : Path.Combine(AppContext.BaseDirectory, configuredPath);
         }
 
         /// <summary>
@@ -156,7 +161,7 @@ namespace Mycelium.Forge.Data
         /// <returns>The populated reference <see cref="SeedData" /> instance.</returns>
         private SeedData LoadReferenceData()
         {
-            var referenceFilePath = ResolveFilePath(this.options.ReferenceFilePath, "seed-reference.json");
+            var referenceFilePath = ResolveFilePath(this.options.ReferenceFilePath);
 
             if (!File.Exists(referenceFilePath))
             {
@@ -181,7 +186,7 @@ namespace Mycelium.Forge.Data
         private SeedData LoadDevSeedData()
         {
             var referenceSeedData = this.GetReferenceData();
-            var devFilePath = ResolveFilePath(this.options.DevFilePath, "seed-dev.json");
+            var devFilePath = ResolveFilePath(this.options.DevFilePath);
 
             if (!File.Exists(devFilePath))
             {
@@ -218,7 +223,7 @@ namespace Mycelium.Forge.Data
             }
 
             var accounts = things.OfType<Account>().ToList();
-            var accountRoles = LoadRoles(ResolveFilePath(this.options.RolesFilePath, "seed-roles.json"));
+            var accountRoles = LoadRoles(ResolveFilePath(this.options.RolesFilePath));
             ValidateAccountRoles(accounts, accountRoles);
 
             return new SeedData

@@ -12,6 +12,7 @@ namespace Mycelium.Forge.Tests.Data
     using System;
     using System.Collections.Generic;
     using System.Collections.Immutable;
+    using System.IO;
     using System.Linq;
     using System.Net.Http;
     using System.Text.Json;
@@ -257,6 +258,18 @@ namespace Mycelium.Forge.Tests.Data
             // Case 5: Exception thrown during SeedDevAsync returns false
             this.keycloakAdminClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("Connection refused"));
             Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
+
+            // Case 6: GetDevSeedData failure returns false without deleting or importing existing Keycloak users
+            this.keycloakAdminClientMock.Invocations.Clear();
+            this.keycloakAdminClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
+            this.seedDataProviderMock.Setup(x => x.GetDevSeedData()).Throws(new FileNotFoundException("Missing seed-dev.json"));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
+                this.keycloakAdminClientMock.Verify(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>()), Times.Never);
+                this.keycloakAdminClientMock.Verify(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+            }
         }
 
         private static void AssertUserPayload(JsonElement payload, Account account, string expectedPassword, IEnumerable<string> expectedRoles)

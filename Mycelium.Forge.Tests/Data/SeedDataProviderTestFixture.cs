@@ -223,11 +223,16 @@ namespace Mycelium.Forge.Tests.Data
             var invalidRoleValueProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRoleValueDevPath, RolesFilePath = invalidRoleValueRolesPath }));
             Assert.That(() => invalidRoleValueProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
 
-            // Case 7: Role mappings that refer to an unknown account, or accounts without a role mapping, throw InvalidOperationException
+            // Case 7: Role mappings that refer to an unknown account (including Guid.Empty), or accounts without a role mapping, throw InvalidOperationException
             var unknownAccountRolesPath = Path.Combine(validDirectory, "unknown-account-roles.json");
             File.WriteAllText(unknownAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.NewGuid(), [nameof(RoleKind.Account)] } }));
             var unknownAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unknownAccountRolesPath }));
-            Assert.That(() => unknownAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("not defined"));
+            Assert.That(() => unknownAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
+
+            var emptyGuidAccountRolesPath = Path.Combine(validDirectory, "empty-guid-account-roles.json");
+            File.WriteAllText(emptyGuidAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.Empty, [nameof(RoleKind.Account)] } }));
+            var emptyGuidAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = emptyGuidAccountRolesPath }));
+            Assert.That(() => emptyGuidAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
 
             var unmappedAccountRolesPath = Path.Combine(validDirectory, "unmapped-account-roles.json");
             File.WriteAllText(unmappedAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] } }));
@@ -244,7 +249,8 @@ namespace Mycelium.Forge.Tests.Data
             var relativeArtifactPath = Path.Combine("relative-seed-dir", "model.kpar");
             var relativeProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = relativeArtifactPath }));
 
-            var defaultProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = string.Empty }));
+            var defaultProvider = new SeedDataProvider(Options.Create(new SeedOptions()));
+            var emptyProvider = new SeedDataProvider(Options.Create(new SeedOptions { ArtifactFilePath = string.Empty }));
 
             var cwdDirectory = Path.Combine(this.tempDirectory, "cwd-seed");
             Directory.CreateDirectory(cwdDirectory);
@@ -269,7 +275,34 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(absoluteProvider.GetArtifactFilePath(), Is.EqualTo(absoluteArtifactPath));
                 Assert.That(relativeProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, relativeArtifactPath)));
                 Assert.That(defaultProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, "Data", "Resources", "seed_model.kpar")));
+                Assert.That(() => emptyProvider.GetArtifactFilePath(), Throws.InstanceOf<ArgumentException>());
                 Assert.That(cwdResolvedArtifactPath, Is.EqualTo(cwdArtifactFilePath));
+            }
+        }
+
+        [Test]
+        public void VerifyCommittedSeedResources()
+        {
+            var provider = new SeedDataProvider(Options.Create(new SeedOptions()));
+            var referenceData = provider.GetReferenceData();
+            var devSeedData = provider.GetDevSeedData();
+            var artifactFilePath = provider.GetArtifactFilePath();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(referenceData.Countries, Is.Not.Empty);
+                Assert.That(referenceData.PackageTypes, Is.Not.Empty);
+                Assert.That(referenceData.Licenses, Is.Not.Empty);
+                Assert.That(devSeedData.Forge, Is.Not.Null);
+                Assert.That(devSeedData.Countries, Is.Not.Empty);
+                Assert.That(devSeedData.PackageTypes, Is.Not.Empty);
+                Assert.That(devSeedData.Licenses, Is.Not.Empty);
+                Assert.That(devSeedData.Accounts, Is.Not.Empty);
+                Assert.That(devSeedData.AccountRoles, Is.Not.Empty);
+                Assert.That(devSeedData.Organizations, Is.Not.Empty);
+                Assert.That(devSeedData.Packages, Is.Not.Empty);
+                Assert.That(devSeedData.PackageVersions, Is.Not.Empty);
+                Assert.That(File.Exists(artifactFilePath), Is.True);
             }
         }
 

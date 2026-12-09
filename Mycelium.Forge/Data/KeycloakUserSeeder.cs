@@ -143,6 +143,9 @@ namespace Mycelium.Forge.Data
         {
             try
             {
+                var seedData = this.seedDataProvider.GetDevSeedData();
+                var accountsToSeed = seedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, ResolveAccountRoles(account.Id, seedData))).ToList();
+
                 var deleteResult = await this.keycloakAdminClient.DeleteAllUsersAsync(cancellationToken);
 
                 if (deleteResult.IsError)
@@ -150,9 +153,6 @@ namespace Mycelium.Forge.Data
                     this.logger.LogError("Failed to delete existing Keycloak users: {Errors}", deleteResult.Errors.ToJoinedDescriptions());
                     return false;
                 }
-
-                var seedData = this.seedDataProvider.GetDevSeedData();
-                var accountsToSeed = seedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, ResolveAccountRoles(account.Id, seedData))).ToList();
 
                 return await this.ImportUsersAsync(accountsToSeed, true, cancellationToken);
             }

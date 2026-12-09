@@ -543,6 +543,7 @@ namespace Mycelium.Forge.Tests.Data
             Assert.That(await this.databaseSeeder.SeedDevAsync(CancellationToken.None), Is.False);
 
             // Case 7: Null artifact store returns false in SeedDevAsync while still allowing baseline SeedAsync
+            this.ClearInvocations();
             this.SetupExecuteInTransaction();
             this.lastTransactionResult = null;
             var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object);
@@ -550,6 +551,7 @@ namespace Mycelium.Forge.Tests.Data
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(await seederWithoutArtifactStore.SeedDevAsync(CancellationToken.None), Is.False);
+                this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
                 Assert.That(await seederWithoutArtifactStore.SeedAsync(CancellationToken.None), Is.True);
                 this.AssertTransactionResult(true);
             }

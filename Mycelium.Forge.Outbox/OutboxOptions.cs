@@ -9,8 +9,6 @@
 
 namespace Mycelium.Forge.Outbox
 {
-    using Mycelium.Forge.Common;
-
     /// <summary>
     /// Represents configuration settings for the transactional outbox dispatcher and retry behavior,
     /// bound from the <see cref="SectionName" /> section of the application settings.
@@ -25,12 +23,12 @@ namespace Mycelium.Forge.Outbox
     /// batches complete within the lease window, otherwise messages are repeatedly cancelled or skipped and consume
     /// delivery attempts.
     /// </remarks>
-    public class OutboxOptions : IOptionsSection
+    public class OutboxOptions
     {
         /// <summary>
-        /// Gets the name of the configuration section holding the outbox settings.
+        /// The name of the configuration section holding the outbox settings.
         /// </summary>
-        public static string SectionName => "Outbox";
+        public const string SectionName = "Outbox";
 
         /// <summary>
         /// Gets or sets a value indicating whether the outbox dispatcher background service is enabled.

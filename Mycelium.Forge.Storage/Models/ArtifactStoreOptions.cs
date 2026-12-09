@@ -9,17 +9,15 @@
 
 namespace Mycelium.Forge.Storage.Models
 {
-    using Mycelium.Forge.Common;
-
     /// <summary>
     /// Configuration options for connecting to S3-compatible content-addressed object storage.
     /// </summary>
-    public class ArtifactStoreOptions : IOptionsSection
+    public class ArtifactStoreOptions
     {
         /// <summary>
-        /// Gets the configuration section name used in application settings.
+        /// The configuration section name used in application settings.
         /// </summary>
-        public static string SectionName => "ArtifactStore";
+        public const string SectionName = "ArtifactStore";
 
         /// <summary>
         /// Gets or sets the service endpoint URL of the object storage cluster.
