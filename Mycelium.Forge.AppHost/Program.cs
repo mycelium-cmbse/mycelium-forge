@@ -114,7 +114,6 @@ namespace Mycelium.Forge.AppHost
                 .WithEnvironment("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
                 .WithEnvironment("KC_HEALTH_ENABLED", "true")
                 .WithEnvironment("FORGE_CLIENT_SECRET", clientSecret)
-                .WithEnvironment("FORGE_KEYCLOAK_VERIFY_EMAIL", "false")
                 .WithEnvironment("FORGE_SPI_API_KEY", spiApiKey)
                 .WithHttpEndpoint(8081, 8080, "http")
                 .WithHttpEndpoint(null, 9000, "management")
@@ -163,7 +162,16 @@ namespace Mycelium.Forge.AppHost
 
             if (!builder.ExecutionContext.IsPublishMode)
             {
-                keycloak.WithEnvironment("FORGE_SPI_BASE_URL", forge.GetEndpoint("http"));
+                var mailpit = builder.AddMailPit(AppHostConstants.Mailpit, 8025, 1025)
+                    .WithImageTag("v1.34")
+                    .WithForgeContainerDefaults(AppHostConstants.Mailpit);
+
+                keycloak.WithEnvironment("FORGE_KEYCLOAK_VERIFY_EMAIL", "true")
+                    .WithEnvironment("FORGE_SMTP_HOST", mailpit.GetEndpoint("smtp").Property(EndpointProperty.Host))
+                    .WithEnvironment("FORGE_SMTP_PORT", mailpit.GetEndpoint("smtp").Property(EndpointProperty.Port))
+                    .WithEnvironment("FORGE_SMTP_FROM", "noreply@mycelium-forge.local")
+                    .WithEnvironment("FORGE_SPI_BASE_URL", forge.GetEndpoint("http"))
+                    .WaitFor(mailpit);
             }
 
             builder.Build().Run();

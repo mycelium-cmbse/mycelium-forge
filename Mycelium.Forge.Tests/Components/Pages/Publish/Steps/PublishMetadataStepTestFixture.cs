@@ -55,7 +55,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.package = new Package { Name = "test-pkg", ShortName = "test-pkg", Description = "A description" };
             this.packageVersion = new PackageVersion { Version = "1.0.0" };
             this.organizationScope = new Organization { Id = Guid.NewGuid(), Name = "Org", ShortName = "org", DefaultPackageVisibility = VisibilityKind.INTERNAL };
-            this.accountScope = new Account { Id = Guid.NewGuid(), Name = "User", ShortName = "user", IsVerified = false, DefaultPackageVisibility = VisibilityKind.PRIVATE };
+            this.accountScope = new Account { Id = Guid.NewGuid(), Name = "User", ShortName = "user", DefaultPackageVisibility = VisibilityKind.PRIVATE };
             this.stagedArtefact = new PublishArtefactModel { Kind = ArtifactKind.Kpar, StagingToken = "token-kpar" };
             this.apacheLicense = new License { Id = Guid.NewGuid(), Name = "Apache License 2.0", SpdxIdentifier = "Apache-2.0", LicenseText = "Apache text" };
             this.mitLicense = new License { Id = Guid.NewGuid(), Name = "MIT License", SpdxIdentifier = "MIT", LicenseText = "MIT text" };
@@ -259,23 +259,21 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             var renderedStep = this.context.Render<PublishMetadataStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
             var step = renderedStep.Instance;
 
-            // Case 1: Organization scope verified properties and visibility constraints
+            // Case 1: Organization scope properties and visibility constraints
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(step.IsKpar, Is.True);
                 Assert.That(step.IsPackageNameDisabled, Is.True);
-                Assert.That(step.IsSelectedScopeVerified, Is.True);
                 Assert.That(step.IsScopeOrganization, Is.True);
                 Assert.That(step.GetScopePackageCoordinate(), Is.EqualTo("@org/test-pkg"));
                 Assert.That(step.IsVisibilityItemDisabled(VisibilityKind.INTERNAL), Is.False);
             }
 
-            // Case 2: Account scope unverified properties and internal visibility disabled
+            // Case 2: Account scope properties and internal visibility disabled
             this.viewModelMock.Setup(x => x.SelectedScope).Returns(this.accountScope);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(step.IsSelectedScopeVerified, Is.False);
                 Assert.That(step.IsScopeOrganization, Is.False);
                 Assert.That(step.IsVisibilityItemDisabled(VisibilityKind.INTERNAL), Is.True);
                 Assert.That(step.IsVisibilityItemDisabled(VisibilityKind.PUBLIC), Is.False);

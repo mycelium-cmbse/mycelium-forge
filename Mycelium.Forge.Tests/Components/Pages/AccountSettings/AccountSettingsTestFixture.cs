@@ -24,6 +24,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
 
     using ErrorOr;
 
+    using Microsoft.AspNetCore.Components;
     using Microsoft.Extensions.DependencyInjection;
 
     using Moq;
@@ -77,8 +78,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Email = "alex.rivera@example.com",
                 Origin = "Darmstadt, Germany",
                 Website = "https://stariongroup.eu",
-                PrimaryAddress = addressId,
-                IsVerified = true
+                PrimaryAddress = addressId
             };
 
             this.primaryAddress = new Address
@@ -140,6 +140,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             this.organizationsSourceList.Dispose();
             this.dialogProvider.Dispose();
             await this.context.DisposeAsync();
+        }
+
+        [Test]
+        public async Task VerifyOnChangeEmail()
+        {
+            var accountSettingsPage = this.context.Render<AccountSettings>();
+            var navigationManager = this.context.Services.GetRequiredService<NavigationManager>();
+            var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            Assert.That(changeEmailButton, Is.Not.Null);
+
+            await accountSettingsPage.InvokeAsync(() => changeEmailButton!.Find("button").ClickAsync());
+
+            Assert.That(navigationManager.Uri, Does.EndWith(PageRoutes.UpdateEmail));
         }
 
         [Test]
@@ -332,8 +345,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             var accountSettingsPage = this.context.Render<AccountSettings>();
             var addressesManager = accountSettingsPage.FindComponent<AddressesManager>();
             var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
-            var tooltip = accountSettingsPage.FindComponent<BbTooltip>();
-            var tooltipContent = tooltip.FindComponent<BbTooltipContent>();
 
             using (Assert.EnterMultipleScope())
             {
@@ -341,9 +352,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Assert.That(addressesManager, Is.Not.Null);
                 Assert.That(addressesManager.Instance.ViewModel, Is.EqualTo(this.addressesManagerViewModelMock.Object));
                 Assert.That(changeEmailButton, Is.Not.Null);
-                Assert.That(changeEmailButton!.Instance.Disabled, Is.True);
-                Assert.That(tooltip, Is.Not.Null);
-                Assert.That(tooltipContent, Is.Not.Null);
+                Assert.That(changeEmailButton!.Instance.Disabled, Is.False);
                 this.viewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
             }
         }

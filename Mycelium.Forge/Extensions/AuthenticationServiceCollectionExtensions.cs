@@ -27,21 +27,6 @@ namespace Mycelium.Forge.Extensions
     public static class AuthenticationServiceCollectionExtensions
     {
         /// <summary>
-        /// The claim type carrying the preferred username issued by the identity provider.
-        /// </summary>
-        private const string PreferredUsernameClaimType = "preferred_username";
-
-        /// <summary>
-        /// The claim type carrying the realm access of the user in the access token.
-        /// </summary>
-        private const string RealmAccessClaimType = "realm_access";
-
-        /// <summary>
-        /// The property of the realm access claim listing the realm roles.
-        /// </summary>
-        private const string RolesProperty = "roles";
-
-        /// <summary>
         /// Adds the realm roles of the access token to the signed-in identity and provisions or reconciles the Forge account
         /// of the user on sign-in.
         /// </summary>
@@ -73,6 +58,24 @@ namespace Mycelium.Forge.Extensions
             {
                 context.Fail(string.Join(", ", result.Errors.Select(error => error.Description)));
             }
+        }
+
+        /// <summary>
+        /// Forwards custom Keycloak application-initiated action parameters from <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties" />
+        /// onto the OpenID Connect authorization redirect message.
+        /// </summary>
+        /// <param name="context">The <see cref="RedirectContext" /> for the identity provider redirect.</param>
+        /// <returns>A completed <see cref="Task" />.</returns>
+        public static Task OnRedirectToIdentityProvider(RedirectContext context)
+        {
+            if (context.Properties.Parameters.TryGetValue(AuthenticationConstants.KeycloakActionParameter, out var action) &&
+                action is string actionValue &&
+                !string.IsNullOrWhiteSpace(actionValue))
+            {
+                context.ProtocolMessage.SetParameter(AuthenticationConstants.KeycloakActionParameter, actionValue);
+            }
+
+            return Task.CompletedTask;
         }
 
         /// <summary>
@@ -129,7 +132,7 @@ namespace Mycelium.Forge.Extensions
 
                         options.TokenValidationParameters = new TokenValidationParameters
                         {
-                            NameClaimType = PreferredUsernameClaimType,
+                            NameClaimType = AuthenticationConstants.PreferredUsernameClaimType,
                             RoleClaimType = ClaimTypes.Role
                         };
 
@@ -138,6 +141,7 @@ namespace Mycelium.Forge.Extensions
                         options.NonceCookie.SameSite = SameSiteMode.Lax;
                         options.NonceCookie.SecurePolicy = securePolicy;
 
+                        options.Events.OnRedirectToIdentityProvider = OnRedirectToIdentityProvider;
                         options.Events.OnTokenValidated = OnTokenValidated;
 
                         options.Events.OnRemoteFailure = context =>
@@ -168,8 +172,8 @@ namespace Mycelium.Forge.Extensions
 
             var token = new JsonWebTokenHandler().ReadJsonWebToken(accessToken);
 
-            if (!token.TryGetPayloadValue<JsonElement>(RealmAccessClaimType, out var realmAccess) ||
-                !realmAccess.TryGetProperty(RolesProperty, out var roles) ||
+            if (!token.TryGetPayloadValue<JsonElement>(AuthenticationConstants.RealmAccessClaimType, out var realmAccess) ||
+                !realmAccess.TryGetProperty(AuthenticationConstants.RolesProperty, out var roles) ||
                 roles.ValueKind != JsonValueKind.Array)
             {
                 return [];

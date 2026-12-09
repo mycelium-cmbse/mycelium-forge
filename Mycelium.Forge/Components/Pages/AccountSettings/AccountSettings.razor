@@ -51,29 +51,14 @@
                     <span class="flex-1 text-sm leading-xs font-medium text-foreground truncate min-w-0">
                         @(this.ViewModel.Profile.Email)
                     </span>
-                    @if (this.ViewModel.Profile.IsVerified)
-                    {
-                        <BbBadge Variant="BadgeVariant.Secondary"
-                                 Class="badge-role text-success-vivid">
-                            Verified
-                        </BbBadge>
-                    }
-                    <BbTooltip>
-                        <BbTooltipTrigger Class="inline-flex"
-                                          Focusable="false">
-                            <BbButton id="account-settings-change-email-button"
-                                      Variant="ButtonVariant.Outline"
-                                      Size="ButtonSize.Small"
-                                      Type="ButtonType.Button"
-                                      Disabled="true"
-                                      Class="button-sm">
-                                Change
-                            </BbButton>
-                        </BbTooltipTrigger>
-                        <BbTooltipContent>
-                            Work in progress
-                        </BbTooltipContent>
-                    </BbTooltip>
+                    <BbButton id="account-settings-change-email-button"
+                              Variant="ButtonVariant.Outline"
+                              Size="ButtonSize.Small"
+                              Type="ButtonType.Button"
+                              OnClick="@(this.OnChangeEmail)"
+                              Class="button-sm">
+                        Change
+                    </BbButton>
                 </div>
 
                 <div class="flex items-center gap-3 py-2.25 w-full">

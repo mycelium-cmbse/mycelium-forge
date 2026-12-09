@@ -94,11 +94,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public bool IsPackageNameDisabled => this.IsKpar || this.IsPackageMetadataReadOnly;
 
         /// <summary>
-        /// Gets a value indicating whether the selected scope is verified.
-        /// </summary>
-        public bool IsSelectedScopeVerified => this.ViewModel.SelectedScope?.IsVerified() ?? false;
-
-        /// <summary>
         /// Gets a value indicating whether the selected scope is an organization.
         /// </summary>
         public bool IsScopeOrganization => this.ViewModel.SelectedScope is IOrganization;

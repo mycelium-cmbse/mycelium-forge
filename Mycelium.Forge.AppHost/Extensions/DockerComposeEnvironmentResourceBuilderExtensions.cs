@@ -60,7 +60,13 @@ namespace Mycelium.Forge.AppHost.Extensions
         {
             { "DATABASE_USERNAME", AppHostConstants.ForgeDatabase },
             { "AUTHENTICATION_DATABASE_USERNAME", AppHostConstants.KeycloakDatabase },
-            { "FORGE_PORT", "8080" }
+            { "FORGE_PORT", "8080" },
+            { "FORGE_KEYCLOAK_VERIFY_EMAIL", "false" },
+            { "FORGE_SMTP_PORT", "587" },
+            { "FORGE_SMTP_FROM_NAME", "Mycelium Forge" },
+            { "FORGE_SMTP_AUTH", "true" },
+            { "FORGE_SMTP_SSL", "false" },
+            { "FORGE_SMTP_STARTTLS", "true" }
         };
 
         /// <param name="environment">The <see cref="IResourceBuilder{DockerComposeEnvironmentResource}" /> to configure.</param>

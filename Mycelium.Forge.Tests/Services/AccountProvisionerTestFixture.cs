@@ -67,7 +67,7 @@ namespace Mycelium.Forge.Tests.Services
             {
                 new("sub", userId.ToString()),
                 new("preferred_username", "johndoe"),
-                new("email", "john@example.com"),
+                new("email", "  John@Example.COM  "),
                 new("given_name", "John"),
                 new("family_name", "Doe")
             };
@@ -93,7 +93,7 @@ namespace Mycelium.Forge.Tests.Services
             {
                 new("sub", syncUserId.ToString()),
                 new("preferred_username", "changed-short"),
-                new("email", "new@example.com"),
+                new("email", "  New@Example.COM  "),
                 new("given_name", "Jane"),
                 new("family_name", "Doe")
             };
@@ -201,23 +201,28 @@ namespace Mycelium.Forge.Tests.Services
             {
                 new("sub", newUserId.ToString()),
                 new("preferred_username", "newuser"),
-                new("email", "newuser@example.com"),
+                new("email", "  NewUser@Example.COM  "),
                 new("given_name", "New"),
                 new("family_name", "User")
             };
 
             var newPrincipal = new ClaimsPrincipal(new ClaimsIdentity(newClaims, "OIDC"));
+            IEnumerable<IAccount> capturedCreated = [];
 
-            this.accountServiceMock
-                .Setup(service => service.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == newUserId)))
-                .ReturnsAsync(ImmutableList<IAccount>.Empty);
-
-            this.accountServiceMock
-                .Setup(service => service.CreateAsync(It.IsAny<IUserContext>(), It.Is<IEnumerable<IAccount>>(accounts => accounts.Any(a => a.ShortName == "newuser" && a.Name == "New User")), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Created);
+            this.accountServiceMock.Setup(service => service.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == newUserId))).ReturnsAsync(ImmutableList<IAccount>.Empty);
+            this.accountServiceMock.Setup(service => service.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, IEnumerable<IAccount>, CancellationToken>((_, accounts, _) => capturedCreated = accounts).ReturnsAsync(Result.Created);
 
             var createdResult = await this.provisioner.ProvisionAsync(newPrincipal, CancellationToken.None);
-            Assert.That(createdResult.IsError, Is.False);
+            var createdAccount = capturedCreated.Single();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(createdResult.IsError, Is.False);
+                Assert.That(createdAccount.ShortName, Is.EqualTo("newuser"));
+                Assert.That(createdAccount.Name, Is.EqualTo("New User"));
+                Assert.That(createdAccount.Email, Is.EqualTo("newuser@example.com"));
+                this.accountServiceMock.Verify(service => service.CreateAsync(It.IsAny<IUserContext>(), It.Is<IEnumerable<IAccount>>(accounts => accounts.Any(a => a.Id == newUserId)), It.IsAny<CancellationToken>()), Times.Once());
+            }
 
             // Case 4: Database read failure (fail)
             var failureUserId = Guid.NewGuid();

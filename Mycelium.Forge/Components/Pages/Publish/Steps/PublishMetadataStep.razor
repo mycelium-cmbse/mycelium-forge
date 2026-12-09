@@ -91,12 +91,6 @@ else
                     <TriggerContent>
                         <div class="flex items-center gap-1.5 flex-1 truncate">
                             <span>@(this.ViewModel.SelectedScope?.GetDisplayShortName() ?? string.Empty)</span>
-                            @if (this.IsSelectedScopeVerified)
-                            {
-                                <LucideIcon Name="badge-check"
-                                            Size="14"
-                                            Class="text-primary shrink-0"/>
-                            }
                         </div>
                         <LucideIcon Name="chevron-down"
                                     Size="16"

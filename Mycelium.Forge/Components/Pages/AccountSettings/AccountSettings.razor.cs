@@ -37,6 +37,12 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         public DialogService DialogService { get; set; }
 
         /// <summary>
+        /// Gets or sets the navigation manager used to redirect to authentication endpoints.
+        /// </summary>
+        [Inject]
+        public NavigationManager NavigationManager { get; set; }
+
+        /// <summary>
         /// Gets or sets the view model for the account settings page.
         /// </summary>
         [Inject]
@@ -148,6 +154,14 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         private string GetRole(IOrganization organization)
         {
             return this.IsAdmin(organization) ? "Administrator" : "Member";
+        }
+
+        /// <summary>
+        /// Navigates to the Keycloak email update endpoint with a full-page load.
+        /// </summary>
+        private void OnChangeEmail()
+        {
+            this.NavigationManager.NavigateTo(PageRoutes.UpdateEmail, true);
         }
 
         /// <summary>
