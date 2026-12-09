@@ -194,16 +194,14 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Resolves the realm role names for the specified seeded account identifier, falling back to
-        /// <see cref="RoleKind.Account" /> when no explicit mapping exists.
+        /// Resolves the realm role names for the specified seeded account identifier.
         /// </summary>
         /// <param name="accountId">The account identifier to resolve realm roles for.</param>
         /// <param name="seedData">The loaded <see cref="SeedData" /> containing account role mappings.</param>
         /// <returns>The realm role names assigned to the account.</returns>
         private static string[] ResolveAccountRoles(Guid accountId, SeedData seedData)
         {
-            var roles = seedData.AccountRoles.TryGetValue(accountId, out var configuredRoles) && configuredRoles != null ? configuredRoles : [RoleKind.Account];
-            return [.. roles.Select(role => role.ToString())];
+            return [.. seedData.AccountRoles[accountId].Select(role => role.ToString())];
         }
 
         /// <summary>

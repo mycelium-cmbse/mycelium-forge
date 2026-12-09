@@ -223,7 +223,7 @@ namespace Mycelium.Forge.Tests.Data
             var invalidRoleValueProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRoleValueDevPath, RolesFilePath = invalidRoleValueRolesPath }));
             Assert.That(() => invalidRoleValueProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
 
-            // Case 7: Role mappings that refer to an unknown account (including Guid.Empty), or accounts without a role mapping, throw InvalidOperationException
+            // Case 7: Role mappings that refer to an unknown account (including Guid.Empty), accounts without a role mapping, or null role lists throw InvalidOperationException
             var unknownAccountRolesPath = Path.Combine(validDirectory, "unknown-account-roles.json");
             File.WriteAllText(unknownAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.NewGuid(), [nameof(RoleKind.Account)] } }));
             var unknownAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unknownAccountRolesPath }));
@@ -238,6 +238,27 @@ namespace Mycelium.Forge.Tests.Data
             File.WriteAllText(unmappedAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] } }));
             var unmappedAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unmappedAccountRolesPath }));
             Assert.That(() => unmappedAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
+
+            var nullRoleListPath = Path.Combine(validDirectory, "null-role-list.json");
+            File.WriteAllText(nullRoleListPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]?> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, null } }));
+            var nullRoleListProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = nullRoleListPath }));
+            Assert.That(() => nullRoleListProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
+
+            // Case 8: Forge with empty administrators, administrator matching no seeded account, or no seeded accounts throws InvalidOperationException
+            var emptyAdminsDevPath = Path.Combine(validDirectory, "empty-admins-dev.json");
+            WriteSeedFile(emptyAdminsDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [], Account = [adminAccountId] }, new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }]);
+            var emptyAdminsProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = emptyAdminsDevPath, RolesFilePath = companionRolesPath }));
+            Assert.That(() => emptyAdminsProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+
+            var unmatchedAdminDevPath = Path.Combine(validDirectory, "unmatched-admin-dev.json");
+            WriteSeedFile(unmatchedAdminDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [Guid.NewGuid()], Account = [adminAccountId, memberAccountId] }, new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }, new Account { Id = memberAccountId, Owner = devForgeId, Name = "Bob Member", ShortName = "bob-member", Email = "bob@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }]);
+            var unmatchedAdminProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = unmatchedAdminDevPath, RolesFilePath = companionRolesPath }));
+            Assert.That(() => unmatchedAdminProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+
+            var noAccountsDevPath = Path.Combine(validDirectory, "no-accounts-dev.json");
+            WriteSeedFile(noAccountsDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [adminAccountId], Account = [] }]);
+            var noAccountsProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = noAccountsDevPath, RolesFilePath = companionRolesPath }));
+            Assert.That(() => noAccountsProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
         }
 
         [Test]

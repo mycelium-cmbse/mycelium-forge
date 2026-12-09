@@ -247,14 +247,7 @@ namespace Mycelium.Forge.Data
         /// <returns>A configured <see cref="UserContext" /> instance.</returns>
         private static UserContext GenerateDevSeederUserContext(SeedData seedData)
         {
-            var administratorAccount = seedData.Forge?.Administrator
-                .Select(administratorId => seedData.Accounts.FirstOrDefault(account => account.Id == administratorId))
-                .FirstOrDefault(account => account != null) ?? (seedData.Accounts.Count > 0 ? seedData.Accounts[0] : null);
-
-            if (administratorAccount == null)
-            {
-                return SeedData.GenerateSystemUserContext();
-            }
+            var administratorAccount = seedData.Accounts.First(account => account.Id == seedData.Forge.Administrator[0]);
 
             return new UserContext
             {

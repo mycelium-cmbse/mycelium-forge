@@ -43,7 +43,7 @@ namespace Mycelium.Forge.Tests.Data
         private IOptions<BootstrapAdminOptions> bootstrapAdminOptions;
         private Account bootstrapAccount;
         private Account adminUser;
-        private Account fallbackUser;
+        private Account memberUser;
         private SeedData testSeedData;
         private KeycloakUserSeeder seeder;
 
@@ -93,7 +93,7 @@ namespace Mycelium.Forge.Tests.Data
                 Status = ScopeStatusKind.ACTIVE
             };
 
-            this.fallbackUser = new Account
+            this.memberUser = new Account
             {
                 Id = Guid.NewGuid(),
                 Owner = forgeId,
@@ -106,12 +106,12 @@ namespace Mycelium.Forge.Tests.Data
 
             this.testSeedData = new SeedData
             {
-                Forge = new Forge { Id = forgeId, Name = "Test Forge", ShortName = "forge", Administrator = [this.adminUser.Id], Account = [this.adminUser.Id, this.fallbackUser.Id] },
+                Forge = new Forge { Id = forgeId, Name = "Test Forge", ShortName = "forge", Administrator = [this.adminUser.Id], Account = [this.adminUser.Id, this.memberUser.Id] },
                 Countries = [],
                 PackageTypes = [],
                 Licenses = [],
-                Accounts = [this.adminUser, this.fallbackUser],
-                AccountRoles = new Dictionary<Guid, IReadOnlyList<RoleKind>> { { this.adminUser.Id, [RoleKind.InstallationAdministrator, RoleKind.Account] } },
+                Accounts = [this.adminUser, this.memberUser],
+                AccountRoles = new Dictionary<Guid, IReadOnlyList<RoleKind>> { { this.adminUser.Id, [RoleKind.InstallationAdministrator, RoleKind.Account] }, { this.memberUser.Id, [RoleKind.Account] } },
                 Organizations = [],
                 OrganizationInvitations = [],
                 Packages = [],
@@ -217,9 +217,9 @@ namespace Mycelium.Forge.Tests.Data
         [Test]
         public async Task VerifySeedDevAsync()
         {
-            // Case 1: Deletes all users, imports SeedData.Accounts with overwriteExisting=true, and assigns configured roles with RoleKind.Account fallback without reading bootstrap account
+            // Case 1: Deletes all users, imports SeedData.Accounts with overwriteExisting=true, and assigns configured roles without reading bootstrap account
             string[] expectedAdminRoles = [nameof(RoleKind.InstallationAdministrator), nameof(RoleKind.Account)];
-            string[] expectedFallbackRoles = [nameof(RoleKind.Account)];
+            string[] expectedMemberRoles = [nameof(RoleKind.Account)];
             List<JsonElement> importedUsers = [];
 
             this.keycloakAdminClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), true, It.IsAny<CancellationToken>())).Callback<IEnumerable<object>, bool, CancellationToken>((users, _, _) => importedUsers.AddRange(users.Select(user => JsonSerializer.SerializeToElement(user)))).ReturnsAsync(Result.Success);
@@ -234,12 +234,12 @@ namespace Mycelium.Forge.Tests.Data
                 this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
                 this.keycloakAdminClientMock.Verify(x => x.PartialImportUsersAsync(It.Is<IEnumerable<object>>(users => users.Count() == this.testSeedData.Accounts.Count), true, CancellationToken.None), Times.Once);
                 this.keycloakAdminClientMock.Verify(x => x.AssignRealmRolesAsync(this.adminUser.Id, It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(expectedAdminRoles)), CancellationToken.None), Times.Once);
-                this.keycloakAdminClientMock.Verify(x => x.AssignRealmRolesAsync(this.fallbackUser.Id, It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(expectedFallbackRoles)), CancellationToken.None), Times.Once);
+                this.keycloakAdminClientMock.Verify(x => x.AssignRealmRolesAsync(this.memberUser.Id, It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(expectedMemberRoles)), CancellationToken.None), Times.Once);
                 this.keycloakAdminClientMock.Verify(x => x.AssignRealmRolesAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), CancellationToken.None), Times.Exactly(this.testSeedData.Accounts.Count));
             }
 
             AssertUserPayload(importedUsers[0], this.adminUser, this.options.Value.SeedUserPassword, expectedAdminRoles);
-            AssertUserPayload(importedUsers[1], this.fallbackUser, this.options.Value.SeedUserPassword, expectedFallbackRoles);
+            AssertUserPayload(importedUsers[1], this.memberUser, this.options.Value.SeedUserPassword, expectedMemberRoles);
 
             // Case 2: Failure during DeleteAllUsersAsync returns false
             this.keycloakAdminClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakAdminClient.SyncFailedErrorCode, "Delete failed"));

@@ -119,6 +119,27 @@ namespace Mycelium.Forge.Tests
                 succeedingDatabaseSeeder.Verify(x => x.SeedDevAsync(It.IsAny<CancellationToken>()), Times.Once);
                 failingKeycloakSeeder.Verify(x => x.SeedDevAsync(It.IsAny<CancellationToken>()), Times.Once);
             }
+
+            // Case 5: Prefixless key=value configuration arguments do not break "seed" or "seed dev" command matching
+            var keyValueDatabaseSeeder = new Mock<IDatabaseSeeder>(MockBehavior.Strict);
+            var keyValueKeycloakSeeder = new Mock<IKeycloakUserSeeder>(MockBehavior.Strict);
+            keyValueDatabaseSeeder.Setup(x => x.SeedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            keyValueKeycloakSeeder.Setup(x => x.SeedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            keyValueDatabaseSeeder.Setup(x => x.SeedDevAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            keyValueKeycloakSeeder.Setup(x => x.SeedDevAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            var keyValueBaselineResult = await Program.RunAsync(["seed", "Seed:DevFilePath=custom.json", "Keycloak:BaseUrl=http://127.0.0.1:1"], services => ConfigureMockSeeders(services, keyValueDatabaseSeeder.Object, keyValueKeycloakSeeder.Object));
+            var keyValueDevResult = await Program.RunAsync(["seed", "dev", "Seed:DevFilePath=custom.json", "Keycloak:BaseUrl=http://127.0.0.1:1"], services => ConfigureMockSeeders(services, keyValueDatabaseSeeder.Object, keyValueKeycloakSeeder.Object));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(keyValueBaselineResult, Is.Zero);
+                Assert.That(keyValueDevResult, Is.Zero);
+                keyValueDatabaseSeeder.Verify(x => x.SeedAsync(It.IsAny<CancellationToken>()), Times.Once);
+                keyValueKeycloakSeeder.Verify(x => x.SeedAsync(It.IsAny<CancellationToken>()), Times.Once);
+                keyValueDatabaseSeeder.Verify(x => x.SeedDevAsync(It.IsAny<CancellationToken>()), Times.Once);
+                keyValueKeycloakSeeder.Verify(x => x.SeedDevAsync(It.IsAny<CancellationToken>()), Times.Once);
+            }
         }
 
         [Test]

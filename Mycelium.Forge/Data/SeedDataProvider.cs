@@ -87,13 +87,37 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Verifies that every role mapping refers to a seeded account and that every seeded account has a role mapping.
+        /// Verifies that the development <see cref="Forge" /> defines at least one administrator and that all configured
+        /// administrator identifiers refer to seeded <see cref="Account" /> entities.
+        /// </summary>
+        /// <param name="forge">The development <see cref="Forge" /> entity.</param>
+        /// <param name="accounts">The seeded accounts.</param>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the <see cref="Forge" /> defines no administrators or references an undefined administrator account.
+        /// </exception>
+        private static void ValidateForgeAdministrators(Forge forge, List<Account> accounts)
+        {
+            if (forge.Administrator.Count == 0)
+            {
+                throw new InvalidOperationException("Development seed Forge must define at least one administrator.");
+            }
+
+            var accountIds = accounts.Select(account => account.Id).ToHashSet();
+            var missingAdministratorIds = forge.Administrator.Where(administratorId => !accountIds.Contains(administratorId)).ToList();
+
+            if (missingAdministratorIds.Count > 0)
+            {
+                throw new InvalidOperationException($"Development seed Forge administrators refer to undefined accounts: {string.Join(", ", missingAdministratorIds)}.");
+            }
+        }
+
+        /// <summary>
+        /// Verifies that every role mapping refers to a seeded account and that every seeded account has a non-null role mapping.
         /// </summary>
         /// <param name="accounts">The seeded accounts.</param>
         /// <param name="accountRoles">The account-to-role mappings.</param>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when a mapping refers to an unknown account or an account has no
-        /// mapping.
+        /// Thrown when a mapping refers to an unknown account, an account has no mapping, or an account has a null role list.
         /// </exception>
         private static void ValidateAccountRoles(List<Account> accounts, Dictionary<Guid, IReadOnlyList<RoleKind>> accountRoles)
         {
@@ -109,6 +133,13 @@ namespace Mycelium.Forge.Data
             if (unmappedAccount != null)
             {
                 throw new InvalidOperationException($"Account '{unmappedAccount.ShortName}' ({unmappedAccount.Id}) has no entry in the seed roles.");
+            }
+
+            var nullRolesAccount = accounts.Find(account => accountRoles[account.Id] == null);
+
+            if (nullRolesAccount != null)
+            {
+                throw new InvalidOperationException($"Account '{nullRolesAccount.ShortName}' ({nullRolesAccount.Id}) has a null role list in the seed roles.");
             }
         }
 
@@ -223,6 +254,7 @@ namespace Mycelium.Forge.Data
             }
 
             var accounts = things.OfType<Account>().ToList();
+            ValidateForgeAdministrators(devForge, accounts);
             var accountRoles = LoadRoles(ResolveFilePath(this.options.RolesFilePath));
             ValidateAccountRoles(accounts, accountRoles);
 

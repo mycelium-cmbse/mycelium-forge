@@ -86,7 +86,7 @@ namespace Mycelium.Forge
         /// </returns>
         public static async Task<int> RunAsync(string[] args, Action<IServiceCollection> configureServices = null)
         {
-            var commandArgs = args.TakeWhile(argument => !argument.StartsWith('-')).ToArray();
+            var commandArgs = args.TakeWhile(argument => !argument.StartsWith('-') && !argument.StartsWith('/') && !argument.Contains('=')).ToArray();
 
             // DD-18: migrations run as an explicit, one-shot invocation - an init container, a
             // `docker compose` one-shot, or an operator command - never at every replica's startup,
