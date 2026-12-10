@@ -51,29 +51,35 @@
                     <span class="flex-1 text-sm leading-xs font-medium text-foreground truncate min-w-0">
                         @(this.ViewModel.Profile.Email)
                     </span>
-                    @if (this.ViewModel.Profile.IsVerified)
+                    @if (this.IsEmailChangeEnabled)
                     {
-                        <BbBadge Variant="BadgeVariant.Secondary"
-                                 Class="badge-role text-success-vivid">
-                            Verified
-                        </BbBadge>
+                        <BbButton id="account-settings-change-email-button"
+                                  Variant="ButtonVariant.Outline"
+                                  Size="ButtonSize.Small"
+                                  Type="ButtonType.Button"
+                                  OnClick="@(this.OnChangeEmail)"
+                                  Class="button-sm">
+                            Change
+                        </BbButton>
                     }
-                    <BbTooltip>
-                        <BbTooltipTrigger Class="inline-flex"
-                                          Focusable="false">
-                            <BbButton id="account-settings-change-email-button"
-                                      Variant="ButtonVariant.Outline"
-                                      Size="ButtonSize.Small"
-                                      Type="ButtonType.Button"
-                                      Disabled="true"
-                                      Class="button-sm">
-                                Change
-                            </BbButton>
-                        </BbTooltipTrigger>
-                        <BbTooltipContent>
-                            Work in progress
-                        </BbTooltipContent>
-                    </BbTooltip>
+                    else
+                    {
+                        <BbTooltip>
+                            <BbTooltipTrigger Focusable="false">
+                                <BbButton id="account-settings-change-email-button"
+                                          Variant="ButtonVariant.Outline"
+                                          Size="ButtonSize.Small"
+                                          Type="ButtonType.Button"
+                                          Disabled="true"
+                                          Class="button-sm">
+                                    Change
+                                </BbButton>
+                            </BbTooltipTrigger>
+                            <BbTooltipContent>
+                                This feature is not enabled in this instance.
+                            </BbTooltipContent>
+                        </BbTooltip>
+                    }
                 </div>
 
                 <div class="flex items-center gap-3 py-2.25 w-full">

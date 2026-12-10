@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="AuthModule.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -17,6 +17,7 @@ namespace Mycelium.Forge.Api
     using Microsoft.AspNetCore.Authentication.Cookies;
     using Microsoft.AspNetCore.Authentication.OpenIdConnect;
     using Microsoft.AspNetCore.Mvc;
+    using Microsoft.Extensions.Options;
     using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
     using Mycelium.Forge.Common;
@@ -29,12 +30,7 @@ namespace Mycelium.Forge.Api
     public sealed class AuthModule : ICarterModule
     {
         /// <summary>
-        /// The value of the OpenID Connect <c>prompt</c> parameter that opens the identity provider registration form.
-        /// </summary>
-        private const string CreatePrompt = "create";
-
-        /// <summary>
-        /// Registers the sign-in, sign-up and sign-out endpoints on the supplied route builder.
+        /// Registers the sign-in, sign-up, sign-out and email update endpoints on the supplied route builder.
         /// </summary>
         /// <param name="app">The endpoint route builder the routes are registered on.</param>
         public void AddRoutes(IEndpointRouteBuilder app)
@@ -44,12 +40,25 @@ namespace Mycelium.Forge.Api
             app.MapGet(PageRoutes.SignUp, ([FromQuery(Name = UrlParameterNames.ReturnUrl)] string returnUrl) =>
             {
                 var properties = CreateProperties(returnUrl);
-                properties.SetParameter(OpenIdConnectParameterNames.Prompt, CreatePrompt);
+                properties.SetParameter(OpenIdConnectParameterNames.Prompt, AuthenticationConstants.CreatePrompt);
 
                 return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
             }).WithName("AuthSignUp");
 
             app.MapGet(PageRoutes.Logout, () => Results.SignOut(CreateProperties(PageRoutes.Home), [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])).WithName("AuthLogout");
+
+            app.MapGet(PageRoutes.UpdateEmail, ([FromQuery(Name = UrlParameterNames.ReturnUrl)] string returnUrl, IOptions<Mycelium.Forge.Common.AuthenticationOptions> authenticationOptions) =>
+            {
+                if (!authenticationOptions.Value.AllowEmailChange)
+                {
+                    return Results.StatusCode(StatusCodes.Status403Forbidden);
+                }
+
+                var properties = CreateProperties(string.IsNullOrWhiteSpace(returnUrl) ? PageRoutes.AccountSettings : returnUrl);
+                properties.SetParameter(AuthenticationConstants.KeycloakActionParameter, AuthenticationConstants.UpdateEmailAction);
+
+                return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
+            }).RequireAuthorization().WithName("AuthUpdateEmail");
         }
 
         /// <summary>

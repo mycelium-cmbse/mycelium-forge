@@ -47,31 +47,31 @@ namespace Mycelium.Forge.Tests.Services
             Assert.That(this.handler.EventType, Is.EqualTo(AccountProfileChanged.EventType));
 
             var accountId = Guid.NewGuid();
-            var validPayload = JsonSerializer.Serialize(new AccountProfileChanged(accountId, "alex@example.com", "Alex", "Rivera"));
+            var validPayload = JsonSerializer.Serialize(new AccountProfileChanged(accountId, "Alex", "Rivera"));
             var validMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = validPayload };
 
             // Case 1: Valid payload dispatches to KeycloakAdminClient.UpdateUserAsync
-            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, "alex@example.com", "Alex", "Rivera", CancellationToken.None)).ReturnsAsync(Result.Success);
+            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", CancellationToken.None)).ReturnsAsync(Result.Success);
 
             var validResult = await this.handler.HandleAsync(validMessage, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(validResult.IsError, Is.False);
-                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, "alex@example.com", "Alex", "Rivera", CancellationToken.None), Times.Once());
+                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", CancellationToken.None), Times.Once());
             }
 
             // Case 2: Null firstName/lastName values pass through cleanly
-            var blankNamePayload = JsonSerializer.Serialize(new AccountProfileChanged(accountId, "alex@example.com", null!, null!));
+            var blankNamePayload = JsonSerializer.Serialize(new AccountProfileChanged(accountId, null!, null!));
             var blankNameMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = blankNamePayload };
-            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, "alex@example.com", null!, null!, CancellationToken.None)).ReturnsAsync(Result.Success);
+            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, null!, null!, CancellationToken.None)).ReturnsAsync(Result.Success);
 
             var blankNameResult = await this.handler.HandleAsync(blankNameMessage, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(blankNameResult.IsError, Is.False);
-                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, "alex@example.com", null!, null!, CancellationToken.None), Times.Once());
+                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, null!, null!, CancellationToken.None), Times.Once());
             }
 
             // Case 3: Invalid JSON payload returns validation error without calling KeycloakAdminClient
@@ -88,7 +88,7 @@ namespace Mycelium.Forge.Tests.Services
 
             // Case 4: Null or empty AccountId payload returns validation error without calling KeycloakAdminClient
             var nullPayloadMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = "null" };
-            var emptyAccountPayload = JsonSerializer.Serialize(new AccountProfileChanged(Guid.Empty, "alex@example.com", "Alex", "Rivera"));
+            var emptyAccountPayload = JsonSerializer.Serialize(new AccountProfileChanged(Guid.Empty, "Alex", "Rivera"));
             var emptyAccountMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = emptyAccountPayload };
 
             var nullPayloadResult = await this.handler.HandleAsync(nullPayloadMessage, CancellationToken.None);
@@ -107,7 +107,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 5: Downstream Keycloak errors propagate directly without in-process retries
             this.keycloakAdminClientMock.Invocations.Clear();
             var downstreamError = Error.Unauthorized(KeycloakAdminClient.SyncFailedErrorCode, "Unauthorized");
-            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, "alex@example.com", "Alex", "Rivera", It.IsAny<CancellationToken>())).ReturnsAsync(downstreamError);
+            this.keycloakAdminClientMock.Setup(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", It.IsAny<CancellationToken>())).ReturnsAsync(downstreamError);
 
             var downstreamResult = await this.handler.HandleAsync(validMessage, CancellationToken.None);
 
@@ -116,7 +116,7 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(downstreamResult.IsError, Is.True);
                 Assert.That(downstreamResult.FirstError.Type, Is.EqualTo(ErrorType.Unauthorized));
                 Assert.That(downstreamResult.FirstError.Code, Is.EqualTo(KeycloakAdminClient.SyncFailedErrorCode));
-                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, "alex@example.com", "Alex", "Rivera", It.IsAny<CancellationToken>()), Times.Once());
+                this.keycloakAdminClientMock.Verify(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", It.IsAny<CancellationToken>()), Times.Once());
             }
         }
     }

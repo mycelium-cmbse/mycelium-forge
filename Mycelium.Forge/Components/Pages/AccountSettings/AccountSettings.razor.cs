@@ -14,6 +14,7 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
     using ErrorOr;
 
     using Microsoft.AspNetCore.Components;
+    using Microsoft.Extensions.Options;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Common.Extensions;
@@ -31,16 +32,33 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
     public partial class AccountSettings : DisposableComponent
     {
         /// <summary>
+        /// Gets or sets the authentication options used to determine whether email changes are enabled.
+        /// </summary>
+        [Inject]
+        public IOptions<AuthenticationOptions> AuthenticationOptions { get; set; }
+
+        /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.
         /// </summary>
         [Inject]
         public DialogService DialogService { get; set; }
 
         /// <summary>
+        /// Gets or sets the navigation manager used to redirect to authentication endpoints.
+        /// </summary>
+        [Inject]
+        public NavigationManager NavigationManager { get; set; }
+
+        /// <summary>
         /// Gets or sets the view model for the account settings page.
         /// </summary>
         [Inject]
         public IAccountSettingsViewModel ViewModel { get; set; }
+
+        /// <summary>
+        /// Gets a value indicating whether self-service email change is enabled in this instance.
+        /// </summary>
+        private bool IsEmailChangeEnabled => this.AuthenticationOptions.Value.AllowEmailChange;
 
         /// <summary>
         /// Method invoked when the component is ready to start, having received its
@@ -148,6 +166,14 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         private string GetRole(IOrganization organization)
         {
             return this.IsAdmin(organization) ? "Administrator" : "Member";
+        }
+
+        /// <summary>
+        /// Navigates to the Keycloak email update endpoint with a full-page load.
+        /// </summary>
+        private void OnChangeEmail()
+        {
+            this.NavigationManager.NavigateTo(PageRoutes.UpdateEmail, true);
         }
 
         /// <summary>

@@ -13,9 +13,68 @@
   "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
+  "eventsListeners": ["jboss-logging", "forge-email-updated"],
   "attributes": {
     "userProfileEnabled": "true"
   },
+  "smtpServer": {
+    "host": "${FORGE_SMTP_HOST:}",
+    "port": "${FORGE_SMTP_PORT:1025}",
+    "from": "${FORGE_SMTP_FROM:noreply@mycelium-forge.local}",
+    "fromDisplayName": "${FORGE_SMTP_FROM_NAME:Mycelium Forge}",
+    "auth": "${FORGE_SMTP_AUTH:false}",
+    "user": "${FORGE_SMTP_USER:}",
+    "password": "${FORGE_SMTP_PASSWORD:}",
+    "ssl": "${FORGE_SMTP_SSL:false}",
+    "starttls": "${FORGE_SMTP_STARTTLS:false}"
+  },
+  "requiredActions": [
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure OTP",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 10,
+      "config": {}
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 30,
+      "config": {}
+    },
+    {
+      "alias": "UPDATE_PROFILE",
+      "name": "Update Profile",
+      "providerId": "UPDATE_PROFILE",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 40,
+      "config": {}
+    },
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 50,
+      "config": {}
+    },
+    {
+      "alias": "UPDATE_EMAIL",
+      "name": "Update Email",
+      "providerId": "UPDATE_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 70,
+      "config": {}
+    }
+  ],
   "defaultRole": {
     "name": "Account",
     "description": "Default role of every Forge account"
@@ -35,6 +94,7 @@
       "protocol": "openid-connect",
       "publicClient": false,
       "secret": "${FORGE_CLIENT_SECRET:forge-dev-client-secret}",
+      "baseUrl": "${FORGE_BASE_URL:http://localhost:8080}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,

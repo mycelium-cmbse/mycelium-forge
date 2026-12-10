@@ -54,13 +54,29 @@ namespace Mycelium.Forge.AppHost.Extensions
         ];
 
         /// <summary>
+        /// The environment variables that are optional in <c>.env</c> when running the published Docker Compose file.
+        /// </summary>
+        private static readonly HashSet<string> OptionalPublishVariables =
+        [
+            "FORGE_SMTP_HOST",
+            "FORGE_SMTP_USER",
+            "FORGE_SMTP_PASSWORD"
+        ];
+
+        /// <summary>
         /// The default values for non-secret configuration variables in the published compose file.
         /// </summary>
         private static readonly Dictionary<string, string> DefaultEnvValues = new()
         {
             { "DATABASE_USERNAME", AppHostConstants.ForgeDatabase },
             { "AUTHENTICATION_DATABASE_USERNAME", AppHostConstants.KeycloakDatabase },
-            { "FORGE_PORT", "8080" }
+            { "FORGE_KEYCLOAK_VERIFY_EMAIL", "false" },
+            { "FORGE_SMTP_PORT", "587" },
+            { "FORGE_SMTP_FROM", "noreply@mycelium-forge.local" },
+            { "FORGE_SMTP_FROM_NAME", "Mycelium Forge" },
+            { "FORGE_SMTP_AUTH", "true" },
+            { "FORGE_SMTP_SSL", "false" },
+            { "FORGE_SMTP_STARTTLS", "true" }
         };
 
         /// <param name="environment">The <see cref="IResourceBuilder{DockerComposeEnvironmentResource}" /> to configure.</param>
@@ -168,8 +184,9 @@ namespace Mycelium.Forge.AppHost.Extensions
         }
 
         /// <summary>
-        /// Replaces a matched <c>${VAR}</c> placeholder with <c>${VAR:?set VAR in .env}</c> when required, or
-        /// <c>${VAR:-default}</c> when a default value exists in <see cref="DefaultEnvValues" />.
+        /// Replaces a matched <c>${VAR}</c> placeholder with <c>${VAR:?set VAR in .env}</c> when required,
+        /// <c>${VAR:-}</c> when optional in <see cref="OptionalPublishVariables" />, or <c>${VAR:-default}</c> when a default
+        /// value exists in <see cref="DefaultEnvValues" />.
         /// </summary>
         /// <param name="match">The regular expression match.</param>
         /// <returns>The replacement placeholder string.</returns>
@@ -180,6 +197,11 @@ namespace Mycelium.Forge.AppHost.Extensions
             if (RequiredPublishVariables.Contains(name))
             {
                 return $"${{{name}:?set {name} in .env}}";
+            }
+
+            if (OptionalPublishVariables.Contains(name))
+            {
+                return $"${{{name}:-}}";
             }
 
             if (DefaultEnvValues.TryGetValue(name, out var defaultValue))

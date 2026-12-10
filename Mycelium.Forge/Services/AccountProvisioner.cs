@@ -23,36 +23,6 @@ namespace Mycelium.Forge.Services
     public class AccountProvisioner : IAccountProvisioner
     {
         /// <summary>
-        /// The claim type carrying the subject identifier of the user.
-        /// </summary>
-        private const string SubjectClaimType = "sub";
-
-        /// <summary>
-        /// The claim type carrying the preferred username of the user.
-        /// </summary>
-        private const string PreferredUsernameClaimType = "preferred_username";
-
-        /// <summary>
-        /// The claim type carrying the email address of the user.
-        /// </summary>
-        private const string EmailClaimType = "email";
-
-        /// <summary>
-        /// The claim type carrying the given name of the user.
-        /// </summary>
-        private const string GivenNameClaimType = "given_name";
-
-        /// <summary>
-        /// The claim type carrying the family name of the user.
-        /// </summary>
-        private const string FamilyNameClaimType = "family_name";
-
-        /// <summary>
-        /// The claim type carrying the full display name of the user.
-        /// </summary>
-        private const string NameClaimType = "name";
-
-        /// <summary>
         /// The injected <see cref="IAccountService" /> used to read, create, and update accounts.
         /// </summary>
         private readonly IAccountService accountService;
@@ -96,14 +66,16 @@ namespace Mycelium.Forge.Services
         /// <returns>An <see cref="ErrorOr{TValue}" /> indicating whether the account exists and is synchronized after the call.</returns>
         public async Task<ErrorOr<Success>> ProvisionAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
         {
-            var username = principal.FindFirstValue(PreferredUsernameClaimType);
-            var subject = principal.FindFirstValue(SubjectClaimType) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
-            var email = principal.FindFirstValue(EmailClaimType) ?? principal.FindFirstValue(ClaimTypes.Email);
+            var username = principal.FindFirstValue(AuthenticationConstants.PreferredUsernameClaimType);
+            var subject = principal.FindFirstValue(AuthenticationConstants.SubjectClaimType) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            var rawEmail = principal.FindFirstValue(AuthenticationConstants.EmailClaimType) ?? principal.FindFirstValue(ClaimTypes.Email);
 
-            if (!Guid.TryParse(subject, out var accountId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(email))
+            if (!Guid.TryParse(subject, out var accountId) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(rawEmail))
             {
                 return Error.Validation("Account.InvalidClaims", "The identity provider did not supply a valid subject, preferred username, or email.");
             }
+
+            var email = rawEmail.Trim().ToLowerInvariant();
 
             var systemContext = new UserContext
             {
@@ -134,8 +106,8 @@ namespace Mycelium.Forge.Services
         /// <returns>The trimmed display name, or an empty string if no name claims are available.</returns>
         private static string ResolveDisplayName(ClaimsPrincipal principal)
         {
-            var givenName = principal.FindFirstValue(GivenNameClaimType) ?? principal.FindFirstValue(ClaimTypes.GivenName);
-            var familyName = principal.FindFirstValue(FamilyNameClaimType) ?? principal.FindFirstValue(ClaimTypes.Surname);
+            var givenName = principal.FindFirstValue(AuthenticationConstants.GivenNameClaimType) ?? principal.FindFirstValue(ClaimTypes.GivenName);
+            var familyName = principal.FindFirstValue(AuthenticationConstants.FamilyNameClaimType) ?? principal.FindFirstValue(ClaimTypes.Surname);
             var displayName = $"{givenName} {familyName}".Trim();
 
             if (!string.IsNullOrWhiteSpace(displayName))
@@ -143,7 +115,7 @@ namespace Mycelium.Forge.Services
                 return displayName;
             }
 
-            var fallbackName = principal.FindFirstValue(NameClaimType) ?? principal.FindFirstValue(ClaimTypes.Name);
+            var fallbackName = principal.FindFirstValue(AuthenticationConstants.NameClaimType) ?? principal.FindFirstValue(ClaimTypes.Name);
             return fallbackName?.Trim() ?? string.Empty;
         }
 

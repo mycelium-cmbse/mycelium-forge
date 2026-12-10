@@ -23,11 +23,6 @@ namespace Mycelium.Forge.Services
     public class UserService : IUserService, IDisposable
     {
         /// <summary>
-        /// The claim type carrying the subject identifier of the user.
-        /// </summary>
-        private const string SubjectClaimType = "sub";
-
-        /// <summary>
         /// The injected <see cref="IAccountService" /> used to read account details.
         /// </summary>
         private readonly IAccountService accountService;
@@ -174,7 +169,7 @@ namespace Mycelium.Forge.Services
                 return;
             }
 
-            var subject = principal.FindFirstValue(SubjectClaimType) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            var subject = principal.FindFirstValue(AuthenticationConstants.SubjectClaimType) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (!Guid.TryParse(subject, out var userId))
             {

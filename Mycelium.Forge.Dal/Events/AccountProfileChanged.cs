@@ -12,13 +12,12 @@ namespace Mycelium.Forge.Dal.Events
     using Mycelium.Forge.Orm.Outbox;
 
     /// <summary>
-    /// Domain outbox event raised when an account profile's name or email changes in Forge.
+    /// Domain outbox event raised when an account profile's display name changes in Forge.
     /// </summary>
     /// <param name="AccountId">The unique identifier of the updated account.</param>
-    /// <param name="Email">The updated email address.</param>
     /// <param name="FirstName">The updated first name.</param>
     /// <param name="LastName">The updated last name.</param>
-    public sealed record AccountProfileChanged(Guid AccountId, string Email, string FirstName, string LastName) : IOutboxEvent
+    public sealed record AccountProfileChanged(Guid AccountId, string FirstName, string LastName) : IOutboxEvent
     {
         /// <summary>
         /// Gets the event type discriminator used to route <see cref="AccountProfileChanged" /> messages.

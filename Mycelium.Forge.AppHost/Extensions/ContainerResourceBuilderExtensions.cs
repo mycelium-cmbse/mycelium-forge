@@ -93,13 +93,26 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// When in publish mode, receives the parameter representing the public Keycloak
             /// URL.
             /// </param>
+            /// <param name="verifyEmailParameter">
+            /// When in publish mode, receives the parameter controlling email verification and email changes.
+            /// </param>
             /// <returns>The configured <see cref="IResourceBuilder{ContainerResource}" /> instance.</returns>
-            public IResourceBuilder<ContainerResource> WithKeycloakEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, out IResourceBuilder<ParameterResource> keycloakPublicUrlParameter)
+            public IResourceBuilder<ContainerResource> WithKeycloakEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, out IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, out IResourceBuilder<ParameterResource> verifyEmailParameter)
             {
                 if (builder.ExecutionContext.IsPublishMode)
                 {
                     keycloakPublicUrlParameter = builder.AddParameter("keycloak-public-url");
                     var forgePublicUrlParameter = builder.AddParameter("forge-public-url");
+                    verifyEmailParameter = builder.AddParameter("forge-keycloak-verify-email");
+                    var smtpHostParameter = builder.AddParameter("forge-smtp-host");
+                    var smtpPortParameter = builder.AddParameter("forge-smtp-port");
+                    var smtpFromParameter = builder.AddParameter("forge-smtp-from");
+                    var smtpFromNameParameter = builder.AddParameter("forge-smtp-from-name");
+                    var smtpAuthParameter = builder.AddParameter("forge-smtp-auth");
+                    var smtpUserParameter = builder.AddParameter("forge-smtp-user");
+                    var smtpPasswordParameter = builder.AddParameter("forge-smtp-password", true);
+                    var smtpSslParameter = builder.AddParameter("forge-smtp-ssl");
+                    var smtpStartTlsParameter = builder.AddParameter("forge-smtp-starttls");
 
                     container.WithArgs("start", "--import-realm")
                         .WithEnvironment("KC_HOSTNAME", keycloakPublicUrlParameter)
@@ -109,11 +122,22 @@ namespace Mycelium.Forge.AppHost.Extensions
                         .WithEnvironment("FORGE_DEV_REDIRECT_URI", $"{forgePublicUrlParameter}/*")
                         .WithEnvironment("FORGE_DEV_WEB_ORIGIN", forgePublicUrlParameter)
                         .WithEnvironment("FORGE_KEYCLOAK_SSL_REQUIRED", "external")
+                        .WithEnvironment("FORGE_KEYCLOAK_VERIFY_EMAIL", verifyEmailParameter)
+                        .WithEnvironment("FORGE_SMTP_HOST", smtpHostParameter)
+                        .WithEnvironment("FORGE_SMTP_PORT", smtpPortParameter)
+                        .WithEnvironment("FORGE_SMTP_FROM", smtpFromParameter)
+                        .WithEnvironment("FORGE_SMTP_FROM_NAME", smtpFromNameParameter)
+                        .WithEnvironment("FORGE_SMTP_AUTH", smtpAuthParameter)
+                        .WithEnvironment("FORGE_SMTP_USER", smtpUserParameter)
+                        .WithEnvironment("FORGE_SMTP_PASSWORD", smtpPasswordParameter)
+                        .WithEnvironment("FORGE_SMTP_SSL", smtpSslParameter)
+                        .WithEnvironment("FORGE_SMTP_STARTTLS", smtpStartTlsParameter)
                         .WithEnvironment("FORGE_SPI_BASE_URL", $"http://{AppHostConstants.Forge}:8080");
                 }
                 else
                 {
                     keycloakPublicUrlParameter = null;
+                    verifyEmailParameter = null;
 
                     container.WithArgs("start-dev", "--import-realm")
                         .WithEnvironment("KC_HOSTNAME", AppHostConstants.DevelopmentKeycloakPublicUrl)

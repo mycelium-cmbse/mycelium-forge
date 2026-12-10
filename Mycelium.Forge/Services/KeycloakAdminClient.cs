@@ -74,40 +74,32 @@ namespace Mycelium.Forge.Services
         /// and merging the updated fields so existing metadata such as <c>createdTimestamp</c> is preserved.
         /// </summary>
         /// <remarks>
-        /// The <c>username</c> field is intentionally left untouched because <c>editUsernameAllowed</c> is <c>false</c> in
+        /// The <c>email</c> field is owned by Keycloak via the <c>kc_action=UPDATE_EMAIL</c> OIDC flow and the
+        /// <c>username</c> field is intentionally left untouched because <c>editUsernameAllowed</c> is <c>false</c> in
         /// <c>forge-realm.json</c> and scope rename (<c>ScopeAlias</c>, design section 8.5) is not yet implemented.
         /// </remarks>
         /// <param name="userId">The unique identifier of the Keycloak user.</param>
-        /// <param name="email">The updated email address.</param>
         /// <param name="firstName">The updated first name.</param>
         /// <param name="lastName">The updated last name.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the update succeeded.</returns>
-        public Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string email, string firstName, string lastName, CancellationToken cancellationToken = default)
+        public Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default)
         {
             return this.ExecuteAdminOperationAsync(async accessToken =>
             {
-                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
-                using var getResponse = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
-                var getStatusResult = this.EnsureSuccessStatus(getResponse, HttpMethod.Get, UserByIdEndpoint);
+                var userResult = await this.GetUserRepresentationAsync(userId, accessToken, cancellationToken);
 
-                if (getStatusResult.IsError)
+                if (userResult.IsError)
                 {
-                    return getStatusResult.Errors;
+                    return userResult.Errors;
                 }
 
-                var user = await getResponse.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
-
-                if (user == null)
-                {
-                    return Error.Failure(SyncFailedErrorCode, "Keycloak returned an empty user representation.");
-                }
-
-                user["email"] = email;
+                var user = userResult.Value;
                 user["firstName"] = firstName;
                 user["lastName"] = lastName;
 
                 using var content = JsonContent.Create(user);
+                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
                 using var putResponse = await this.SendAuthenticatedAsync(HttpMethod.Put, requestUri, accessToken, content, cancellationToken);
 
                 return this.EnsureSuccessStatus(putResponse, HttpMethod.Put, UserByIdEndpoint);
@@ -286,6 +278,34 @@ namespace Mycelium.Forge.Services
                 this.logger.LogError(exception, "Failed to {Operation}", sanitizedDescription);
                 return Error.Failure(SyncFailedErrorCode, exception.Message);
             }
+        }
+
+        /// <summary>
+        /// Retrieves the JSON representation of a Keycloak user by identifier using the supplied administrator access token.
+        /// </summary>
+        /// <param name="userId">The unique identifier of the Keycloak user.</param>
+        /// <param name="accessToken">The Keycloak administrator access token.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the user representation or an error.</returns>
+        private async Task<ErrorOr<JsonObject>> GetUserRepresentationAsync(Guid userId, string accessToken, CancellationToken cancellationToken)
+        {
+            var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+            using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
+            var statusResult = this.EnsureSuccessStatus(response, HttpMethod.Get, UserByIdEndpoint);
+
+            if (statusResult.IsError)
+            {
+                return statusResult.Errors;
+            }
+
+            var user = await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
+
+            if (user == null)
+            {
+                return Error.Failure(SyncFailedErrorCode, "Keycloak returned an empty user representation.");
+            }
+
+            return user;
         }
 
         /// <summary>
