@@ -1,5 +1,5 @@
-﻿// ------------------------------------------------------------------------------------------------
-// <copyright file="ProjectResourceBuilderExtensions.cs" company="Starion Group S.A.">
+// ------------------------------------------------------------------------------------------------
+// <copyright file="DotnetProjectResourceBuilderExtensions.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -14,15 +14,17 @@ namespace Mycelium.Forge.AppHost.Extensions
     using Aspire.Hosting;
     using Aspire.Hosting.ApplicationModel;
     using Aspire.Hosting.Docker.Resources.ComposeNodes;
+    using Aspire.Hosting.Dotnet;
 
     /// <summary>
-    /// Provides extension methods for <see cref="IResourceBuilder{ProjectResource}" /> to configure Forge project resources.
+    /// Provides extension methods for <see cref="IResourceBuilder{DotnetProjectResource}" /> to configure Forge project
+    /// resources.
     /// </summary>
     [ExcludeFromCodeCoverage]
-    public static class ProjectResourceBuilderExtensions
+    public static class DotnetProjectResourceBuilderExtensions
     {
-        /// <param name="project">The <see cref="IResourceBuilder{ProjectResource}" /> to configure.</param>
-        extension(IResourceBuilder<ProjectResource> project)
+        /// <param name="project">The <see cref="IResourceBuilder{DotnetProjectResource}" /> to configure.</param>
+        extension(IResourceBuilder<DotnetProjectResource> project)
         {
             /// <summary>
             /// Adds the <c>DatabaseConnection</c> settings Forge uses to reach the given PostgreSQL server.
@@ -30,8 +32,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <param name="postgres">The PostgreSQL server the resource connects to.</param>
             /// <param name="username">The database username parameter.</param>
             /// <param name="password">The database password parameter.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithDatabaseEnvironment(IResourceBuilder<PostgresServerResource> postgres, IResourceBuilder<ParameterResource> username, IResourceBuilder<ParameterResource> password)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithDatabaseEnvironment(IResourceBuilder<PostgresServerResource> postgres, IResourceBuilder<ParameterResource> username, IResourceBuilder<ParameterResource> password)
             {
                 return project
                     .WithEnvironment("DatabaseConnection__Host", postgres.GetEndpoint("tcp").Property(EndpointProperty.Host))
@@ -47,8 +49,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <param name="garage">The Garage container resource.</param>
             /// <param name="storageAccessKey">The Garage S3 access key parameter.</param>
             /// <param name="storageSecretKey">The Garage S3 secret key parameter.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithArtifactStoreEnvironment(IResourceBuilder<ContainerResource> garage, IResourceBuilder<ParameterResource> storageAccessKey, IResourceBuilder<ParameterResource> storageSecretKey)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithArtifactStoreEnvironment(IResourceBuilder<ContainerResource> garage, IResourceBuilder<ParameterResource> storageAccessKey, IResourceBuilder<ParameterResource> storageSecretKey)
             {
                 return project
                     .WithEnvironment("ArtifactStore__ServiceUrl", garage.GetEndpoint("s3"))
@@ -63,8 +65,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// Configures the migrator service for Docker Compose publishing.
             /// </summary>
             /// <param name="builder">The distributed application builder.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithMigratorPublishConfiguration(IDistributedApplicationBuilder builder)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithMigratorPublishConfiguration(IDistributedApplicationBuilder builder)
             {
                 if (builder.ExecutionContext.IsPublishMode)
                 {
@@ -78,8 +80,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// Configures the baseline seeder service for Docker Compose publishing.
             /// </summary>
             /// <param name="builder">The distributed application builder.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithSeederPublishConfiguration(IDistributedApplicationBuilder builder)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithSeederPublishConfiguration(IDistributedApplicationBuilder builder)
             {
                 if (builder.ExecutionContext.IsPublishMode)
                 {
@@ -113,8 +115,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <see langword="false" /> for local run mode (uses <see cref="AppHostConstants.DevelopmentKeycloakPublicUrl" />).
             /// </param>
             /// <param name="keycloakAdminPassword">The Keycloak administrator password parameter.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithKeycloakAdminEnvironment(bool isPublish, IResourceBuilder<ParameterResource> keycloakAdminPassword)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithKeycloakAdminEnvironment(bool isPublish, IResourceBuilder<ParameterResource> keycloakAdminPassword)
             {
                 var baseUrl = isPublish
                     ? $"http://{AppHostConstants.Keycloak}:8080"
@@ -136,8 +138,8 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <param name="keycloakAdminPassword">The Keycloak administrator password parameter.</param>
             /// <param name="migrator">The migrator project resource builder.</param>
             /// <param name="seeder">The seeder project resource builder.</param>
-            /// <returns>The configured <see cref="IResourceBuilder{ProjectResource}" /> instance.</returns>
-            public IResourceBuilder<ProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> verifyEmailParameter, IResourceBuilder<ParameterResource> keycloakAdminPassword, IResourceBuilder<ProjectResource> migrator, IResourceBuilder<ProjectResource> seeder)
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> verifyEmailParameter, IResourceBuilder<ParameterResource> keycloakAdminPassword, IResourceBuilder<DotnetProjectResource> migrator, IResourceBuilder<DotnetProjectResource> seeder)
             {
                 project.WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword);
 

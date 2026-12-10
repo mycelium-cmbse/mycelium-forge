@@ -16,8 +16,6 @@ namespace Mycelium.Forge.AppHost
 
     using Mycelium.Forge.AppHost.Extensions;
 
-    using Projects;
-
     /// <summary>
     /// Defines and runs the local Forge environment (PostgreSQL, object storage, identity provider,
     /// one-shot migrator and seeder, and the Forge web application) and supports publishing the
@@ -35,6 +33,11 @@ namespace Mycelium.Forge.AppHost
         /// The endpoint name for the Garage administrator API and health check.
         /// </summary>
         private const string GarageAdminEndpointName = "admin";
+
+        /// <summary>
+        /// The relative path to the Forge project file.
+        /// </summary>
+        private const string ForgeProjectPath = "../Mycelium.Forge/Mycelium.Forge.csproj";
 
         /// <summary>
         /// Builds the Aspire resource model and runs or publishes the application.
@@ -122,13 +125,13 @@ namespace Mycelium.Forge.AppHost
                 .WaitFor(authenticationPostgres)
                 .WithKeycloakEnvironmentAndPublishConfiguration(builder, out var keycloakPublicUrlParameter, out var verifyEmailParameter);
 
-            var migrator = builder.AddProject<Mycelium_Forge>(AppHostConstants.Migrator, options => options.ExcludeLaunchProfile = true)
+            var migrator = builder.AddDotnetProject(AppHostConstants.Migrator, ForgeProjectPath, options => options.ExcludeLaunchProfile = true)
                 .WithArgs("migrate")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
                 .WaitFor(postgres)
                 .WithMigratorPublishConfiguration(builder);
 
-            var seeder = builder.AddProject<Mycelium_Forge>(AppHostConstants.Seeder, options => options.ExcludeLaunchProfile = true)
+            var seeder = builder.AddDotnetProject(AppHostConstants.Seeder, ForgeProjectPath, options => options.ExcludeLaunchProfile = true)
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
                 .WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword)
                 .WaitForCompletion(migrator)
@@ -149,7 +152,7 @@ namespace Mycelium.Forge.AppHost
                     .WaitFor(garage);
             }
 
-            var forge = builder.AddProject<Mycelium_Forge>(AppHostConstants.Forge, "http")
+            var forge = builder.AddDotnetProject(AppHostConstants.Forge, ForgeProjectPath, options => options.LaunchProfileName = "http")
                 .WithDatabaseEnvironment(postgres, databaseUsername, databasePassword)
                 .WithArtifactStoreEnvironment(garage, storageAccessKey, storageSecretKey)
                 .WithEnvironment("Authentication__ClientId", "forge-web")
