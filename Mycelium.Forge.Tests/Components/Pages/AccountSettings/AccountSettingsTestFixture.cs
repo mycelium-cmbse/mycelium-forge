@@ -26,6 +26,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
 
     using Microsoft.AspNetCore.Components;
     using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
@@ -44,6 +45,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
     public class AccountSettingsTestFixture
     {
         private BunitContext context;
+        private AuthenticationOptions authenticationOptions;
         private Mock<IAccountSettingsViewModel> viewModelMock;
         private Mock<IAddressesManagerViewModel> addressesManagerViewModelMock;
         private IRenderedComponent<BbDialogProvider> dialogProvider;
@@ -127,6 +129,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             var userServiceMock = new Mock<IUserService>();
             userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(new UserContext { AccountId = accountId });
 
+            this.authenticationOptions = new AuthenticationOptions { AllowEmailChange = true };
+            this.context.Services.AddSingleton(Options.Create(this.authenticationOptions));
             this.context.Services.AddSingleton(scopeServiceMock.Object);
             this.context.Services.AddSingleton(userServiceMock.Object);
             this.context.Services.AddSingleton(this.viewModelMock.Object);
@@ -153,6 +157,23 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             await accountSettingsPage.InvokeAsync(() => changeEmailButton!.Find("button").ClickAsync());
 
             Assert.That(navigationManager.Uri, Does.EndWith(PageRoutes.UpdateEmail));
+
+            // Case 2: When AllowEmailChange is false, button is disabled inside a tooltip and clicking does not navigate
+            this.authenticationOptions.AllowEmailChange = false;
+            navigationManager.NavigateTo("/");
+            var disabledAccountSettingsPage = this.context.Render<AccountSettings>();
+            var disabledButton = disabledAccountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            var tooltip = disabledAccountSettingsPage.FindComponents<BbTooltip>()[0];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(disabledButton, Is.Not.Null);
+                Assert.That(disabledButton!.Instance.Disabled, Is.True);
+                Assert.That(tooltip, Is.Not.Null);
+            }
+
+            await disabledAccountSettingsPage.InvokeAsync(() => disabledButton.Find("button").ClickAsync());
+            Assert.That(navigationManager.Uri, Is.EqualTo("http://localhost/"));
         }
 
         [Test]
@@ -353,7 +374,26 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Assert.That(addressesManager.Instance.ViewModel, Is.EqualTo(this.addressesManagerViewModelMock.Object));
                 Assert.That(changeEmailButton, Is.Not.Null);
                 Assert.That(changeEmailButton!.Instance.Disabled, Is.False);
+                Assert.That(accountSettingsPage.FindComponents<BbTooltip>(), Is.Empty);
                 this.viewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
+            }
+
+            this.authenticationOptions.AllowEmailChange = false;
+            var disabledAccountSettingsPage = this.context.Render<AccountSettings>();
+            var disabledChangeEmailButton = disabledAccountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            var tooltip = disabledAccountSettingsPage.FindComponents<BbTooltip>()[0];
+
+            Assert.That(tooltip, Is.Not.Null);
+
+            var tooltipContent = tooltip.FindComponents<BbTooltipContent>()[0];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(disabledChangeEmailButton, Is.Not.Null);
+                Assert.That(disabledChangeEmailButton!.Instance.Disabled, Is.True);
+                Assert.That(tooltip.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button")), Is.Not.Null);
+                Assert.That(tooltipContent, Is.Not.Null);
+                Assert.That(this.context.Render(tooltipContent.Instance.ChildContent!).Markup, Does.Contain("This feature is not enabled in this instance."));
             }
         }
 

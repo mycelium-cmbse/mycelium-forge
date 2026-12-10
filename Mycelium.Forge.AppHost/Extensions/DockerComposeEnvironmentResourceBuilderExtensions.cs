@@ -70,7 +70,6 @@ namespace Mycelium.Forge.AppHost.Extensions
         {
             { "DATABASE_USERNAME", AppHostConstants.ForgeDatabase },
             { "AUTHENTICATION_DATABASE_USERNAME", AppHostConstants.KeycloakDatabase },
-            { "FORGE_PORT", "8080" },
             { "FORGE_KEYCLOAK_VERIFY_EMAIL", "false" },
             { "FORGE_SMTP_PORT", "587" },
             { "FORGE_SMTP_FROM", "noreply@mycelium-forge.local" },

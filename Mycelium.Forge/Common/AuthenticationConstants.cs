@@ -30,11 +30,6 @@ namespace Mycelium.Forge.Common
         public const string CreatePrompt = "create";
 
         /// <summary>
-        /// The authentication properties item key recording when the cookie principal was last validated against Keycloak.
-        /// </summary>
-        public const string LastValidatedProperty = "last_validated";
-
-        /// <summary>
         /// The claim type carrying the subject identifier of the user.
         /// </summary>
         public const string SubjectClaimType = "sub";

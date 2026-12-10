@@ -107,34 +107,6 @@ namespace Mycelium.Forge.Services
         }
 
         /// <summary>
-        /// Asynchronously retrieves the current email address of a Keycloak user from the configured realm.
-        /// </summary>
-        /// <param name="userId">The unique identifier of the Keycloak user.</param>
-        /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the user's email address or an error.</returns>
-        public Task<ErrorOr<string>> GetUserEmailAsync(Guid userId, CancellationToken cancellationToken = default)
-        {
-            return this.ExecuteAdminOperationAsync<string>(async accessToken =>
-            {
-                var userResult = await this.GetUserRepresentationAsync(userId, accessToken, cancellationToken);
-
-                if (userResult.IsError)
-                {
-                    return userResult.Errors;
-                }
-
-                var email = userResult.Value["email"]?.GetValue<string>();
-
-                if (string.IsNullOrWhiteSpace(email))
-                {
-                    return Error.Failure(SyncFailedErrorCode, "Keycloak user representation did not contain an email address.");
-                }
-
-                return email;
-            }, "get Keycloak user email", cancellationToken);
-        }
-
-        /// <summary>
         /// Asynchronously checks whether a Keycloak user with the specified identifier exists in the configured realm.
         /// </summary>
         /// <param name="userId">The unique identifier of the Keycloak user.</param>

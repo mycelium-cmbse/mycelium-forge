@@ -9,9 +9,6 @@
 
 namespace Mycelium.Forge.Api
 {
-    using System.Security.Cryptography;
-    using System.Text;
-
     using Carter;
 
     using ErrorOr;
@@ -51,9 +48,7 @@ namespace Mycelium.Forge.Api
         /// </returns>
         public static async Task<IResult> ScopeShortNameExistsAsync(string shortName, HttpRequest request, IOptions<KeycloakSpiOptions> options, IScopeService scopeService, CancellationToken cancellationToken)
         {
-            var apiKey = options.Value.ApiKey;
-
-            if (string.IsNullOrEmpty(apiKey) || !IsApiKeyValid(request.Headers[KeycloakSpiOptions.ApiKeyHeaderName].ToString(), apiKey))
+            if (!options.Value.IsApiKeyValid(request.Headers[KeycloakSpiOptions.ApiKeyHeaderName].ToString()))
             {
                 return Results.Unauthorized();
             }
@@ -75,20 +70,6 @@ namespace Mycelium.Forge.Api
             }
 
             return result.Value.IsEmpty ? Results.NotFound() : Results.Ok();
-        }
-
-        /// <summary>
-        /// Compares the presented API key to the configured one in constant time.
-        /// </summary>
-        /// <param name="presentedApiKey">The API key presented by the caller.</param>
-        /// <param name="configuredApiKey">The configured API key.</param>
-        /// <returns><see langword="true" /> when both keys are equal; otherwise <see langword="false" />.</returns>
-        private static bool IsApiKeyValid(string presentedApiKey, string configuredApiKey)
-        {
-            var presented = SHA256.HashData(Encoding.UTF8.GetBytes(presentedApiKey));
-            var configured = SHA256.HashData(Encoding.UTF8.GetBytes(configuredApiKey));
-
-            return CryptographicOperations.FixedTimeEquals(presented, configured);
         }
     }
 }

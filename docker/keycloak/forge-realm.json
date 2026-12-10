@@ -13,6 +13,7 @@
   "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
+  "eventsListeners": ["jboss-logging", "forge-email-updated"],
   "attributes": {
     "userProfileEnabled": "true"
   },

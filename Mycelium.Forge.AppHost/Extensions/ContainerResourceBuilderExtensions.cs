@@ -132,7 +132,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                         .WithEnvironment("FORGE_SMTP_PASSWORD", smtpPasswordParameter)
                         .WithEnvironment("FORGE_SMTP_SSL", smtpSslParameter)
                         .WithEnvironment("FORGE_SMTP_STARTTLS", smtpStartTlsParameter)
-                        .WithEnvironment("FORGE_SPI_BASE_URL", $"http://{AppHostConstants.Forge}:${{FORGE_PORT}}");
+                        .WithEnvironment("FORGE_SPI_BASE_URL", $"http://{AppHostConstants.Forge}:8080");
                 }
                 else
                 {

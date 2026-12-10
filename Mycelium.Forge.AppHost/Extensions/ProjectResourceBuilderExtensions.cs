@@ -160,7 +160,7 @@ namespace Mycelium.Forge.AppHost.Extensions
                 return project.PublishAsDockerComposeService((_, service) =>
                 {
                     service.Restart = "unless-stopped";
-                    service.Ports = ["127.0.0.1:${APP_PORT:-8080}:${FORGE_PORT:-8080}"];
+                    service.Ports = ["127.0.0.1:${APP_PORT:-8080}:8080"];
 
                     service.DependsOn[AppHostConstants.Migrator] = new ServiceDependency
                     {

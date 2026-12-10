@@ -33,14 +33,6 @@ namespace Mycelium.Forge.Services
         Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Asynchronously retrieves the current email address of a Keycloak user from the configured realm.
-        /// </summary>
-        /// <param name="userId">The unique identifier of the Keycloak user.</param>
-        /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the user's email address or an error.</returns>
-        Task<ErrorOr<string>> GetUserEmailAsync(Guid userId, CancellationToken cancellationToken = default);
-
-        /// <summary>
         /// Asynchronously checks whether a Keycloak user with the specified identifier exists in the configured realm.
         /// </summary>
         /// <param name="userId">The unique identifier of the Keycloak user.</param>
