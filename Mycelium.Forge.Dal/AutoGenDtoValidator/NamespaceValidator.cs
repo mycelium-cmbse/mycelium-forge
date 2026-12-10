@@ -22,7 +22,7 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
     using Mycelium.Forge.Dal.DtoValidator;
 
     /// <summary>
-    /// DTO validator class for the <see cref="INamespace"/> class.
+    /// DTO validator class for the <see cref="INamespace"/> interface.
     /// </summary>
     /// <typeparam name="T">The <see cref="INamespace"/> type to validate.</typeparam>
     [GeneratedCode("Mycelium.Forge.Generator", "0.6.0")]
@@ -34,8 +34,13 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         protected NamespaceValidator()
         {
             this.RuleFor(x => x.Name).Must(value => !string.IsNullOrWhiteSpace(value));
-            this.RuleFor(x => x.ShortName).Must(value => !string.IsNullOrWhiteSpace(value));
+            this.RuleFor(x => x.ShortName).Must(value => !string.IsNullOrWhiteSpace(value)).When(_ => this.ValidateShortName);
         }
+
+        /// <summary>
+        /// Gets a value indicating whether validation rules for <see cref="INamespace.ShortName"/> are enabled.
+        /// </summary>
+        protected virtual bool ValidateShortName => true;
     }
 }
 

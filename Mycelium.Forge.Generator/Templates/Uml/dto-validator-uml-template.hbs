@@ -22,7 +22,7 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
     using Mycelium.Forge.Dal.DtoValidator;
 
     /// <summary>
-    /// DTO validator class for the <see cref="{{#if this.IsAbstract}}I{{/if}}{{this.Name}}"/> class.
+    /// DTO validator class for the <see cref="{{#if this.IsAbstract}}I{{/if}}{{this.Name}}"/> {{#if this.IsAbstract}}interface{{else}}class{{/if}}.
     /// </summary>
 {{#if this.IsAbstract}}
     /// <typeparam name="T">The <see cref="I{{this.Name}}"/> type to validate.</typeparam>
@@ -35,10 +35,24 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// </summary>
         {{#if this.IsAbstract}}protected{{else}}public{{/if}} {{this.Name}}Validator()
         {
-            {{#each (Class.QueryDtoInterfaceProperties this) as | property |}}
-            {{#DtoValidator.WriteRulesIfApplicable property}}
-            {{/each}}
+            {{~#each (Class.QueryDtoInterfaceProperties this) as | property |}}
+{{DtoValidator.WriteRulesIfApplicable property}}
+            {{~/each}}
         }
+        {{#each (DtoValidator.QueryRedefinedProperties this) as | property |}}
+
+        /// <summary>
+        /// Gets a value indicating whether validation rules for <see cref="{{#if property.Class.IsAbstract}}I{{/if}}{{property.Class.Name}}.{{String.CapitalizeFirstLetter property.Name}}"/> are enabled.
+        /// </summary>
+        protected virtual bool Validate{{String.CapitalizeFirstLetter property.Name}} => true;
+        {{/each}}
+        {{#each (DtoValidator.QuerySuppressedProperties this) as | property |}}
+
+        /// <summary>
+        /// Gets a value indicating whether validation rules for <see cref="{{#if property.Class.IsAbstract}}I{{/if}}{{property.Class.Name}}.{{String.CapitalizeFirstLetter property.Name}}"/> are enabled.
+        /// </summary>
+        protected override bool Validate{{String.CapitalizeFirstLetter property.Name}} => false;
+        {{/each}}
     }
 }
 

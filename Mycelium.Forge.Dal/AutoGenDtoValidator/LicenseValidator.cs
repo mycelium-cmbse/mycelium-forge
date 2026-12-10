@@ -35,6 +35,11 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
             this.RuleFor(x => x.LicenseText).Must(value => !string.IsNullOrWhiteSpace(value));
             this.RuleFor(x => x.SpdxIdentifier).Must(value => !string.IsNullOrWhiteSpace(value));
         }
+
+        /// <summary>
+        /// Gets a value indicating whether validation rules for <see cref="INamespace.ShortName"/> are enabled.
+        /// </summary>
+        protected override bool ValidateShortName => false;
     }
 }
 

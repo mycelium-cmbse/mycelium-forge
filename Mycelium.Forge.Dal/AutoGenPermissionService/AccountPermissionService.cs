@@ -58,7 +58,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether reading is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToReadImplementation(IUserContext userContext, IAccount thing, NpgsqlTransaction transaction)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -73,7 +73,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         {
             if (userContext.AccountId.HasValue && existingThing.Id == userContext.AccountId.Value)
             {
-                return Task.FromResult<ErrorOr<Success>>(Result.Success);
+                return ErrorOrFactory.FromAsync(Result.Success);
             }
 
             return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.ManageAccounts));
@@ -90,7 +90,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         {
             if (userContext.AccountId.HasValue && thing.Id == userContext.AccountId.Value)
             {
-                return Task.FromResult<ErrorOr<Success>>(Result.Success);
+                return ErrorOrFactory.FromAsync(Result.Success);
             }
 
             return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.ManageAccounts));

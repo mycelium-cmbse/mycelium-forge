@@ -609,7 +609,7 @@ namespace Mycelium.Forge.Dal.Services
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the creation may proceed.</returns>
         protected virtual Task<ErrorOr<Success>> BeforeCreate(IUserContext userContext, NpgsqlTransaction transaction, T dto, CancellationToken token)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -624,7 +624,7 @@ namespace Mycelium.Forge.Dal.Services
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the update may proceed.</returns>
         protected virtual Task<ErrorOr<Success>> BeforeUpdate(IUserContext userContext, NpgsqlTransaction transaction, T existing, T dto, CancellationToken token)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>

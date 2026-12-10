@@ -36,17 +36,15 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Adds custom validation rules for the <see cref="ILicense" /> entity.
         /// </summary>
-        partial void AddCustomValidation()
+        /// <remarks>
+        /// Calls <c>base.AddCustomValidation()</c>; the generated <see cref="ValidateShortName" /> override
+        /// suppresses inherited <see cref="INamespace.ShortName" /> validation rules because
+        /// <see cref="ILicense.SpdxIdentifier" /> redefines it.
+        /// </remarks>
+        protected override void AddCustomValidation()
         {
-            this.RuleFor(x => x.SpdxIdentifier).Matches(SpdxIdentifierFormatRegex()).WithMessage("SPDX identifier must start with an alphanumeric character and contain only ASCII letters, digits, dots, and hyphens.");
-        }
-
-        /// <summary>
-        /// Suppresses the inherited <see cref="INamespace.ShortName" /> format rule because <see cref="ILicense.SpdxIdentifier" /> redefines it.
-        /// </summary>
-        protected override void AddShortNameValidation()
-        {
-            // Intentionally empty: INamespace.ShortName format rule is suppressed because ILicense.SpdxIdentifier redefines it.
+            base.AddCustomValidation();
+            this.RuleFor(x => x.SpdxIdentifier).Matches(SpdxIdentifierFormatRegex()).When(x => !string.IsNullOrWhiteSpace(x.SpdxIdentifier)).WithMessage("SPDX identifier must start with an alphanumeric character and contain only ASCII letters, digits, dots, and hyphens.");
         }
     }
 }

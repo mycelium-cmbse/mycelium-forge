@@ -63,7 +63,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
                 return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.RevokeAnyApiKey));
             }
 
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         {
             if (userContext.AccountId.HasValue && thing.Owner == userContext.AccountId.Value)
             {
-                return Task.FromResult<ErrorOr<Success>>(Result.Success);
+                return ErrorOrFactory.FromAsync(Result.Success);
             }
 
             return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.RevokeAnyApiKey));
@@ -100,7 +100,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
 
             if (userContext.AccountId.HasValue && existingThing.Owner == userContext.AccountId.Value)
             {
-                return Task.FromResult<ErrorOr<Success>>(Result.Success);
+                return ErrorOrFactory.FromAsync(Result.Success);
             }
 
             return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.RevokeAnyApiKey));
@@ -117,7 +117,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         {
             if (userContext.AccountId.HasValue && thing.Owner == userContext.AccountId.Value)
             {
-                return Task.FromResult<ErrorOr<Success>>(Result.Success);
+                return ErrorOrFactory.FromAsync(Result.Success);
             }
 
             return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.RevokeAnyApiKey));

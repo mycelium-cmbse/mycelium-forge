@@ -22,7 +22,7 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
     using Mycelium.Forge.Dal.DtoValidator;
 
     /// <summary>
-    /// DTO validator class for the <see cref="IInvitation"/> class.
+    /// DTO validator class for the <see cref="IInvitation"/> interface.
     /// </summary>
     /// <typeparam name="T">The <see cref="IInvitation"/> type to validate.</typeparam>
     [GeneratedCode("Mycelium.Forge.Generator", "0.6.0")]

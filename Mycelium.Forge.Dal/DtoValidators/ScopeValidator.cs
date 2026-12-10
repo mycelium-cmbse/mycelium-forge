@@ -32,9 +32,14 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Adds custom validation rules for the <see cref="IScope" /> entity.
         /// </summary>
-        partial void AddCustomValidation()
+        /// <remarks>
+        /// Overrides must call <c>base.AddCustomValidation()</c> before adding rules and must not depend on state
+        /// initialized in a derived constructor body because this method is invoked from the base constructor.
+        /// </remarks>
+        protected override void AddCustomValidation()
         {
-            this.RuleFor(x => x.Email).Matches(EmailFormatRegex()).WithMessage("Email must be a valid email address.");
+            base.AddCustomValidation();
+            this.RuleFor(x => x.Email).Matches(EmailFormatRegex()).When(x => !string.IsNullOrWhiteSpace(x.Email)).WithMessage("Email must be a valid email address.");
             this.RuleFor(x => x.BillingEmail).Matches(EmailFormatRegex()).When(x => !string.IsNullOrEmpty(x.BillingEmail)).WithMessage("Billing email must be a valid email address.");
             this.RuleFor(x => x.Website).Must(UrlValidator.IsValidHttpUrl).When(x => !string.IsNullOrEmpty(x.Website)).WithMessage("Website must be a valid absolute http or https URL.");
         }
