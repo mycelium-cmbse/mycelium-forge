@@ -9,9 +9,10 @@
 
 namespace Mycelium.Forge.ViewModels.Packages
 {
-    using Mycelium.Forge.Data;
+    using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Package;
+    using Mycelium.Forge.ViewModels.Rows;
 
     /// <summary>
     /// Provides view model state and operations for the Mycelium Forge package discovery and catalog page.
@@ -44,7 +45,7 @@ namespace Mycelium.Forge.ViewModels.Packages
         private const string MetamodelFacet = "Metamodel";
 
         /// <summary>
-        /// The master collection of seed package catalog search results.
+        /// The master collection of mock package catalog search results.
         /// </summary>
         private readonly List<PackageModel> allPackages = [];
 
@@ -67,7 +68,21 @@ namespace Mycelium.Forge.ViewModels.Packages
         public void InitializeViewModel(string query, PackageSortOption sort, bool includePrereleases)
         {
             this.allPackages.Clear();
-            this.allPackages.AddRange(SeedData.Packages.Select(PackageModel.FromPackage));
+
+            var quantitiesPackage = new Package { Id = Guid.Parse("72d5fa0a-3401-4411-8b6d-65417e9384b5"), Name = "SysMLv2-ISQ-Quantities", ShortName = "sysmlv2-isq-quantities", Description = "Standard quantities and units definition package for SysML v2 models based on ISO/IEC 80000.", Listed = true, Visibility = VisibilityKind.PUBLIC, CreatedAt = DateTime.UtcNow.AddDays(-20) };
+            var ecssPowerPackage = new Package { Id = Guid.Parse("791aca3f-d63b-4be7-af93-190a46ed4116"), Name = "ECSS-MM-PWR", ShortName = "ecss-mm-pwr", Description = "ECSS mission model: Power subsystem. Part definitions for power bus, battery, solar array, and PCU.", Listed = true, Visibility = VisibilityKind.PUBLIC, CreatedAt = DateTime.UtcNow.AddDays(-10) };
+            var cdp4CorePackage = new Package { Id = Guid.Parse("e1f966e1-5253-4607-b510-3e18dfd5fa3e"), Name = "CDP4-COMET-Core", ShortName = "cdp4-comet-core", Description = "Core concurrent engineering data definitions and iteration exchange schemas for ECSS-E-TM-10-25.", Listed = true, Visibility = VisibilityKind.PUBLIC, CreatedAt = DateTime.UtcNow.AddDays(-5) };
+            var capellaTemplatePackage = new Package { Id = Guid.Parse("c89cb6be-33c6-4fff-aed0-b4d30bafac62"), Name = "Capella-System-Template", ShortName = "capella-system-template", Description = "Arcadia methodology operational analysis and system architecture template for space instruments.", Listed = true, Visibility = VisibilityKind.PUBLIC, CreatedAt = DateTime.UtcNow.AddDays(-2) };
+
+            List<PackageModel> mockPackages =
+            [
+                new(quantitiesPackage, "@omg", "2025.2.0", PackageFormatConstants.SysMlV2, PackageRowViewModel.ResolveTagsForPackage(quantitiesPackage), 3420, PackageRowViewModel.ResolveDependentsCountForPackage(quantitiesPackage)) { License = "MIT" },
+                new(ecssPowerPackage, "@starion", "1.0.0", PackageFormatConstants.SysMlV2, PackageRowViewModel.ResolveTagsForPackage(ecssPowerPackage), 250, PackageRowViewModel.ResolveDependentsCountForPackage(ecssPowerPackage)) { License = "Apache-2.0" },
+                new(cdp4CorePackage, "@starion", "10.25.1", PackageFormatConstants.Cdp4Comet, PackageRowViewModel.ResolveTagsForPackage(cdp4CorePackage), 150, PackageRowViewModel.ResolveDependentsCountForPackage(cdp4CorePackage)) { License = "LGPL-3.0-only" },
+                new(capellaTemplatePackage, "@esa", "1.0.0", PackageFormatConstants.Capella, PackageRowViewModel.ResolveTagsForPackage(capellaTemplatePackage), 180, PackageRowViewModel.ResolveDependentsCountForPackage(capellaTemplatePackage)) { License = "EPL-2.0" }
+            ];
+
+            this.allPackages.AddRange(mockPackages);
 
             this.InitializeFacets();
             this.Search(query, sort, includePrereleases);
@@ -143,7 +158,7 @@ namespace Mycelium.Forge.ViewModels.Packages
         }
 
         /// <summary>
-        /// Populates the initial facet filter lists dynamically computed by grouping seed packages.
+        /// Populates the initial facet filter lists dynamically computed by grouping mock packages.
         /// </summary>
         private void InitializeFacets()
         {
@@ -153,11 +168,11 @@ namespace Mycelium.Forge.ViewModels.Packages
                 .Select(group => new OptionModel(nameof(PackageModel.Format), group.Key, group.Count()));
 
             var kindOptions = this.allPackages
-                .SelectMany(package => new[]
-                {
+                .SelectMany<PackageModel, string>(package =>
+                [
                     package.Tags.Contains(LibraryKind, StringComparison.OrdinalIgnoreCase) ? "Library" : null,
                     package.Tags.Contains(ModelKind, StringComparison.OrdinalIgnoreCase) ? "Model" : null
-                })
+                ])
                 .Where(kind => !string.IsNullOrEmpty(kind))
                 .GroupBy(kind => kind)
                 .OrderByDescending(group => group.Count())

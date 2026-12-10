@@ -13,12 +13,12 @@ namespace Mycelium.Forge.Common
     /// Represents the configuration settings for authenticating and communicating with the Keycloak Admin REST API,
     /// bound from the <see cref="SectionName" /> section of the application settings.
     /// </summary>
-    public class KeycloakOptions
+    public class KeycloakOptions : IOptionsSection
     {
         /// <summary>
-        /// The name of the configuration section holding the Keycloak administration settings.
+        /// Gets the name of the configuration section holding the Keycloak administration settings.
         /// </summary>
-        public const string SectionName = "Keycloak";
+        public static string SectionName => "Keycloak";
 
         /// <summary>
         /// Gets or sets the base URL of the Keycloak server.
