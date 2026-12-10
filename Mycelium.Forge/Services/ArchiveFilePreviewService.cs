@@ -241,7 +241,7 @@ namespace Mycelium.Forge.Services
                     return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file type cannot be previewed inline. Open Raw to view or download it.");
                 }
 
-                if (entry.Length > maxPreviewBytes)
+                if (entry.Length > maxPreviewBytes || entry.CompressedLength > maxPreviewBytes)
                 {
                     return CreateUnsupportedPreview(fileName, normalizedTarget, entry.Length, "This file exceeds the inline preview size limit. Open Raw to view or download it.");
                 }
