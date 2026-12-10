@@ -11,7 +11,6 @@ namespace Mycelium.Forge.Tests.Services
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics.CodeAnalysis;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -23,7 +22,6 @@ namespace Mycelium.Forge.Tests.Services
     using Mycelium.Forge.Services;
 
     [TestFixture]
-    [SuppressMessage("Performance", "CA1873:Avoid potentially expensive logging", Justification = "Moq expression tree in unit test.")]
     public class ForgeInitializationHostedServiceTestFixture
     {
         private Mock<IForgeContext> forgeContextMock;

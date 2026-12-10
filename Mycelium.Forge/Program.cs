@@ -139,8 +139,8 @@ namespace Mycelium.Forge
 
             builder.WebHost.ConfigureKestrel(options =>
             {
-                var configuredSizeInMb = builder.Configuration.GetValue<long?>(ConfigurationConstants.MaximumUploadFileSizeInMb);
-                options.Limits.MaxRequestBodySize = configuredSizeInMb * 1024 * 1024;
+                var packageLimits = builder.Configuration.GetSection(PackageLimitsOptions.SectionName).Get<PackageLimitsOptions>() ?? new PackageLimitsOptions();
+                options.Limits.MaxRequestBodySize = packageLimits.MaximumUploadFileSizeInMb.MegabytesToBytes();
             });
 
             // SSS-FB-OBS-S1A: every server log line is emitted as a structured JSON record.

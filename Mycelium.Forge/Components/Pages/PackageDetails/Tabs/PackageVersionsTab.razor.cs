@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PackageVersionsTab.razor.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -44,6 +44,16 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         public IReadOnlyList<(string Title, string Detail, bool Passed)> QualityChecks { get; set; } = [];
 
         /// <summary>
+        /// Gets the number of dependent packages or projects using the specified package version.
+        /// </summary>
+        /// <param name="version">The package version DTO.</param>
+        /// <returns>The count of dependents; currently returns 0 because version-specific dependent tracking is not yet supported.</returns>
+        public static int GetDependentCount(IPackageVersion version)
+        {
+            return 0;
+        }
+
+        /// <summary>
         /// Determines whether the specified package version is the latest release.
         /// </summary>
         /// <param name="version">The package version DTO.</param>
@@ -70,17 +80,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         /// <returns>The formatted download route URL string.</returns>
         public string GetDownloadUrl(IPackageVersion version)
         {
-            return PageRoutes.GetPackageDownloadRoute(this.Owner.ShortName, this.Package.ShortName, version.GetVersion());
-        }
-
-        /// <summary>
-        /// Gets the number of dependent packages or projects using the specified package version.
-        /// </summary>
-        /// <param name="version">The package version DTO.</param>
-        /// <returns>The count of dependents; currently returns 0 because version-specific dependent tracking is not yet supported.</returns>
-        public static int GetDependentCount(IPackageVersion version)
-        {
-            return 0;
+            return ApiRoutes.GetPackageVersionArtifactRoute(this.Owner.ShortName, this.Package.ShortName, version.GetVersion());
         }
     }
 }

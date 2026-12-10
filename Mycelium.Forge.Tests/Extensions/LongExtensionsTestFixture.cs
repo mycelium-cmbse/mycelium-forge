@@ -30,5 +30,19 @@ namespace Mycelium.Forge.Tests.Extensions
                 Assert.That(gb, Is.EqualTo("3 GB"));
             }
         }
+
+        [Test]
+        public void VerifyMegabyteConversions()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(0L.MegabytesToBytes(), Is.Zero);
+                Assert.That(1L.MegabytesToBytes(), Is.EqualTo(1024L * 1024L));
+                Assert.That(250L.MegabytesToBytes(), Is.EqualTo(250L * 1024L * 1024L));
+                Assert.That(0L.BytesToMegabytes(), Is.Zero);
+                Assert.That((1024L * 1024L).BytesToMegabytes(), Is.EqualTo(1.0));
+                Assert.That((5L * 1024L * 512L).BytesToMegabytes(), Is.EqualTo(2.5));
+            }
+        }
     }
 }

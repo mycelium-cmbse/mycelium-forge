@@ -1,0 +1,102 @@
+﻿@* ------------------------------------------------------------------------------------------------
+<copyright file="PackageContentsTab.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+@inherits DisposableComponent
+@rendermode @(new InteractiveServerRenderMode(false))
+
+@if (!this.HasRequiredParameters)
+{
+    return;
+}
+
+<div class="w-full max-w-full min-w-0 rounded-lg bg-card border border-border flex flex-col overflow-hidden">
+    <div class="w-full min-h-[42px] px-5 py-3 border-b border-border flex flex-wrap items-center gap-2.5">
+        <LucideIcon Name="package"
+                    Size="16"
+                    Class="text-muted-foreground shrink-0"/>
+        <span class="text-13 leading-xs font-semibold text-foreground truncate">
+            @(this.PackageVersion.GetArchiveFileName(this.Package))
+        </span>
+        <span class="text-xs leading-2xs font-normal text-muted-foreground shrink-0">
+            @(this.GetArchiveStatsText())
+        </span>
+        <div class="flex-1"></div>
+        @if (this.HasCheckSum)
+        {
+            <span class="font-mono text-11-5 leading-2xs text-muted-foreground shrink-0"
+                  title="@(this.PackageVersion.CheckSum)">
+                @(FormatTruncatedCheckSum(this.PackageVersion.CheckSum))
+            </span>
+        }
+    </div>
+
+    @if (this.ViewModel.IsTooLarge)
+    {
+        <div class="w-full p-8 flex flex-col items-center justify-center text-center gap-3">
+            <LucideIcon Name="hard-drive-download"
+                        Size="28"
+                        Class="text-muted-foreground"/>
+            <div class="flex flex-col gap-1 max-w-md">
+                <h3 class="text-sm font-semibold text-foreground">
+                    Package archive is too large to preview
+                </h3>
+                <p class="text-xs text-muted-foreground leading-relaxed">
+                    This package (@(((long)this.PackageVersion.SizeInBytes).FormatFileSize())) exceeds the @(this.ViewModel.MaximumPreviewSize.FormatFileSize()) inline preview threshold. Download the archive locally to inspect its contents.
+                </p>
+            </div>
+            <BbButton Variant="ButtonVariant.Outline"
+                      Size="ButtonSize.Small"
+                      Href="@(ApiRoutes.GetPackageVersionArtifactRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion()))"
+                      data-enhance-nav="false">
+                <LucideIcon Name="download"
+                            Size="15"
+                            Class="shrink-0"/>
+                <span>@(this.PackageVersion.GetDownloadLabel())</span>
+            </BbButton>
+        </div>
+    }
+    else if (this.IsArchiveLoading)
+    {
+        <div class="w-full h-[448px] flex flex-col items-center justify-center gap-2 text-center p-8">
+            <LucideIcon Name="loader-circle"
+                        Size="22"
+                        Class="text-muted-foreground animate-spin"/>
+            <span class="text-xs text-muted-foreground">
+                Loading archive contents...
+            </span>
+        </div>
+    }
+    else if (this.HasError)
+    {
+        <div class="p-5">
+            <ForgeAlert Title="Unable to load archive contents"
+                        Description="@(this.ViewModel.ErrorMessage)"
+                        Variant="ForgeAlertVariant.Danger"/>
+        </div>
+    }
+    else
+    {
+        <div class="w-full min-h-[42px] px-5 py-2 border-b border-border bg-subtle/50 flex items-center gap-2">
+            <span class="text-xs leading-2xs text-muted-foreground truncate">
+                Read-only archive preview
+            </span>
+        </div>
+
+        <div class="flex flex-col md:flex-row w-full min-w-0 h-[460px] overflow-hidden">
+            <PackageContentsTree Nodes="@(this.ViewModel.TreeNodes)"
+                                 InitialSelectedNode="@(this.ViewModel.SelectedNode)"
+                                 OnFileSelected="@(this.OnSelectedNodeChanged)"/>
+
+            <div class="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+                <ArchiveFilePreview Preview="@(this.ViewModel.SelectedFilePreview)"
+                                    RawUrl="@(this.SelectedFileRawUrl)"
+                                    IsLoading="@(this.ViewModel.IsLoading)"/>
+            </div>
+        </div>
+    }
+</div>

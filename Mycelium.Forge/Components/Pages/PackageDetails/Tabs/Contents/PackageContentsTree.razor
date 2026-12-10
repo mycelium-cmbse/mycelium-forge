@@ -1,0 +1,60 @@
+﻿@* ------------------------------------------------------------------------------------------------
+<copyright file="PackageContentsTree.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+@inherits DisposableComponent
+
+<div class="w-full md:w-[300px] max-w-full min-w-0 h-[220px] md:h-full shrink-0 border-b md:border-b-0 md:border-r border-border flex flex-col overflow-hidden">
+    <div class="p-2 border-b border-border bg-subtle/50 shrink-0">
+        <div class="w-full h-7 bg-card border border-border rounded-md px-2.5 flex items-center gap-1.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-colors">
+            <LucideIcon Name="search"
+                        Size="14"
+                        Class="text-muted-foreground shrink-0"/>
+            <BbInput Type="InputType.Search"
+                     Value="@(this.ViewModel.SearchText)"
+                     ValueChanged="@(this.OnFilterChanged)"
+                     Placeholder="Filter files..."
+                     aria-label="Filter archive files"
+                     UpdateTiming="UpdateTiming.Immediate"
+                     Class="w-full min-w-0 bg-transparent text-xs leading-2xs text-foreground placeholder:text-muted-foreground border-0 shadow-none focus-visible:ring-0 focus:outline-none p-0 h-auto"/>
+        </div>
+    </div>
+
+    <div class="flex-1 min-h-0 min-w-0 overflow-y-auto px-2 py-1.5">
+        @if (this.IsTreeEmpty)
+        {
+            <div class="p-4 text-xs text-muted-foreground text-center">
+                Archive is empty.
+            </div>
+        }
+        else if (this.IsFilterEmpty)
+        {
+            <div class="p-4 text-xs text-muted-foreground text-center">
+                No files match your filter.
+            </div>
+        }
+        else
+        {
+            <BbTreeView TItem="object"
+                        AriaLabel="Package archive file tree"
+                        SelectionMode="TreeSelectionMode.None"
+                        ExpandedValues="@(this.ViewModel.ExpandedValues)"
+                        ExpandedValuesChanged="@(this.OnExpandedValuesChanged)"
+                        ExpandOnClick="true"
+                        ShowIcons="false"
+                        Class="w-full [&_[data-tree-node]]:pl-2 [&_[role=group]]:pl-4">
+                @foreach (var node in this.FilteredNodes)
+                {
+                    <ArchiveTreeItem @key="@($"{(node.IsDirectory ? "dir" : "file")}:{node.FullPath}")"
+                                     Node="@node"
+                                     SelectedNode="@(this.ViewModel.SelectedNode)"
+                                     OnFileClicked="@(this.OnSelectedNodeChanged)"/>
+                }
+            </BbTreeView>
+        }
+    </div>
+</div>

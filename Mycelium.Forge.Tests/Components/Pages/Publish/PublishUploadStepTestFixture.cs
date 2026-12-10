@@ -20,12 +20,13 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
     using Microsoft.AspNetCore.Components;
     using Microsoft.AspNetCore.Components.Forms;
     using Microsoft.AspNetCore.Components.Web;
-    using Microsoft.Extensions.Configuration;
     using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
     using Mycelium.Forge.Common;
+    using Mycelium.Forge.Components.Common;
     using Mycelium.Forge.Components.Pages.Publish.Steps;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Publish;
@@ -48,9 +49,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
             this.context.Services.AddBlazorBlueprintComponents();
             this.context.JSInterop.Mode = JSRuntimeMode.Loose;
 
-            var configurationManager = new ConfigurationManager();
-            configurationManager[ConfigurationConstants.MaximumUploadFileSizeInMb] = "200";
-            this.context.Services.AddSingleton<IConfiguration>(configurationManager);
+            this.context.Services.AddSingleton(Options.Create(new PackageLimitsOptions { MaximumUploadFileSizeInMb = 200 }));
 
             this.jsInteropMock = new Mock<IJsInterop>();
             this.context.Services.AddSingleton(this.jsInteropMock.Object);
@@ -149,6 +148,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(uploadStep.FindComponent<ForgeFileUpload>().Instance.MaxFileSizeInMb, Is.EqualTo(200));
                 Assert.That(uploadStep.Find(".publish-file-name").TextContent, Does.Contain("archive.kpar"));
                 Assert.That(uploadStep.Find(".publish-file-format").TextContent, Does.Contain(PackageFormatConstants.SysMlV2));
             }

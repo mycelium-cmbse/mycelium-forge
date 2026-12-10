@@ -16,21 +16,54 @@ namespace Mycelium.Forge.Extensions
     /// </summary>
     public static class LongExtensions
     {
-        /// <param name="bytes">The byte length to format.</param>
-        extension(long bytes)
+        /// <summary>
+        /// The number of bytes in one kilobyte.
+        /// </summary>
+        private const long BytesPerKilobyte = 1024L;
+
+        /// <summary>
+        /// The number of bytes in one megabyte.
+        /// </summary>
+        private const long BytesPerMegabyte = 1024L * 1024L;
+
+        /// <summary>
+        /// The number of bytes in one gigabyte.
+        /// </summary>
+        private const long BytesPerGigabyte = 1024L * 1024L * 1024L;
+
+        /// <param name="value">The 64-bit integer value representing a size in bytes or megabytes.</param>
+        extension(long value)
         {
+            /// <summary>
+            /// Converts a size in megabytes to bytes.
+            /// </summary>
+            /// <returns>The equivalent size in bytes.</returns>
+            public long MegabytesToBytes()
+            {
+                return value * BytesPerMegabyte;
+            }
+
+            /// <summary>
+            /// Converts a size in bytes to megabytes.
+            /// </summary>
+            /// <returns>The equivalent size in megabytes.</returns>
+            public double BytesToMegabytes()
+            {
+                return value / (double)BytesPerMegabyte;
+            }
+
             /// <summary>
             /// Formats binary byte length into a human-readable file size string (e.g., B, KB, MB, GB).
             /// </summary>
             /// <returns>A formatted string indicating the file size.</returns>
             public string FormatFileSize()
             {
-                return bytes switch
+                return value switch
                 {
-                    >= 1024 * 1024 * 1024 => string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB", bytes / (1024.0 * 1024.0 * 1024.0)),
-                    >= 1024 * 1024 => string.Format(CultureInfo.InvariantCulture, "{0:0.#} MB", bytes / (1024.0 * 1024.0)),
-                    >= 1024 => string.Format(CultureInfo.InvariantCulture, "{0:0.#} KB", bytes / 1024.0),
-                    _ => $"{bytes} B"
+                    >= BytesPerGigabyte => string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB", value / (double)BytesPerGigabyte),
+                    >= BytesPerMegabyte => string.Format(CultureInfo.InvariantCulture, "{0:0.#} MB", value.BytesToMegabytes()),
+                    >= BytesPerKilobyte => string.Format(CultureInfo.InvariantCulture, "{0:0.#} KB", value / (double)BytesPerKilobyte),
+                    _ => $"{value} B"
                 };
             }
         }
