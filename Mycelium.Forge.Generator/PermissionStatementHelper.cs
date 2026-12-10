@@ -29,10 +29,10 @@ namespace Mycelium.Forge.Generator
         /// Gets the C# return statement for a successful result depending on whether the method is asynchronous.
         /// </summary>
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        /// <returns>A string representing either <c>return Result.Success;</c> or <c>return Task.FromResult&lt;ErrorOr&lt;Success&gt;&gt;(Result.Success);</c>.</returns>
+        /// <returns>A string representing either <c>return Result.Success;</c> or <c>return ErrorOrFactory.FromAsync(Result.Success);</c>.</returns>
         public static string GetOkReturn(bool isAsync)
         {
-            return isAsync ? "return Result.Success;" : "return Task.FromResult<ErrorOr<Success>>(Result.Success);";
+            return isAsync ? "return Result.Success;" : "return ErrorOrFactory.FromAsync(Result.Success);";
         }
 
         /// <summary>

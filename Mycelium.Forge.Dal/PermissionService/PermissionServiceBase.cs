@@ -80,7 +80,7 @@ namespace Mycelium.Forge.Dal.PermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}" /> indicating whether creation is permitted.</returns>
         protected virtual Task<ErrorOr<Success>> IsAllowedToCreateImplementation(IUserContext userContext, TThing toCreate, NpgsqlTransaction transaction)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -92,7 +92,7 @@ namespace Mycelium.Forge.Dal.PermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}" /> indicating whether reading is permitted.</returns>
         protected virtual Task<ErrorOr<Success>> IsAllowedToReadImplementation(IUserContext userContext, TThing thing, NpgsqlTransaction transaction)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -106,7 +106,7 @@ namespace Mycelium.Forge.Dal.PermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}" /> indicating whether updating is permitted.</returns>
         protected virtual Task<ErrorOr<Success>> IsAllowedToUpdateImplementation(IUserContext userContext, TThing existingThing, TThing updatedThing, NpgsqlTransaction transaction)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace Mycelium.Forge.Dal.PermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}" /> indicating whether deletion is permitted.</returns>
         protected virtual Task<ErrorOr<Success>> IsAllowedToDeleteImplementation(IUserContext userContext, TThing thing, NpgsqlTransaction transaction)
         {
-            return Task.FromResult<ErrorOr<Success>>(Result.Success);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
     }
 }

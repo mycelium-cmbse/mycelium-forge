@@ -22,8 +22,14 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Adds custom validation rules for the <see cref="IPackage" /> entity.
         /// </summary>
-        partial void AddCustomValidation()
+        /// <remarks>
+        /// Overrides must call <c>base.AddCustomValidation()</c> before adding rules and must not depend on state
+        /// initialized in a derived constructor body because this method is invoked from the base constructor.
+        /// </remarks>
+        protected override void AddCustomValidation()
         {
+            base.AddCustomValidation();
+
             this.RuleFor(x => x.DocumentationUrl)
                 .Must(UrlValidator.IsValidHttpUrl)
                 .When(x => !string.IsNullOrEmpty(x.DocumentationUrl))

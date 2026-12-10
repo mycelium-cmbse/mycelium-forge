@@ -210,7 +210,7 @@ namespace Mycelium.Forge.Generator.Tests
         {
             var generator = new UmlCoreDtoValidatorGenerator();
 
-            var generated = await generator.GenerateDtoValidatorClassAsync(GeneratorSetupFixture.XmiReaderResult, className);
+            var generated = generator.GenerateDtoValidatorClass(GeneratorSetupFixture.XmiReaderResult, className);
 
             var expected = await File.ReadAllTextAsync(
                 Path.Combine(TestContext.CurrentContext.TestDirectory, "Expected", "AutoGenDtoValidator", $"{className}Validator.cs"));
