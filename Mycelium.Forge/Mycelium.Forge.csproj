@@ -66,8 +66,10 @@
         <!-- DD-18: migrations are numbered, forward-only SQL scripts embedded in the assembly and
              journalled by DbUp - see Orm/Migrator.cs. -->
         <EmbeddedResource Include="Orm\Migrations\*.sql" />
-        <EmbeddedResource Include="Data\Resources\seed_model.kpar" />
-        <Content Update="Data\Resources\seed.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Update="Data\Resources\seed-reference.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <Content Update="Data\Resources\seed-dev.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+        <Content Update="Data\Resources\seed-roles.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+        <None Update="Data\Resources\seed_model.kpar" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     </ItemGroup>
 
 </Project>

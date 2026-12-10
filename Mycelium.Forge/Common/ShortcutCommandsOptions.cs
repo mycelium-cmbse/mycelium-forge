@@ -13,13 +13,8 @@ namespace Mycelium.Forge.Common
     /// Maps a shortcut command name to the key that triggers it (combined with Ctrl or Cmd),
     /// bound from the <see cref="SectionName" /> section of the application settings.
     /// </summary>
-    public class ShortcutCommandsOptions : Dictionary<string, string>
+    public class ShortcutCommandsOptions : Dictionary<string, string>, IOptionsSection
     {
-        /// <summary>
-        /// The name of the configuration section holding the shortcut commands.
-        /// </summary>
-        public const string SectionName = "ShortcutCommands";
-
         /// <summary>
         /// The command name of the search input focus shortcut.
         /// </summary>
@@ -29,6 +24,11 @@ namespace Mycelium.Forge.Common
         /// The key used for the search command when none is configured.
         /// </summary>
         public const string DefaultSearchKey = "k";
+
+        /// <summary>
+        /// Gets the name of the configuration section holding the shortcut commands.
+        /// </summary>
+        public static string SectionName => "ShortcutCommands";
 
         /// <summary>
         /// Gets the key configured for the search command.
