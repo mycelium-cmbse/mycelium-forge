@@ -22,7 +22,6 @@ namespace Mycelium.Forge.Tests.Services
     using Moq;
 
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Services;
     using Mycelium.Forge.Tests.TestHelpers;
 
@@ -33,6 +32,8 @@ namespace Mycelium.Forge.Tests.Services
         private TestAuthenticationStateProvider authenticationStateProvider;
         private Mock<ILogger<UserService>> loggerMock;
         private UserService userService;
+        private Account primaryAccount;
+        private Account secondaryAccount;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +41,26 @@ namespace Mycelium.Forge.Tests.Services
             this.userContextResolverMock = new Mock<IUserContextResolver>();
             this.authenticationStateProvider = new TestAuthenticationStateProvider();
             this.loggerMock = new Mock<ILogger<UserService>>();
+
+            this.primaryAccount = new Account
+            {
+                Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331601"),
+                Name = "R. André",
+                ShortName = "r-andre",
+                Email = "regis.andre@starion.eu",
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
+
+            this.secondaryAccount = new Account
+            {
+                Id = Guid.Parse("c7e6d9d6-f1c4-4b95-b66f-8e182c331602"),
+                Name = "S. Kramer",
+                ShortName = "s-kramer",
+                Email = "stefan.kramer@starion.eu",
+                Origin = "local",
+                Status = ScopeStatusKind.ACTIVE
+            };
 
             this.userContextResolverMock
                 .Setup(resolver => resolver.ResolveUserAsync(It.Is<ClaimsPrincipal>(principal => principal.Identity == null || !principal.Identity.IsAuthenticated), It.IsAny<CancellationToken>()))
@@ -60,51 +81,51 @@ namespace Mycelium.Forge.Tests.Services
             var initialUser = await this.userService.GetCurrentUser();
             Assert.That(initialUser, Is.Null);
 
-            var regisPrincipal = CreatePrincipal(SeedData.RegisAccount.Id, RoleKind.Account);
+            var primaryPrincipal = CreatePrincipal(this.primaryAccount.Id, RoleKind.Account);
 
             this.userContextResolverMock
-                .Setup(resolver => resolver.ResolveUserAsync(regisPrincipal, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((SeedData.RegisAccount, [RoleKind.Account]));
+                .Setup(resolver => resolver.ResolveUserAsync(primaryPrincipal, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((this.primaryAccount, [RoleKind.Account]));
 
-            this.authenticationStateProvider.SetAuthenticationState(regisPrincipal);
+            this.authenticationStateProvider.SetAuthenticationState(primaryPrincipal);
 
             var user = await this.userService.GetCurrentUser();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(user, Is.Not.Null);
-                Assert.That(user.Id, Is.EqualTo(SeedData.RegisAccount.Id));
-                Assert.That(user.Name, Is.EqualTo(SeedData.RegisAccount.Name));
-                Assert.That(user.ShortName, Is.EqualTo(SeedData.RegisAccount.ShortName));
+                Assert.That(user.Id, Is.EqualTo(this.primaryAccount.Id));
+                Assert.That(user.Name, Is.EqualTo(this.primaryAccount.Name));
+                Assert.That(user.ShortName, Is.EqualTo(this.primaryAccount.ShortName));
             }
 
             // Cached hit does not re-invoke resolver when forceLoad is false
             var cachedUser = await this.userService.GetCurrentUser();
             Assert.That(cachedUser, Is.SameAs(user));
-            this.userContextResolverMock.Verify(resolver => resolver.ResolveUserAsync(regisPrincipal, It.IsAny<CancellationToken>()), Times.Once);
+            this.userContextResolverMock.Verify(resolver => resolver.ResolveUserAsync(primaryPrincipal, It.IsAny<CancellationToken>()), Times.Once);
 
             // Force load reloads from resolver
-            var stefanPrincipal = CreatePrincipal(SeedData.StefanAccount.Id, RoleKind.Account);
+            var secondaryPrincipal = CreatePrincipal(this.secondaryAccount.Id, RoleKind.Account);
 
             this.userContextResolverMock
-                .Setup(resolver => resolver.ResolveUserAsync(stefanPrincipal, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((SeedData.StefanAccount, [RoleKind.Account]));
+                .Setup(resolver => resolver.ResolveUserAsync(secondaryPrincipal, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((this.secondaryAccount, [RoleKind.Account]));
 
-            this.authenticationStateProvider.SetAuthenticationState(stefanPrincipal);
+            this.authenticationStateProvider.SetAuthenticationState(secondaryPrincipal);
 
-            var stefanUser = await this.userService.GetCurrentUser(true);
+            var secondaryUser = await this.userService.GetCurrentUser(true);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(stefanUser, Is.Not.Null);
-                Assert.That(stefanUser.Id, Is.EqualTo(SeedData.StefanAccount.Id));
-                Assert.That(stefanUser.Name, Is.EqualTo(SeedData.StefanAccount.Name));
-                Assert.That(stefanUser.ShortName, Is.EqualTo(SeedData.StefanAccount.ShortName));
+                Assert.That(secondaryUser, Is.Not.Null);
+                Assert.That(secondaryUser.Id, Is.EqualTo(this.secondaryAccount.Id));
+                Assert.That(secondaryUser.Name, Is.EqualTo(this.secondaryAccount.Name));
+                Assert.That(secondaryUser.ShortName, Is.EqualTo(this.secondaryAccount.ShortName));
             }
 
             // Persistence failure falls back to anonymous (null)
             this.userContextResolverMock
-                .Setup(resolver => resolver.ResolveUserAsync(stefanPrincipal, It.IsAny<CancellationToken>()))
+                .Setup(resolver => resolver.ResolveUserAsync(secondaryPrincipal, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Error.Failure());
 
             var failedUser = await this.userService.GetCurrentUser(true);
@@ -123,13 +144,13 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(anonContext.IsAuthenticated, Is.False);
             }
 
-            var regisPrincipal = CreatePrincipal(SeedData.RegisAccount.Id, RoleKind.Account);
+            var primaryPrincipal = CreatePrincipal(this.primaryAccount.Id, RoleKind.Account);
 
             this.userContextResolverMock
-                .Setup(resolver => resolver.ResolveUserAsync(regisPrincipal, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((SeedData.RegisAccount, [RoleKind.Account]));
+                .Setup(resolver => resolver.ResolveUserAsync(primaryPrincipal, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((this.primaryAccount, [RoleKind.Account]));
 
-            this.authenticationStateProvider.SetAuthenticationState(regisPrincipal);
+            this.authenticationStateProvider.SetAuthenticationState(primaryPrincipal);
 
             var userContext = await this.userService.GetUserContext();
             var userContextForceLoaded = await this.userService.GetUserContext(true);
@@ -137,23 +158,23 @@ namespace Mycelium.Forge.Tests.Services
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(userContext, Is.Not.Null);
-                Assert.That(userContext.AccountId, Is.EqualTo(SeedData.RegisAccount.Id));
-                Assert.That(userContext.Username, Is.EqualTo(SeedData.RegisAccount.ShortName));
+                Assert.That(userContext.AccountId, Is.EqualTo(this.primaryAccount.Id));
+                Assert.That(userContext.Username, Is.EqualTo(this.primaryAccount.ShortName));
                 Assert.That(userContext.IsAuthenticated, Is.True);
-                Assert.That(userContextForceLoaded.AccountId, Is.EqualTo(SeedData.RegisAccount.Id));
+                Assert.That(userContextForceLoaded.AccountId, Is.EqualTo(this.primaryAccount.Id));
             }
         }
 
         [Test]
         public async Task VerifyOnAuthenticationStateChanged()
         {
-            var regisPrincipal = CreatePrincipal(SeedData.RegisAccount.Id, RoleKind.Account);
+            var primaryPrincipal = CreatePrincipal(this.primaryAccount.Id, RoleKind.Account);
 
             this.userContextResolverMock
-                .Setup(resolver => resolver.ResolveUserAsync(regisPrincipal, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((SeedData.RegisAccount, [RoleKind.Account]));
+                .Setup(resolver => resolver.ResolveUserAsync(primaryPrincipal, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((this.primaryAccount, [RoleKind.Account]));
 
-            this.authenticationStateProvider.SetAuthenticationState(regisPrincipal);
+            this.authenticationStateProvider.SetAuthenticationState(primaryPrincipal);
 
             var user = await this.userService.GetCurrentUser();
             Assert.That(user, Is.Not.Null);
@@ -173,11 +194,11 @@ namespace Mycelium.Forge.Tests.Services
 
         private static ClaimsPrincipal CreatePrincipal(Guid userId, RoleKind role)
         {
-            var claims = new List<Claim>
-            {
+            List<Claim> claims =
+            [
                 new(ClaimTypes.NameIdentifier, userId.ToString()),
                 new(ClaimTypes.Role, role.ToString())
-            };
+            ];
 
             var identity = new ClaimsIdentity(claims, "AuthenticationTypes.Federation");
             return new ClaimsPrincipal(identity);

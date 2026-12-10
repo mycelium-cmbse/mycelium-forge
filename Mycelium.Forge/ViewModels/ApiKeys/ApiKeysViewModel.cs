@@ -10,7 +10,6 @@
 namespace Mycelium.Forge.ViewModels.ApiKeys
 {
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Data;
     using Mycelium.Forge.Models.ApiKey;
     using Mycelium.Forge.Models.DialogResults;
 
@@ -29,9 +28,16 @@ namespace Mycelium.Forge.ViewModels.ApiKeys
         /// </summary>
         public void InitializeViewModel()
         {
-            this.ApiKeys = SeedData.ApiKeys
-                .Select(x => new ApiKeyModel(x))
-                .ToList();
+            var ciPublish = new APIKey { Id = Guid.Parse("4f6b3dc3-f5c7-4d49-9ce7-171cd04b9b27"), Name = "ci-publish", Permissions = ["read", "write"], ExpiresAt = DateTime.UtcNow.AddDays(30), LastUsedAt = DateTime.UtcNow.AddDays(-1) };
+            var releaseBot = new APIKey { Id = Guid.Parse("43bd26a5-a526-4179-8fa5-0793cd02e6d0"), Name = "release-bot", Permissions = ["read", "write"], ExpiresAt = DateTime.UtcNow.AddDays(60), LastUsedAt = DateTime.UtcNow.AddDays(-5) };
+            var localDev = new APIKey { Id = Guid.Parse("2acebbb9-f164-458b-9ad7-6a501ca91a99"), Name = "local-dev", Permissions = ["read", "write"], ExpiresAt = DateTime.UtcNow.AddDays(90), LastUsedAt = DateTime.UtcNow.AddDays(-10) };
+
+            this.ApiKeys =
+            [
+                new ApiKeyModel(ciPublish, "@starion", "read, write"),
+                new ApiKeyModel(releaseBot, "@starion", "read, write"),
+                new ApiKeyModel(localDev, "@starion", "read")
+            ];
         }
 
         /// <summary>

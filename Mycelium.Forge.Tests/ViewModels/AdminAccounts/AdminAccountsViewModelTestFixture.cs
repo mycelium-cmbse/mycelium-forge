@@ -69,7 +69,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AdminAccounts
         [Test]
         public void VerifyTransferOwnership()
         {
-            Assert.DoesNotThrow(() => this.viewModel.TransferOwnership());
+            Assert.That(() => this.viewModel.TransferOwnership(), Throws.Nothing);
         }
     }
 }

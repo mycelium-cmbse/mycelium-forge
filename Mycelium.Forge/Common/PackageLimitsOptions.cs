@@ -13,12 +13,12 @@ namespace Mycelium.Forge.Common
     /// Represents configuration limits for package uploads and archive previews, bound from the
     /// <see cref="SectionName" /> section of the application settings.
     /// </summary>
-    public class PackageLimitsOptions
+    public class PackageLimitsOptions : IOptionsSection
     {
         /// <summary>
         /// The name of the configuration section holding the package limit settings.
         /// </summary>
-        public const string SectionName = "PackageLimits";
+        public static string SectionName => "PackageLimits";
 
         /// <summary>
         /// Gets or sets the maximum allowed package upload file size in megabytes.

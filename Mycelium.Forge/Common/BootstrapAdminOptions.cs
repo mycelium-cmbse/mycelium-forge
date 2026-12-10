@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="BootstrapAdminOptions.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -13,12 +13,12 @@ namespace Mycelium.Forge.Common
     /// Represents the configuration settings for the initial bootstrap platform administrator account,
     /// bound from the <see cref="SectionName" /> section of the application settings.
     /// </summary>
-    public class BootstrapAdminOptions
+    public class BootstrapAdminOptions : IOptionsSection
     {
         /// <summary>
-        /// The name of the configuration section holding the bootstrap administrator settings.
+        /// Gets the name of the configuration section holding the bootstrap administrator settings.
         /// </summary>
-        public const string SectionName = "BootstrapAdmin";
+        public static string SectionName => "BootstrapAdmin";
 
         /// <summary>
         /// Gets or sets the short name of the bootstrap administrator account.

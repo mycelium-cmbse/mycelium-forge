@@ -47,17 +47,24 @@ namespace Mycelium.Forge.Data
         private readonly KeycloakOptions options;
 
         /// <summary>
+        /// The injected <see cref="ISeedDataProvider" /> used to resolve seed accounts and realm roles.
+        /// </summary>
+        private readonly ISeedDataProvider seedDataProvider;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="KeycloakUserSeeder" /> class.
         /// </summary>
         /// <param name="keycloakAdminClient">The injected <see cref="IKeycloakAdminClient" />.</param>
         /// <param name="accountService">The injected <see cref="IAccountService" />.</param>
+        /// <param name="seedDataProvider">The injected <see cref="ISeedDataProvider" />.</param>
         /// <param name="options">The injected <see cref="KeycloakOptions" />.</param>
         /// <param name="bootstrapAdminOptions">The injected <see cref="BootstrapAdminOptions" />.</param>
         /// <param name="logger">The injected <see cref="ILogger{KeycloakUserSeeder}" />.</param>
-        public KeycloakUserSeeder(IKeycloakAdminClient keycloakAdminClient, IAccountService accountService, IOptions<KeycloakOptions> options, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ILogger<KeycloakUserSeeder> logger)
+        public KeycloakUserSeeder(IKeycloakAdminClient keycloakAdminClient, IAccountService accountService, ISeedDataProvider seedDataProvider, IOptions<KeycloakOptions> options, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ILogger<KeycloakUserSeeder> logger)
         {
             this.keycloakAdminClient = keycloakAdminClient;
             this.accountService = accountService;
+            this.seedDataProvider = seedDataProvider;
             this.options = options.Value;
             this.bootstrapAdminOptions = bootstrapAdminOptions.Value;
             this.logger = logger;
@@ -76,7 +83,7 @@ namespace Mycelium.Forge.Data
         {
             try
             {
-                var systemUserContext = SeedData.CreateSystemUserContext();
+                var systemUserContext = SeedData.GenerateSystemUserContext();
                 var accountResult = await this.accountService.ReadByShortNameAsync(systemUserContext, cancellationToken, [this.bootstrapAdminOptions.ShortName]);
 
                 if (accountResult.IsError)
@@ -136,6 +143,9 @@ namespace Mycelium.Forge.Data
         {
             try
             {
+                var seedData = this.seedDataProvider.GetDevSeedData();
+                var accountsToSeed = seedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, ResolveAccountRoles(account.Id, seedData))).ToList();
+
                 var deleteResult = await this.keycloakAdminClient.DeleteAllUsersAsync(cancellationToken);
 
                 if (deleteResult.IsError)
@@ -143,8 +153,6 @@ namespace Mycelium.Forge.Data
                     this.logger.LogError("Failed to delete existing Keycloak users: {Errors}", deleteResult.Errors.ToJoinedDescriptions());
                     return false;
                 }
-
-                var accountsToSeed = SeedData.Accounts.Select(account => ((IAccount)account, this.options.SeedUserPassword, ResolveAccountRoles(account.Id))).ToList();
 
                 return await this.ImportUsersAsync(accountsToSeed, true, cancellationToken);
             }
@@ -186,15 +194,14 @@ namespace Mycelium.Forge.Data
         }
 
         /// <summary>
-        /// Resolves the realm role names for the specified seeded account identifier, falling back to
-        /// <see cref="RoleKind.Account" /> when no explicit mapping exists.
+        /// Resolves the realm role names for the specified seeded account identifier.
         /// </summary>
         /// <param name="accountId">The account identifier to resolve realm roles for.</param>
+        /// <param name="seedData">The loaded <see cref="SeedData" /> containing account role mappings.</param>
         /// <returns>The realm role names assigned to the account.</returns>
-        private static string[] ResolveAccountRoles(Guid accountId)
+        private static string[] ResolveAccountRoles(Guid accountId, SeedData seedData)
         {
-            var roles = SeedData.AccountRoles.TryGetValue(accountId, out var configuredRoles) ? configuredRoles : [RoleKind.Account];
-            return [.. roles.Select(role => role.ToString())];
+            return [.. seedData.AccountRoles[accountId].Select(role => role.ToString())];
         }
 
         /// <summary>
