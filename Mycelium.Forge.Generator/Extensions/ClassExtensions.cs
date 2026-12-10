@@ -323,7 +323,7 @@ namespace Mycelium.Forge.Generator.Extensions
                 ArgumentNullException.ThrowIfNull(@class);
 
                 return @class.QueryDtoClassProperties()
-                    .Where(p => p.QueryIsDataType() && p.QueryIsIndexable() && p.Class.Name != ModelConstants.ThingName)
+                    .Where(p => !p.IsDerived && !p.IsDerivedUnion && p.QueryIsDataType() && p.QueryIsIndexable() && p.Class.Name != ModelConstants.ThingName && !p.TryQueryRedefinedByProperty(@class, out _))
                     .DistinctBy(p => p.Name)
                     .OrderBy(p => p.Name);
             }

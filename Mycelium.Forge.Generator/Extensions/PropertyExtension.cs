@@ -360,16 +360,15 @@ namespace Mycelium.Forge.Generator.Extensions
             }
 
             /// <summary>
-            /// Queries whether the <see cref="IProperty" /> is indexable based on the Mycelium profile <c>&lt;&lt;index&gt;&gt;</c> stereotype.
+            /// Queries whether the <see cref="IProperty" /> is indexable based on the Mycelium profile <c>&lt;&lt;index&gt;&gt;</c> stereotype,
+            /// including transitive inheritance along <see cref="IProperty.RedefinedProperty" />.
             /// </summary>
-            /// <returns>True if the property has the <c>Mycelium:index</c> stereotype, false otherwise.</returns>
+            /// <returns>True if the property or any property it redefines has the <c>Mycelium:index</c> stereotype, false otherwise.</returns>
             public bool QueryIsIndexable()
             {
                 ArgumentNullException.ThrowIfNull(property);
 
-                // Model 0.6 replaced the UML isID=true / isUnique=false convention with the <<index>> stereotype from the
-                // Mycelium profile.
-                return property.QueryStereoTypeApplication("index") != null;
+                return QueryIsIndexable(property, []);
             }
 
             /*
@@ -415,6 +414,28 @@ namespace Mycelium.Forge.Generator.Extensions
              *      client-supplied changes on `<<managed>>` properties (e.g. preventing callers from modifying
              *      `OnCreate`-only properties during `UpdateAsync`, or restoring server-managed fields from `existing`).
              */
+        }
+
+        /// <summary>
+        /// Recursively determines whether <paramref name="property" /> or any property along its
+        /// <see cref="IProperty.RedefinedProperty" /> chain has the <c>Mycelium:index</c> stereotype.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <param name="visited">The set of already visited <see cref="IProperty" /> instances to guard against cycles.</param>
+        /// <returns>True if an index stereotype is found, false otherwise.</returns>
+        private static bool QueryIsIndexable(IProperty property, HashSet<IProperty> visited)
+        {
+            if (!visited.Add(property))
+            {
+                return false;
+            }
+
+            if (property.QueryStereoTypeApplication("index") != null)
+            {
+                return true;
+            }
+
+            return property.RedefinedProperty.Any(redefined => QueryIsIndexable(redefined, visited));
         }
     }
 }

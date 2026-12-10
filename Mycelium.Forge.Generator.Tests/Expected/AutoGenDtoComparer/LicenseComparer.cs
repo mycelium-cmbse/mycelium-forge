@@ -65,11 +65,6 @@ namespace Mycelium.Forge.Common.AutoGenDtoComparer
                 changes.Add(new PropertyChange(nameof(ILicense.Name), oldDto.Name, newDto.Name));
             }
 
-            if (oldDto.ShortName != newDto.ShortName)
-            {
-                changes.Add(new PropertyChange(nameof(ILicense.ShortName), oldDto.ShortName, newDto.ShortName));
-            }
-
             if (oldDto.SpdxIdentifier != newDto.SpdxIdentifier)
             {
                 changes.Add(new PropertyChange(nameof(ILicense.SpdxIdentifier), oldDto.SpdxIdentifier, newDto.SpdxIdentifier));

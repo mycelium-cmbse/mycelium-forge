@@ -15,6 +15,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
     using Mycelium.Forge.Generator.Extensions;
 
+    using uml4net.Classification;
     using uml4net.CommonStructure;
     using uml4net.Extensions;
     using uml4net.StructuredClassifiers;
@@ -198,7 +199,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             }
 
             var indexableValueProperties = @class.OwnedAttribute
-                .Where(x => x.QueryIsDataType() && x.QueryIsIndexable())
+                .Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable())
                 .OrderBy(x => x.Name)
                 .ToList();
 
@@ -208,35 +209,49 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             }
 
             var stringBuilder = new StringBuilder();
-            var whereClause = QueryIndexWhereClause(@class);
 
             foreach (var property in indexableValueProperties)
             {
+                var whereClause = QueryIndexWhereClause(@class, property);
+
+                if (string.IsNullOrEmpty(whereClause))
+                {
+                    continue;
+                }
+
                 stringBuilder.AppendLine($"CREATE INDEX idx_{@class.QuerySqlTableName()}_{property.QuerySqlAttributeName()} ON forge.thing ((data ->> '{property.Name.LowerCaseFirstLetter()}')){whereClause};");
             }
 
-            writer.WriteSafeString(stringBuilder);
+            if (stringBuilder.Length > 0)
+            {
+                writer.WriteSafeString(stringBuilder);
+            }
         }
 
         /// <summary>
-        /// Queries the SQL WHERE clause for an index on an <see cref="IClass" /> based on its concrete subclasses.
+        /// Queries the SQL WHERE clause for an index on <paramref name="property" /> of an <see cref="IClass" /> based on its
+        /// concrete classes that do not redefine the property.
         /// </summary>
         /// <param name="class">The subject <see cref="IClass" />.</param>
-        /// <returns>The SQL WHERE clause string, or empty if unrestricted.</returns>
-        private static string QueryIndexWhereClause(IClass @class)
+        /// <param name="property">The indexable <see cref="IProperty" />.</param>
+        /// <returns>The SQL WHERE clause string, or empty if no concrete classes apply.</returns>
+        private static string QueryIndexWhereClause(IClass @class, IProperty property)
         {
+            var concreteClasses = @class.QueryConcreteSubclasses()
+                .Where(subclass => !property.TryQueryRedefinedByProperty(subclass, out _))
+                .ToList();
+
             if (!@class.IsAbstract)
             {
-                return $" WHERE class_kind = '{@class.Name}'";
+                concreteClasses.Add(@class);
+                concreteClasses = concreteClasses.OrderBy(x => x.Name).ToList();
             }
 
-            var concreteSubclasses = @class.QueryConcreteSubclasses();
-
-            return concreteSubclasses.Count switch
+            return concreteClasses.Count switch
             {
                 0 => string.Empty,
-                1 => $" WHERE class_kind = '{concreteSubclasses[0].Name}'",
-                _ => $" WHERE class_kind IN ('{string.Join("', '", concreteSubclasses.Select(x => x.Name))}')"
+                1 => $" WHERE class_kind = '{concreteClasses[0].Name}'",
+                _ => $" WHERE class_kind IN ('{string.Join("', '", concreteClasses.Select(x => x.Name))}')"
             };
         }
 

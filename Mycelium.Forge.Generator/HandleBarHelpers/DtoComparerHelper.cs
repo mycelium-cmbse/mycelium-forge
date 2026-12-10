@@ -45,6 +45,12 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 }
 
                 var classContext = arguments.QueryAt<IClass>(1, "forge.DtoComparer.WriteComparisonIfApplicable");
+
+                if (property.TryQueryRedefinedByProperty(classContext, out var _))
+                {
+                    return;
+                }
+
                 var propertyName = property.QueryPropertyNameBasedOnUmlProperties();
                 var propertyReference = $"I{classContext.Name}.{propertyName}";
 
