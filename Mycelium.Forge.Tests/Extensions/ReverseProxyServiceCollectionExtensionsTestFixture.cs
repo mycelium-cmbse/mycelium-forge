@@ -74,10 +74,10 @@ namespace Mycelium.Forge.Tests.Extensions
             Assert.That(exception.Message, Does.Contain(key));
         }
 
-        private static ServiceProvider CreateProvider(string knownProxy, string knownNetwork)
+        private static ServiceProvider CreateProvider(string? knownProxy, string? knownNetwork)
         {
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string>
+                .AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ReverseProxy:KnownProxy"] = knownProxy,
                     ["ReverseProxy:KnownNetwork"] = knownNetwork

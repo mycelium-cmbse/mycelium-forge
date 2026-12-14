@@ -448,13 +448,13 @@ namespace Mycelium.Forge.Tests.Services
             var userId = Guid.NewGuid();
             var handlerMock = new Mock<HttpMessageHandler>();
 
-            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri.ToString() == "http://keycloak:8080/auth/realms/master/protocol/openid-connect/token"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == "http://keycloak:8080/auth/realms/master/protocol/openid-connect/token"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
             {
                 StatusCode = HttpStatusCode.OK,
                 Content = new StringContent("{\"access_token\": \"mock_token\"}", Encoding.UTF8, "application/json")
             });
 
-            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri.ToString() == $"http://keycloak:8080/auth/admin/realms/forge/users/{userId}"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
+            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == $"http://keycloak:8080/auth/admin/realms/forge/users/{userId}"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
 
             var relativePathOptions = Options.Create(new KeycloakOptions
             {

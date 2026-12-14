@@ -24,13 +24,16 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # attach the SBOM to the release
-  packages: write   # push the image to GHCR
+  contents: read
 
 jobs:
   image:
     name: Build image, SBOM and provenance
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: write   # attach the SBOM to the release
+      packages: write   # push the image to GHCR
 
     env:
       IMAGE: ghcr.io/${{ github.repository }}
@@ -123,6 +126,10 @@ jobs:
   keycloak-image:
     name: Build Keycloak image, SBOM and provenance
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: write   # attach the SBOM to the release
+      packages: write   # push the image to GHCR
 
     env:
       IMAGE: ghcr.io/${{ github.repository }}-keycloak
