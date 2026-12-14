@@ -55,11 +55,6 @@ namespace Mycelium.Forge.Common.AutoGenDtoComparer
                 changes.Add(new PropertyChange(nameof(IPackageInvitation.ExperiesAt), oldDto.ExperiesAt, newDto.ExperiesAt));
             }
 
-            if (oldDto.isExpired != newDto.isExpired)
-            {
-                changes.Add(new PropertyChange(nameof(IPackageInvitation.isExpired), oldDto.isExpired, newDto.isExpired));
-            }
-
             if (oldDto.ModifiedAt != newDto.ModifiedAt)
             {
                 changes.Add(new PropertyChange(nameof(IPackageInvitation.ModifiedAt), oldDto.ModifiedAt, newDto.ModifiedAt));

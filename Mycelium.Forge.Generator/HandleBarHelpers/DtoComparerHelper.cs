@@ -39,12 +39,18 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             {
                 var property = arguments.QueryFirst<IProperty>("forge.DtoComparer.WriteComparisonIfApplicable");
 
-                if (property.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase))
+                if (property.IsDerived || property.IsDerivedUnion || property.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
 
                 var classContext = arguments.QueryAt<IClass>(1, "forge.DtoComparer.WriteComparisonIfApplicable");
+
+                if (property.TryQueryRedefinedByProperty(classContext, out var _))
+                {
+                    return;
+                }
+
                 var propertyName = property.QueryPropertyNameBasedOnUmlProperties();
                 var propertyReference = $"I{classContext.Name}.{propertyName}";
 

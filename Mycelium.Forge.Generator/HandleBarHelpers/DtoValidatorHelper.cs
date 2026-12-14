@@ -37,6 +37,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             handlebars.RegisterHelper("DtoValidator.BaseClass", (writer, _, arguments) => WriteBaseClass(writer, arguments));
             handlebars.RegisterHelper("DtoValidator.QueryRedefinedProperties", (_, arguments) => QueryRedefinedProperties(arguments));
             handlebars.RegisterHelper("DtoValidator.QuerySuppressedProperties", (_, arguments) => QuerySuppressedProperties(arguments));
+            handlebars.RegisterHelper("DtoValidator.FlagName", (_, arguments) => QueryValidationFlagName(arguments.QuerySingle<IProperty>("DtoValidator.FlagName")));
         }
 
         /// <summary>
@@ -53,7 +54,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
-            var condition = IsRedefinedBySubclass(property) ? $".When(_ => this.Validate{property.Name.CapitalizeFirstLetter()})" : string.Empty;
+            var condition = IsRedefinedBySubclass(property) ? $".When(_ => this.{QueryValidationFlagName(property)})" : string.Empty;
             var rule = GenerateValidationRule(property, condition);
 
             if (string.IsNullOrEmpty(rule))
@@ -78,13 +79,25 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Resolves the declaring <see cref="IClass" /> for the specified <see cref="IProperty" />.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <returns>The declaring <see cref="IClass" />, or <c>null</c> if none can be resolved.</returns>
+        private static IClass QueryDeclaringClass(IProperty property)
+        {
+            return property.Class ?? property.Owner as IClass ?? property.Opposite?.Type as IClass;
+        }
+
+        /// <summary>
         /// Determines whether the specified <see cref="IProperty" /> is redefined by any descendant subclass.
         /// </summary>
         /// <param name="property">The <see cref="IProperty" /> to evaluate.</param>
         /// <returns><c>true</c> if any descendant subclass redefines <paramref name="property" />; otherwise, <c>false</c>.</returns>
         private static bool IsRedefinedBySubclass(IProperty property)
         {
-            return property.Class != null && property.Class.QueryAllDescendantSpecializations().Any(subclass => subclass.QueryDtoInterfaceProperties().Any(subProperty => subProperty.RedefinedProperty.Any(redefined => redefined.XmiId == property.XmiId)));
+            var declaringClass = QueryDeclaringClass(property);
+
+            return declaringClass != null && declaringClass.QueryAllDescendantSpecializations().Any(subclass => subclass.QueryDtoInterfaceProperties().Any(subProperty => subProperty.RedefinedProperty.Any(redefined => redefined.XmiId == property.XmiId)));
         }
 
         /// <summary>
@@ -97,7 +110,43 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             var @class = arguments.QuerySingle<IClass>("DtoValidator.QuerySuppressedProperties");
 
-            return @class.QueryDtoInterfaceProperties().SelectMany(property => property.RedefinedProperty).Where(redefined => !string.IsNullOrEmpty(GenerateValidationRule(redefined))).DistinctBy(redefined => redefined.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            return QuerySuppressedProperties(@class);
+        }
+
+        /// <summary>
+        /// Queries the inherited properties redefined on the <see cref="IClass" /> whose declaring class is an ancestor in the
+        /// validator inheritance chain and whose generated validation rules should be suppressed.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
+        /// <returns>A list of suppressed base <see cref="IProperty" /> instances.</returns>
+        private static List<IProperty> QuerySuppressedProperties(IClass @class)
+        {
+            var ancestorXmiIds = QueryValidatorAncestorXmiIds(@class);
+
+            return @class.QueryDtoInterfaceProperties()
+                .SelectMany(property => property.RedefinedProperty)
+                .Where(redefined => !string.IsNullOrEmpty(GenerateValidationRule(redefined)) && ancestorXmiIds.Contains(QueryDeclaringClass(redefined)?.XmiId))
+                .DistinctBy(redefined => redefined.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Computes the validation flag property name for a redefined <see cref="IProperty" />, disambiguating with the
+        /// declaring class name when the declaring class itself suppresses a base property of the same name.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to compute the flag name for.</param>
+        /// <returns>The validation flag property name.</returns>
+        private static string QueryValidationFlagName(IProperty property)
+        {
+            var propertyName = property.Name.CapitalizeFirstLetter();
+            var declaringClass = QueryDeclaringClass(property);
+
+            if (declaringClass != null && QuerySuppressedProperties(declaringClass).Any(suppressed => string.Equals(suppressed.Name, property.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return $"Validate{declaringClass.Name.CapitalizeFirstLetter()}{propertyName}";
+            }
+
+            return $"Validate{propertyName}";
         }
 
         /// <summary>
@@ -112,25 +161,60 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Resolves the direct base <see cref="IClass" /> in the validator inheritance hierarchy for the specified <see cref="IClass" />.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> to evaluate.</param>
+        /// <returns>The direct parent <see cref="IClass" />, or <c>null</c> for <c>Thing</c>.</returns>
+        private static IClass QueryValidatorBaseClass(IClass @class)
+        {
+            if (@class.IsThingClass())
+            {
+                return null;
+            }
+
+            var directParents = @class.Generalization.Select(generalization => generalization.General).OfType<IClass>().Where(parentClass => parentClass.IsThingClass() || parentClass.HasThingClass()).ToList();
+
+            return directParents.Count switch
+            {
+                0 => throw new InvalidOperationException($"Class {@class.Name} has no parent in the Thing hierarchy."),
+                1 => directParents[0],
+                _ => directParents.OrderByDescending(parentClass => parentClass.QueryAllGeneralClassifiers().Count).First()
+            };
+        }
+
+        /// <summary>
+        /// Collects the XMI identifiers of all ancestor <see cref="IClass" /> instances along the validator base class chain up to <c>Thing</c>.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> whose validator ancestors are queried.</param>
+        /// <returns>A set of ancestor XMI identifiers.</returns>
+        private static HashSet<string> QueryValidatorAncestorXmiIds(IClass @class)
+        {
+            HashSet<string> ancestorIds = [];
+            HashSet<IClass> visited = [@class];
+            var current = QueryValidatorBaseClass(@class);
+
+            while (current != null && visited.Add(current))
+            {
+                ancestorIds.Add(current.XmiId);
+                current = QueryValidatorBaseClass(current);
+            }
+
+            return ancestorIds;
+        }
+
+        /// <summary>
         /// Computes the base class name for a validator.
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> to evaluate.</param>
         /// <returns>The base class declaration string.</returns>
         private static string QueryBaseClass(IClass @class)
         {
-            if (@class.IsThingClass())
+            var parent = QueryValidatorBaseClass(@class);
+
+            if (parent == null)
             {
                 return "DtoValidatorBase<T>";
             }
-
-            var directParents = @class.Generalization.Select(generalization => generalization.General).OfType<IClass>().Where(parentClass => parentClass.IsThingClass() || parentClass.HasThingClass()).ToList();
-
-            var parent = directParents.Count switch
-            {
-                0 => throw new InvalidOperationException($"Class {@class.Name} has no parent in the Thing hierarchy."),
-                1 => directParents[0],
-                _ => directParents.OrderByDescending(parentClass => parentClass.QueryAllGeneralClassifiers().Count).First()
-            };
 
             var parentName = parent.Name.CapitalizeFirstLetter();
 

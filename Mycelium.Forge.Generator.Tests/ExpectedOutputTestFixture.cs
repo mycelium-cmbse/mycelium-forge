@@ -218,11 +218,6 @@ namespace Mycelium.Forge.Generator.Tests
             Assert.That(generated.NormalizeLineEndings(), Is.EqualTo(expected.NormalizeLineEndings()));
         }
 
-        /// <summary>
-        /// Verifies that the expected service class is generated.
-        /// </summary>
-        /// <param name="className">The name of the class being tested.</param>
-        /// <returns>An awaitable <see cref="Task" />.</returns>
         [TestCase("Package")]
         public async Task Verify_that_the_expected_service_is_generated(string className)
         {
@@ -232,6 +227,19 @@ namespace Mycelium.Forge.Generator.Tests
 
             var expected = await File.ReadAllTextAsync(
                 Path.Combine(TestContext.CurrentContext.TestDirectory, "Expected", "AutoGenService", $"{className}Service.cs"));
+
+            Assert.That(generated.NormalizeLineEndings(), Is.EqualTo(expected.NormalizeLineEndings()));
+        }
+
+        [TestCase("License")]
+        public async Task Verify_that_the_expected_service_interface_is_generated(string className)
+        {
+            var generator = new UmlCoreServiceGenerator();
+
+            var generated = await generator.GenerateServiceInterfaceAsync(GeneratorSetupFixture.XmiReaderResult, className);
+
+            var expected = await File.ReadAllTextAsync(
+                Path.Combine(TestContext.CurrentContext.TestDirectory, "Expected", "AutoGenService", $"I{className}Service.cs"));
 
             Assert.That(generated.NormalizeLineEndings(), Is.EqualTo(expected.NormalizeLineEndings()));
         }

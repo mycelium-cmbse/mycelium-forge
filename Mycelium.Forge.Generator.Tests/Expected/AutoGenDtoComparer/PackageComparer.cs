@@ -68,11 +68,6 @@ namespace Mycelium.Forge.Common.AutoGenDtoComparer
                 changes.Add(new PropertyChange(nameof(IPackage.DocumentationUrl), oldDto.DocumentationUrl, newDto.DocumentationUrl));
             }
 
-            if (oldDto.downloadCount != newDto.downloadCount)
-            {
-                changes.Add(new PropertyChange(nameof(IPackage.downloadCount), oldDto.downloadCount, newDto.downloadCount));
-            }
-
             if (oldDto.HomepageUrl != newDto.HomepageUrl)
             {
                 changes.Add(new PropertyChange(nameof(IPackage.HomepageUrl), oldDto.HomepageUrl, newDto.HomepageUrl));

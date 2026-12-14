@@ -326,7 +326,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return false;
             }
 
-            var property = @class.QueryDtoClassProperties().FirstOrDefault(p => p.Name.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase));
+            var property = @class.QueryDtoClassProperties().FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase));
             return property == null || !property.QueryIsEnumerable();
         }
 
@@ -343,7 +343,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var propDef in propertyDefs)
             {
-                var matchingProp = allProperties.FirstOrDefault(p => p.Name.Equals(propDef.Property, StringComparison.OrdinalIgnoreCase));
+                var matchingProp = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propDef.Property, StringComparison.OrdinalIgnoreCase));
                 var isEnum = matchingProp != null && matchingProp.QueryIsEnumerable();
 
                 if (isEnum)
@@ -446,7 +446,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             }
 
             var allProperties = @class.QueryDtoClassProperties();
-            var property = allProperties.FirstOrDefault(p => p.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
+            var property = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
 
             var isEnumerable = property != null && property.QueryIsEnumerable();
 
