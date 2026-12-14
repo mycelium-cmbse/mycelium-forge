@@ -65,7 +65,9 @@ namespace Mycelium.Forge.Services
 
             if (!string.IsNullOrWhiteSpace(this.options.BaseUrl))
             {
-                this.httpClient.BaseAddress = new Uri(this.options.BaseUrl);
+                // Relative request URIs resolve under the base path only when it ends with '/', which a Keycloak served under
+                // http-relative-path requires.
+                this.httpClient.BaseAddress = new Uri($"{this.options.BaseUrl.TrimEnd('/')}/");
             }
         }
 

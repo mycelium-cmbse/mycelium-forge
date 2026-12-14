@@ -145,7 +145,10 @@ namespace Mycelium.Forge.AppHost.Extensions
 
                 if (builder.ExecutionContext.IsPublishMode)
                 {
+                    var reverseProxyKnownNetwork = builder.AddParameter("reverse-proxy-known-network");
+
                     project.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
+                        .WithEnvironment("ReverseProxy__KnownNetwork", reverseProxyKnownNetwork)
                         .WithEnvironment("Authentication__Authority", $"{keycloakPublicUrlParameter}/realms/forge")
                         .WithEnvironment("Authentication__MetadataAddress", $"http://{AppHostConstants.Keycloak}:8080/realms/forge/.well-known/openid-configuration")
                         .WithEnvironment("Authentication__AllowEmailChange", verifyEmailParameter)
