@@ -70,19 +70,25 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddCascadingAuthenticationState();
 
                 builder.Services.AddOptionsSection<KeycloakOptions>(builder.Configuration);
+                builder.Services.AddOptionsSection<PackageLimitsOptions>(builder.Configuration);
                 builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
                 builder.Services.AddOutbox(builder.Configuration);
                 builder.Services.AddScoped<IOutboxEventHandler, KeycloakAccountSyncOutboxHandler>();
 
                 builder.Services.AddScoped<IThemeService, ThemeService>();
                 builder.Services.AddScoped<IScopeService, ScopeService>();
+                builder.Services.AddScoped<IUserContextResolver, UserContextResolver>();
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddScoped<IJsInterop, JsInterop>();
                 builder.Services.AddScoped<INotificationService, NotificationService>();
+                builder.Services.AddScoped<IArchiveFilePreviewService, ArchiveFilePreviewService>();
+                builder.Services.AddScoped<IPackageRequestService, PackageRequestService>();
                 builder.Services.AddScoped<IPackagePublishService, PackagePublishService>();
+                builder.Services.AddScoped<IPackageArchiveService, PackageArchiveService>();
                 builder.Services.AddSingleton<IFileUploadStagingService, FileUploadStagingService>();
                 builder.Services.AddSingleton<IForgeContext, ForgeContext>();
                 builder.Services.AddHostedService<ForgeInitializationHostedService>();
+                builder.Services.AddHostedService<ArchivePreviewCacheCleanupHostedService>();
 
                 return builder;
             }
@@ -98,6 +104,8 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddTransient<IAccountDetailsViewModel, AccountDetailsViewModel>();
                 builder.Services.AddTransient<IOrganizationDetailsViewModel, OrganizationDetailsViewModel>();
                 builder.Services.AddTransient<IPackageDetailsViewModel, PackageDetailsViewModel>();
+                builder.Services.AddTransient<IPackageContentsTabViewModel, PackageContentsTabViewModel>();
+                builder.Services.AddTransient<IPackageContentsTreeViewModel, PackageContentsTreeViewModel>();
                 builder.Services.AddTransient<IPackageDetailsActionsViewModel, PackageDetailsActionsViewModel>();
                 builder.Services.AddTransient<IPublishViewModel, PublishViewModel>();
                 builder.Services.AddTransient<IMyPackagesViewModel, MyPackagesViewModel>();

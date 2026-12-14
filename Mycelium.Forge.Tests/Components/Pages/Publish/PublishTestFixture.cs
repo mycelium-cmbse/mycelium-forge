@@ -19,8 +19,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
 
     using ErrorOr;
 
-    using Microsoft.Extensions.Configuration;
     using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
@@ -49,9 +49,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
             this.context.Services.AddBlazorBlueprintComponents();
             this.context.JSInterop.Mode = JSRuntimeMode.Loose;
 
-            var configurationManager = new ConfigurationManager();
-            configurationManager["MaximumUploadFileSizeInMB"] = "100";
-            this.context.Services.AddSingleton<IConfiguration>(configurationManager);
+            this.context.Services.AddSingleton(Options.Create(new PackageLimitsOptions { MaximumUploadFileSizeInMb = 100 }));
             this.context.Services.AddSingleton(new Mock<IJsInterop>().Object);
 
             this.stagedArtefact = new PublishArtefactModel { StagingToken = "token-1", IsManifestValid = true };

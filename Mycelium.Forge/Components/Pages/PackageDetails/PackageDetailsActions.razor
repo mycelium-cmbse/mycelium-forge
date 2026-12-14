@@ -8,6 +8,11 @@
 ------------------------------------------------------------------------------------------------ *@
 @rendermode InteractiveServer
 
+@if (this.ViewModel.Package == null || this.ViewModel.Owner == null || this.ViewModel.SelectedVersion == null)
+{
+    return;
+}
+
 <div class="flex items-center gap-3 pt-1">
     <BbButton id="package-details-add-to-project-button"
               Variant="ButtonVariant.Default"
@@ -33,11 +38,12 @@
     }
 
     <BbButton Variant="ButtonVariant.Outline"
-              Type="ButtonType.Button">
+              Href="@(this.GetDownloadUrl())"
+              data-enhance-nav="false">
         <LucideIcon Name="download"
                     Size="16"
                     Class="shrink-0"/>
-        <span>Download kpar</span>
+        <span>@(this.GetDownloadLabel())</span>
     </BbButton>
 </div>
 
