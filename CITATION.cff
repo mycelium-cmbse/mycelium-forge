@@ -3,8 +3,8 @@ message: "If you use this software, please cite it as below."
 
 title: "mycelium forge"
 abstract: "mycelium forge: A SysML version 2 kpar package manager"
-version: "0.0.1"
-date-released: "2026-02-02"
+version: "0.3.0"
+date-released: "2026-12-14"
 url: "https://github.com/mycelium-cmbse/mycelium-forge"
 
 authors:
@@ -31,6 +31,6 @@ preferred-citation:
       family-names: Théate
       affiliation: "Starion Group S.A."
     - name: "Starion Group S.A."
-  version: "0.0.1"
+  version: "0.3.0"
   url: "https://github.com/mycelium-cmbse/mycelium-forge"
-  date-released: "2026-06-02"
+  date-released: "2026-12-14"

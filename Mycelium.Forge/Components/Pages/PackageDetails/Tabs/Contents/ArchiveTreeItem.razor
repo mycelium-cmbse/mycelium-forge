@@ -1,0 +1,39 @@
+﻿@* ------------------------------------------------------------------------------------------------
+<copyright file="ArchiveTreeItem.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+
+<BbTreeItem Value="@(this.Node.FullPath)"
+            IsLeaf="@(!this.Node.IsDirectory)"
+            Class="@(this.GetItemClass())"
+            @onkeydown="@(this.LeafKeyDownHandler)">
+    <LabelTemplate>
+        <div class="flex items-center gap-2 w-full min-w-0 py-[7px] pr-2 cursor-pointer"
+             @onclick="this.HandleItemClick"
+             @onclick:stopPropagation="@(!this.Node.IsDirectory)">
+            <LucideIcon Name="@(this.GetIconName())"
+                        Size="16"
+                        Class="shrink-0 text-muted-foreground"/>
+            <span class="flex-1 truncate text-12-5 leading-2xs @(this.GetNameClass())"
+                  title="@(this.Node.FullPath)">
+                @(this.Node.Name)
+            </span>
+            <span class="text-2xs leading-3xs text-muted-foreground shrink-0">
+                @(this.GetMetaText())
+            </span>
+        </div>
+    </LabelTemplate>
+    <ChildContent>
+        @foreach (var child in this.Node.Children)
+        {
+            <ArchiveTreeItem @key="@($"{(child.IsDirectory ? "dir" : "file")}:{child.FullPath}")"
+                             Node="@child"
+                             SelectedNode="@(this.SelectedNode)"
+                             OnFileClicked="@(this.OnFileClicked)"/>
+        }
+    </ChildContent>
+</BbTreeItem>
