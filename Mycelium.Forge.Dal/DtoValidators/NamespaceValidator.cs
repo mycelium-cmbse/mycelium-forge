@@ -31,18 +31,14 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Adds custom validation rules for the <see cref="INamespace" /> entity.
         /// </summary>
-        partial void AddCustomValidation()
+        /// <remarks>
+        /// Overrides must call <c>base.AddCustomValidation()</c> before adding rules and must not depend on state
+        /// initialized in a derived constructor body because this method is invoked from the base constructor.
+        /// </remarks>
+        protected override void AddCustomValidation()
         {
-            this.AddShortNameValidation();
-        }
-
-        /// <summary>
-        /// Adds the format validation rule for <see cref="INamespace.ShortName" />.
-        /// Subtypes that redefine <see cref="INamespace.ShortName" /> can override this hook to supply their own rule.
-        /// </summary>
-        protected virtual void AddShortNameValidation()
-        {
-            this.RuleFor(x => x.ShortName).Matches(ShortNameFormatRegex()).WithMessage("Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
+            base.AddCustomValidation();
+            this.RuleFor(x => x.ShortName).Matches(ShortNameFormatRegex()).When(x => this.ValidateShortName && !string.IsNullOrWhiteSpace(x.ShortName)).WithMessage("Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
         }
     }
 }

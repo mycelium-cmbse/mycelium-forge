@@ -21,9 +21,14 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Adds custom validation rules for the <see cref="IPackageVersion" /> entity.
         /// </summary>
-        partial void AddCustomValidation()
+        /// <remarks>
+        /// Overrides must call <c>base.AddCustomValidation()</c> before adding rules and must not depend on state
+        /// initialized in a derived constructor body because this method is invoked from the base constructor.
+        /// </remarks>
+        protected override void AddCustomValidation()
         {
-            this.RuleFor(x => x.Version).Matches(SemanticVersion.VersionFormatRegex()).WithMessage("Version must follow SemVer 2.0.0 format (e.g. 1.0.0).");
+            base.AddCustomValidation();
+            this.RuleFor(x => x.Version).Matches(SemanticVersion.VersionFormatRegex()).When(x => !string.IsNullOrWhiteSpace(x.Version)).WithMessage("Version must follow SemVer 2.0.0 format (e.g. 1.0.0).");
         }
     }
 }

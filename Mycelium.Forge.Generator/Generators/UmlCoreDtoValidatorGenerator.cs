@@ -39,7 +39,7 @@ namespace Mycelium.Forge.Generator.Generators
         }
 
         /// <summary>
-        /// Generates the DTO validators for the non-abstract classes in the model and writes each to
+        /// Generates the DTO validators for the classes in the Thing hierarchy and writes each to
         /// <paramref name="outputDirectory" />.
         /// </summary>
         /// <param name="xmiReaderResult">The <see cref="XmiReaderResult" /> that contains the UML model to generate from.</param>
@@ -51,7 +51,7 @@ namespace Mycelium.Forge.Generator.Generators
         }
 
         /// <summary>
-        /// Generates the DTO validator for every non-abstract <see cref="IClass" /> in the model and writes each to
+        /// Generates the DTO validator for every <see cref="IClass" /> in the Thing hierarchy and writes each to
         /// <paramref name="outputDirectory" />.
         /// </summary>
         /// <param name="xmiReaderResult">The <see cref="XmiReaderResult" /> that contains the UML model to generate from.</param>
@@ -70,13 +70,19 @@ namespace Mycelium.Forge.Generator.Generators
         /// </summary>
         /// <param name="xmiReaderResult">The <see cref="XmiReaderResult" /> that contains the UML model to generate from.</param>
         /// <param name="name">The name of the class to generate.</param>
-        /// <returns>An awaitable <see cref="Task{String}" /> containing the generated source code.</returns>
-        public Task<string> GenerateDtoValidatorClassAsync(XmiReaderResult xmiReaderResult, string name)
+        /// <returns>The generated source code.</returns>
+        public string GenerateDtoValidatorClass(XmiReaderResult xmiReaderResult, string name)
         {
             ArgumentNullException.ThrowIfNull(xmiReaderResult);
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-            return this.GenerateDtoValidatorClassInternalAsync(xmiReaderResult, name);
+            var template = this.Templates[DtoValidatorTemplateName];
+            var @class = QueryAllClasses(xmiReaderResult).Single(x => x.Name == name);
+
+            var generatedDtoValidator = template(@class);
+            generatedDtoValidator = this.CodeCleanup(generatedDtoValidator);
+
+            return generatedDtoValidator;
         }
 
         /// <summary>
@@ -125,24 +131,6 @@ namespace Mycelium.Forge.Generator.Generators
                 var fileName = $"{@class.Name.CapitalizeFirstLetter()}Validator.cs";
                 await WriteAsync(generatedDtoValidator, outputDirectory, fileName);
             }
-        }
-
-        /// <summary>
-        /// Internal implementation for generating a single DTO validator.
-        /// </summary>
-        /// <param name="xmiReaderResult">The <see cref="XmiReaderResult" /> that contains the UML model to generate from.</param>
-        /// <param name="name">The name of the class to generate.</param>
-        /// <returns>An awaitable <see cref="Task{String}" /> containing the generated source code.</returns>
-        private async Task<string> GenerateDtoValidatorClassInternalAsync(XmiReaderResult xmiReaderResult, string name)
-        {
-            var template = this.Templates[DtoValidatorTemplateName];
-            var classes = QueryAllClasses(xmiReaderResult);
-            var @class = classes.Single(x => x.Name == name);
-
-            var generatedDtoValidator = template(@class);
-            generatedDtoValidator = this.CodeCleanup(generatedDtoValidator);
-
-            return await Task.FromResult(generatedDtoValidator);
         }
     }
 }

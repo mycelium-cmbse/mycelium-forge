@@ -65,11 +65,16 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
             var invalidResult = await this.validator.ValidateDto(invalidLicense);
             var packageUppercaseResult = await this.packageValidator.ValidateFields(new Package { ShortName = "Apache-2.0" }, x => x.ShortName);
 
+            string[] expectedErrorCodes = [nameof(License.Id), nameof(License.Name), nameof(License.LicenseText), nameof(License.SpdxIdentifier)];
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(validSpdxResult.IsError, Is.False);
                 Assert.That(validProprietaryResult.IsError, Is.False);
                 Assert.That(invalidResult.IsError, Is.True);
+                Assert.That(invalidResult.Errors.Select(e => e.Code).ToList(), Is.EquivalentTo(expectedErrorCodes));
+                Assert.That(invalidResult.Errors.Any(e => e.Code == nameof(INamespace.ShortName)), Is.False);
+                Assert.That(invalidResult.Errors.Where(e => e.Code == nameof(License.SpdxIdentifier)).ToList(), Has.Count.EqualTo(1));
                 Assert.That(packageUppercaseResult.IsError, Is.True);
             }
         }
@@ -103,6 +108,23 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenDtoValidator
                 Assert.That(emptyNameResult.IsError, Is.True);
                 Assert.That(validTextResult.IsError, Is.False);
                 Assert.That(emptyTextResult.IsError, Is.True);
+            }
+        }
+
+        [Test]
+        public async Task VerifyShortNameValidationIsSuppressed()
+        {
+            // License explicitly implements INamespace.ShortName by delegating to SpdxIdentifier;
+            // setting SpdxIdentifier populates ShortName so validating x => x.ShortName confirms both generated and custom ShortName rules are suppressed.
+            var emptyResult = await this.validator.ValidateFields(new License { SpdxIdentifier = string.Empty }, x => x.ShortName);
+            var spdxResult = await this.validator.ValidateFields(new License { SpdxIdentifier = "Apache-2.0" }, x => x.ShortName);
+            var invalidFormatResult = await this.validator.ValidateFields(new License { SpdxIdentifier = "Invalid_SPDX" }, x => x.ShortName);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyResult.IsError, Is.False);
+                Assert.That(spdxResult.IsError, Is.False);
+                Assert.That(invalidFormatResult.IsError, Is.False);
             }
         }
     }

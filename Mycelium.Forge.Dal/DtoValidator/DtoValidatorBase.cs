@@ -25,6 +25,14 @@ namespace Mycelium.Forge.Dal.DtoValidator
     public abstract class DtoValidatorBase<T> : AbstractValidator<T>, IDtoValidator<T> where T : class, IThing
     {
         /// <summary>
+        /// Initializes a new instance of the <see cref="DtoValidatorBase{T}" /> class.
+        /// </summary>
+        protected DtoValidatorBase()
+        {
+            this.AddCustomValidation();
+        }
+
+        /// <summary>
         /// Asynchronously checks if a DTO contains valid data.
         /// </summary>
         /// <param name="dto">The DTO instance to validate.</param>
@@ -49,6 +57,17 @@ namespace Mycelium.Forge.Dal.DtoValidator
         {
             var validationResult = await this.ValidateAsync(dto, options => options.IncludeProperties(fields));
             return validationResult.ToErrorOr();
+        }
+
+        /// <summary>
+        /// Adds custom validation rules for the <typeparamref name="T" /> entity.
+        /// </summary>
+        /// <remarks>
+        /// Overrides must call <c>base.AddCustomValidation()</c> before adding rules and must not depend on state
+        /// initialized in a derived constructor body because this method is invoked from the <see cref="DtoValidatorBase{T}" /> constructor.
+        /// </remarks>
+        protected virtual void AddCustomValidation()
+        {
         }
     }
 }

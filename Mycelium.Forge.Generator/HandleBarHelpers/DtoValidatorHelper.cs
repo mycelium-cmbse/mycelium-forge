@@ -35,6 +35,8 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             handlebars.RegisterHelper("DtoValidator.WriteRulesIfApplicable", (writer, _, arguments) => WriteRulesIfApplicable(writer, arguments));
             handlebars.RegisterHelper("DtoValidator.BaseClass", (writer, _, arguments) => WriteBaseClass(writer, arguments));
+            handlebars.RegisterHelper("DtoValidator.QueryRedefinedProperties", (_, arguments) => QueryRedefinedProperties(arguments));
+            handlebars.RegisterHelper("DtoValidator.QuerySuppressedProperties", (_, arguments) => QuerySuppressedProperties(arguments));
         }
 
         /// <summary>
@@ -45,12 +47,57 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         private static void WriteRulesIfApplicable(EncodedTextWriter writer, Arguments arguments)
         {
             var property = arguments.QuerySingle<IProperty>("DtoValidator.WriteRulesIfApplicable");
-            var rule = GenerateValidationRule(property);
 
-            if (!string.IsNullOrEmpty(rule))
+            if (ShouldSkipProperty(property))
             {
-                writer.WriteSafeString(rule);
+                return;
             }
+
+            var condition = IsRedefinedBySubclass(property) ? $".When(_ => this.Validate{property.Name.CapitalizeFirstLetter()})" : string.Empty;
+            var rule = GenerateValidationRule(property, condition);
+
+            if (string.IsNullOrEmpty(rule))
+            {
+                return;
+            }
+
+            writer.WriteSafeString($"{Environment.NewLine}{rule.TrimEnd()}");
+        }
+
+        /// <summary>
+        /// Queries the properties owned by the <see cref="IClass" /> that are redefined by subtypes and produce generated
+        /// validation rules.
+        /// </summary>
+        /// <param name="arguments">The Handlebars helper arguments containing an <see cref="IClass" />.</param>
+        /// <returns>A list of redefined <see cref="IProperty" /> instances.</returns>
+        private static List<IProperty> QueryRedefinedProperties(Arguments arguments)
+        {
+            var @class = arguments.QuerySingle<IClass>("DtoValidator.QueryRedefinedProperties");
+
+            return @class.QueryDtoInterfaceProperties().Where(property => IsRedefinedBySubclass(property) && !string.IsNullOrEmpty(GenerateValidationRule(property))).ToList();
+        }
+
+        /// <summary>
+        /// Determines whether the specified <see cref="IProperty" /> is redefined by any descendant subclass.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to evaluate.</param>
+        /// <returns><c>true</c> if any descendant subclass redefines <paramref name="property" />; otherwise, <c>false</c>.</returns>
+        private static bool IsRedefinedBySubclass(IProperty property)
+        {
+            return property.Class != null && property.Class.QueryAllDescendantSpecializations().Any(subclass => subclass.QueryDtoInterfaceProperties().Any(subProperty => subProperty.RedefinedProperty.Any(redefined => redefined.XmiId == property.XmiId)));
+        }
+
+        /// <summary>
+        /// Queries the inherited properties redefined on the <see cref="IClass" /> whose generated validation rules should be
+        /// suppressed.
+        /// </summary>
+        /// <param name="arguments">The Handlebars helper arguments containing an <see cref="IClass" />.</param>
+        /// <returns>A list of suppressed base <see cref="IProperty" /> instances.</returns>
+        private static List<IProperty> QuerySuppressedProperties(Arguments arguments)
+        {
+            var @class = arguments.QuerySingle<IClass>("DtoValidator.QuerySuppressedProperties");
+
+            return @class.QueryDtoInterfaceProperties().SelectMany(property => property.RedefinedProperty).Where(redefined => !string.IsNullOrEmpty(GenerateValidationRule(redefined))).DistinctBy(redefined => redefined.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         /// <summary>
@@ -94,8 +141,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// Generates the FluentValidation rule string for the specified property, or an empty string if no rule applies.
         /// </summary>
         /// <param name="property">The <see cref="IProperty" /> to generate a rule for.</param>
+        /// <param name="condition">An optional FluentValidation condition suffix (for example <c>.When(...)</c>).</param>
         /// <returns>The generated rule code string.</returns>
-        private static string GenerateValidationRule(IProperty property)
+        private static string GenerateValidationRule(IProperty property, string condition = "")
         {
             if (ShouldSkipProperty(property))
             {
@@ -109,10 +157,10 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             if (property.QueryIsEnumerable())
             {
-                return GenerateEnumerableValidationRule(property, propertyName, isGuid, isString);
+                return GenerateEnumerableValidationRule(property, propertyName, isGuid, isString, condition);
             }
 
-            return GenerateScalarValidationRule(property, propertyName, typeName, isGuid, isString);
+            return GenerateScalarValidationRule(property, propertyName, typeName, isGuid, isString, condition);
         }
 
         /// <summary>
@@ -122,23 +170,24 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="propertyName">The capitalized property name.</param>
         /// <param name="isGuid">A value indicating whether the property is a GUID type.</param>
         /// <param name="isString">A value indicating whether the property is a string type.</param>
+        /// <param name="condition">An optional FluentValidation condition suffix (for example <c>.When(...)</c>).</param>
         /// <returns>The generated rule code string.</returns>
-        private static string GenerateEnumerableValidationRule(IProperty property, string propertyName, bool isGuid, bool isString)
+        private static string GenerateEnumerableValidationRule(IProperty property, string propertyName, bool isGuid, bool isString, string condition = "")
         {
             var stringBuilder = new StringBuilder();
 
             if (property.Lower > 0)
             {
-                stringBuilder.AppendLine($"            this.RuleFor(x => x.{propertyName}).Must(value => value is {{ Count: >= {property.Lower} }});");
+                stringBuilder.AppendLine($"            this.RuleFor(x => x.{propertyName}).Must(value => value is {{ Count: >= {property.Lower} }}){condition};");
             }
 
             if (isGuid)
             {
-                stringBuilder.AppendLine($"            this.RuleForEach(x => x.{propertyName}).NotEmpty();");
+                stringBuilder.AppendLine($"            this.RuleForEach(x => x.{propertyName}).NotEmpty(){condition};");
             }
             else if (isString)
             {
-                stringBuilder.AppendLine($"            this.RuleForEach(x => x.{propertyName}).Must(value => !string.IsNullOrWhiteSpace(value));");
+                stringBuilder.AppendLine($"            this.RuleForEach(x => x.{propertyName}).Must(value => !string.IsNullOrWhiteSpace(value)){condition};");
             }
 
             return stringBuilder.ToString();
@@ -152,12 +201,13 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="typeName">The C# type name of the property.</param>
         /// <param name="isGuid">A value indicating whether the property is a GUID type.</param>
         /// <param name="isString">A value indicating whether the property is a string type.</param>
+        /// <param name="condition">An optional FluentValidation condition suffix (for example <c>.When(...)</c>).</param>
         /// <returns>The generated rule code string.</returns>
-        private static string GenerateScalarValidationRule(IProperty property, string propertyName, string typeName, bool isGuid, bool isString)
+        private static string GenerateScalarValidationRule(IProperty property, string propertyName, string typeName, bool isGuid, bool isString, string condition = "")
         {
             if (isGuid)
             {
-                return property.Lower == 0 ? $"            this.RuleFor(x => x.{propertyName}).Must(value => !value.HasValue || value.Value != Guid.Empty);{Environment.NewLine}" : $"            this.RuleFor(x => x.{propertyName}).NotEmpty();{Environment.NewLine}";
+                return property.Lower == 0 ? $"            this.RuleFor(x => x.{propertyName}).Must(value => !value.HasValue || value.Value != Guid.Empty){condition};{Environment.NewLine}" : $"            this.RuleFor(x => x.{propertyName}).NotEmpty(){condition};{Environment.NewLine}";
             }
 
             if (property.Lower < 1)
@@ -167,15 +217,15 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             if (isString)
             {
-                return $"            this.RuleFor(x => x.{propertyName}).Must(value => !string.IsNullOrWhiteSpace(value));{Environment.NewLine}";
+                return $"            this.RuleFor(x => x.{propertyName}).Must(value => !string.IsNullOrWhiteSpace(value)){condition};{Environment.NewLine}";
             }
 
             if (typeName is nameof(DateTime) or nameof(DateOnly))
             {
-                return $"            this.RuleFor(x => x.{propertyName}).NotEmpty();{Environment.NewLine}";
+                return $"            this.RuleFor(x => x.{propertyName}).NotEmpty(){condition};{Environment.NewLine}";
             }
 
-            return $"            this.RuleFor(x => x.{propertyName}).NotNull();{Environment.NewLine}";
+            return $"            this.RuleFor(x => x.{propertyName}).NotNull(){condition};{Environment.NewLine}";
         }
 
         /// <summary>
