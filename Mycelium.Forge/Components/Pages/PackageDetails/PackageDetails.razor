@@ -1,5 +1,4 @@
-﻿@using Mycelium.Forge.Components.Pages.PackageDetails.Tabs
-@* ------------------------------------------------------------------------------------------------
+﻿@* ------------------------------------------------------------------------------------------------
 <copyright file="PackageDetails.razor" company="Starion Group S.A.">
 
   Copyright 2026 Starion Group S.A.
@@ -7,6 +6,8 @@
 
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
+@using Mycelium.Forge.Components.Pages.PackageDetails.Tabs
+@using Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
 
 @attribute [Route(PageRoutes.Package)]
 @attribute [Route(PageRoutes.PackageTab)]
@@ -112,7 +113,7 @@
 
 <div class="w-full bg-background py-7">
     <div class="page-container flex flex-col lg:flex-row items-start gap-8">
-        <div class="flex-1 w-full flex flex-col gap-4">
+        <div class="flex-1 min-w-0 w-full flex flex-col gap-4">
             <div class="w-full h-10 rounded-lg bg-card border border-border flex items-center gap-0.5 p-0.5 overflow-x-auto">
                 @foreach (var tab in this.ContentTabs)
                 {
@@ -131,7 +132,9 @@
             }
             else if (this.SelectedContentTab == PackageTabConstants.Contents)
             {
-                <PackageContentsTab Elements="@(this.ViewModel.Elements)"/>
+                <PackageContentsTab Package="@(this.ViewModel.Package)"
+                                    Owner="@(this.ViewModel.Owner)"
+                                    PackageVersion="@(this.ViewModel.CurrentVersion)"/>
             }
             else if (this.SelectedContentTab == PackageTabConstants.Dependencies)
             {

@@ -2,6 +2,10 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <Version>0.3.0</Version>
+        <PackageReleaseNotes>
+            [Update] Aligned with Mycelium.Forge 0.3.0
+        </PackageReleaseNotes>
         <AssemblyName>Mycelium.Forge.Serializer.Json</AssemblyName>
         <RootNamespace>Mycelium.Forge.Serializer.Json</RootNamespace>
         <LangVersion>14.0</LangVersion>
