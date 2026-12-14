@@ -44,14 +44,14 @@ namespace Mycelium.Forge.Dal.AutoGenDtoValidator
         /// <summary>
         /// Gets a value indicating whether validation rules for <see cref="{{#if property.Class.IsAbstract}}I{{/if}}{{property.Class.Name}}.{{String.CapitalizeFirstLetter property.Name}}"/> are enabled.
         /// </summary>
-        protected virtual bool Validate{{String.CapitalizeFirstLetter property.Name}} => true;
+        protected virtual bool {{DtoValidator.FlagName property}} => true;
         {{/each}}
         {{#each (DtoValidator.QuerySuppressedProperties this) as | property |}}
 
         /// <summary>
         /// Gets a value indicating whether validation rules for <see cref="{{#if property.Class.IsAbstract}}I{{/if}}{{property.Class.Name}}.{{String.CapitalizeFirstLetter property.Name}}"/> are enabled.
         /// </summary>
-        protected override bool Validate{{String.CapitalizeFirstLetter property.Name}} => false;
+        protected override bool {{DtoValidator.FlagName property}} => false;
         {{/each}}
     }
 }

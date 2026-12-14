@@ -109,10 +109,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var propertyName = property.Name.CapitalizeFirstLetter();
 
                 // Computes the declaring interface name from the property's class, owner, or opposite type
-                var className = property.Class?.Name
-                                ?? (property.Owner as IClass)?.Name
-                                ?? (property.Opposite?.Type as IClass)?.Name
-                                ?? (property.Owner as INamedElement)?.Name;
+                var className = QueryDeclaringClassName(property);
 
                 writer.WriteSafeString($"[Implements(implementation: \"I{className}.{propertyName}\")]{Environment.NewLine}");
             });
@@ -123,7 +120,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
                 var sb = new StringBuilder();
 
-                if (property.RedefinedProperty.Any(x => x.Name == property.Name))
+                if (HasRedefinedPropertyWithSameName(property, property.Name, []))
                 {
                     sb.Append("new ");
                 }
@@ -183,8 +180,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                     // (the AutoGenDto/AutoGenEnum split is folder-only, not reflected in the C#
                     // namespace), so the explicit interface implementation never needs qualifying
                     // with anything beyond the bare interface name.
-                    var owner = (INamedElement)property.Owner;
-                    propertyName = $"I{owner.Name}.{propertyName}";
+                    propertyName = $"I{QueryDeclaringClassName(property)}.{propertyName}";
                 }
 
                 sb.Append(propertyName);
@@ -319,6 +315,49 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Resolves the declaring class name for the specified <see cref="IProperty" />.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <returns>The declaring class name, or <c>null</c> if none can be resolved.</returns>
+        private static string QueryDeclaringClassName(IProperty property)
+        {
+            return property.Class?.Name
+                   ?? (property.Owner as IClass)?.Name
+                   ?? (property.Opposite?.Type as IClass)?.Name
+                   ?? (property.Owner as INamedElement)?.Name;
+        }
+
+        /// <summary>
+        /// Recursively determines whether <paramref name="property" /> transitively redefines any property with the specified <paramref name="targetName" />.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <param name="targetName">The property name to match.</param>
+        /// <param name="visited">The set of already visited <see cref="IProperty" /> instances to guard against cycles.</param>
+        /// <returns><c>true</c> if a redefined property with <paramref name="targetName" /> is found; otherwise, <c>false</c>.</returns>
+        private static bool HasRedefinedPropertyWithSameName(IProperty property, string targetName, HashSet<IProperty> visited)
+        {
+            if (!visited.Add(property))
+            {
+                return false;
+            }
+
+            foreach (var redefined in property.RedefinedProperty)
+            {
+                if (visited.Contains(redefined))
+                {
+                    continue;
+                }
+
+                if (string.Equals(redefined.Name, targetName, StringComparison.Ordinal) || HasRedefinedPropertyWithSameName(redefined, targetName, visited))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Resolves the property name expression for a redefinition in the specified class context.
         /// </summary>
         /// <param name="redefinition">The redefinition <see cref="IProperty" />.</param>
@@ -328,8 +367,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             if (redefinition.TryQueryRedefinedByProperty(context, out _))
             {
-                var owner = (INamedElement)redefinition.Owner;
-                return $"((I{owner.Name})this).{redefinition.QueryPropertyNameBasedOnUmlProperties()}";
+                return $"((I{QueryDeclaringClassName(redefinition)})this).{redefinition.QueryPropertyNameBasedOnUmlProperties()}";
             }
 
             return $"this.{redefinition.QueryPropertyNameBasedOnUmlProperties()}";

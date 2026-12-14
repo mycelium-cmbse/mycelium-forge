@@ -81,6 +81,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
+                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 foreach (var singleReferenceProperty in singleReferenceProperties)
@@ -117,6 +118,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
+                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 foreach (var singleReferenceProperty in singleReferenceProperties)
@@ -158,7 +160,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                var properties = thingDerivedClass.QueryManyToManyProperties();
+                var properties = thingDerivedClass.QueryManyToManyProperties()
+                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
+                    .ToList();
 
                 if (properties.Count == 0)
                 {
@@ -219,6 +223,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
+                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 var sqlSetters = singleReferenceProperties
@@ -262,7 +267,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                var properties = thingDerivedClass.QueryManyToManyProperties();
+                var properties = thingDerivedClass.QueryManyToManyProperties()
+                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
+                    .ToList();
 
                 if (properties.Count == 0)
                 {

@@ -39,7 +39,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             {
                 var property = arguments.QueryFirst<IProperty>("forge.DtoComparer.WriteComparisonIfApplicable");
 
-                if (property.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase))
+                if (property.IsDerived || property.IsDerivedUnion || property.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }

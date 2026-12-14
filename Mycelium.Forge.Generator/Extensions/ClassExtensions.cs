@@ -309,7 +309,7 @@ namespace Mycelium.Forge.Generator.Extensions
 
                 return @class.QueryAllDescendantSpecializations()
                     .Where(subclass => !subclass.IsAbstract)
-                    .OrderBy(subclass => subclass.Name)
+                    .OrderBy(subclass => subclass.Name, StringComparer.Ordinal)
                     .ToList();
             }
 
@@ -323,9 +323,9 @@ namespace Mycelium.Forge.Generator.Extensions
                 ArgumentNullException.ThrowIfNull(@class);
 
                 return @class.QueryDtoClassProperties()
-                    .Where(p => !p.IsDerived && !p.IsDerivedUnion && p.QueryIsDataType() && p.QueryIsIndexable() && p.Class.Name != ModelConstants.ThingName && !p.TryQueryRedefinedByProperty(@class, out _))
+                    .Where(p => !p.IsDerived && !p.IsDerivedUnion && p.QueryIsDataType() && p.QueryIsIndexable() && p.Class?.Name != ModelConstants.ThingName && !p.TryQueryRedefinedByProperty(@class, out _))
                     .DistinctBy(p => p.Name)
-                    .OrderBy(p => p.Name);
+                    .OrderBy(p => p.Name, StringComparer.Ordinal);
             }
         }
     }

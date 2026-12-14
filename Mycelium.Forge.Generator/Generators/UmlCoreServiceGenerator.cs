@@ -112,6 +112,21 @@ namespace Mycelium.Forge.Generator.Generators
         }
 
         /// <summary>
+        /// Generates the service interface for a single, named <see cref="IClass" />, without necessarily
+        /// writing it to disk; the rendered text is returned so it can be verified in tests.
+        /// </summary>
+        /// <param name="xmiReaderResult">The <see cref="XmiReaderResult" /> that contains the UML model to generate from.</param>
+        /// <param name="className">The name of the class to generate.</param>
+        /// <returns>An awaitable <see cref="Task" /> with the generated code.</returns>
+        public Task<string> GenerateServiceInterfaceAsync(XmiReaderResult xmiReaderResult, string className)
+        {
+            ArgumentNullException.ThrowIfNull(xmiReaderResult);
+            ArgumentException.ThrowIfNullOrWhiteSpace(className);
+
+            return this.GenerateSingleServiceAsync(xmiReaderResult, className, ServiceInterfaceTemplateName);
+        }
+
+        /// <summary>
         /// Generates the service class for a single, named <see cref="IClass" />, without necessarily
         /// writing it to disk; the rendered text is returned so it can be verified in tests.
         /// </summary>

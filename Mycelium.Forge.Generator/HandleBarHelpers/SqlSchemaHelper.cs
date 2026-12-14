@@ -200,7 +200,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             var indexableValueProperties = @class.OwnedAttribute
                 .Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable())
-                .OrderBy(x => x.Name)
+                .OrderBy(x => x.Name, StringComparer.Ordinal)
                 .ToList();
 
             if (indexableValueProperties.Count == 0)
@@ -244,7 +244,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             if (!@class.IsAbstract)
             {
                 concreteClasses.Add(@class);
-                concreteClasses = concreteClasses.OrderBy(x => x.Name).ToList();
+                concreteClasses = concreteClasses.OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
             }
 
             return concreteClasses.Count switch
