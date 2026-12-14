@@ -35,7 +35,6 @@ namespace Mycelium.Forge.Tests.Data
     using Mycelium.Forge.Data;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Orm;
-    using Mycelium.Forge.Services;
     using Mycelium.Forge.Storage.Stores;
 
     using Npgsql;
@@ -257,15 +256,16 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(capturedUserContext, Is.Not.Null);
                 Assert.That(capturedUserContext!.AccountId, Is.EqualTo(Guid.Empty));
                 Assert.That(capturedUserContext.Username, Is.EqualTo("system"));
-                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
-                this.forgeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
-                this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.countryServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
-                this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.packageTypeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
-                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Once);
-                this.licenseServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
-                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system")), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>()), Times.Once);
+                RoleKind[] expectedSystemRoles = [RoleKind.InstallationAdministrator];
+                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo(expectedSystemRoles));
+                this.forgeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
+                this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.countryServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
+                this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ICountry>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.packageTypeServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
+                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageType>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.licenseServiceMock.Verify(x => x.ReadAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Once);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, Guid.Empty, "system", expectedSystemRoles)), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<ILicense>>(), It.IsAny<CancellationToken>()), Times.Once);
                 Assert.That(createdForges, Has.Count.EqualTo(1));
                 Assert.That(createdForges[0].Id, Is.Not.EqualTo(Guid.Empty));
                 Assert.That(createdAccounts, Has.Count.EqualTo(1));
@@ -462,24 +462,25 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(capturedDevUserContext, Is.Not.Null);
                 Assert.That(capturedDevUserContext!.AccountId, Is.EqualTo(expectedAdministrator.Id));
                 Assert.That(capturedDevUserContext.Username, Is.EqualTo(expectedAdministrator.ShortName));
-                Assert.That(capturedDevUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
+                RoleKind[] expectedDevRoles = [RoleKind.InstallationAdministrator, RoleKind.Account];
+                Assert.That(capturedDevUserContext.CurrentRoles, Is.EquivalentTo(expectedDevRoles));
                 Assert.That(uploadedStreamLength, Is.GreaterThan(0));
                 this.databaseMigratorMock.Verify(x => x.ResetDatabaseAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
                 this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), "application/zip", It.IsAny<CancellationToken>()), Times.Once);
                 this.databaseSourceMock.Verify(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
                 this.forgeServiceMock.Verify(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), null), Times.Never);
                 this.forgeServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
-                this.forgeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IForge>>(forges => forges.First().Id == this.testSeedData.Forge.Id), It.IsAny<CancellationToken>()), Times.Once);
-                this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Countries, It.IsAny<CancellationToken>()), Times.Once);
-                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageTypes, It.IsAny<CancellationToken>()), Times.Once);
-                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Licenses, It.IsAny<CancellationToken>()), Times.Once);
-                this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Accounts, It.IsAny<CancellationToken>()), Times.Once);
-                this.organizationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Organizations, It.IsAny<CancellationToken>()), Times.Once);
-                this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.OrganizationInvitations, It.IsAny<CancellationToken>()), Times.Once);
-                this.packageServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Packages, It.IsAny<CancellationToken>()), Times.Once);
-                this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageVersions, It.IsAny<CancellationToken>()), Times.Once);
-                this.packageInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageInvitations, It.IsAny<CancellationToken>()), Times.Once);
-                this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.ApiKeys, It.IsAny<CancellationToken>()), Times.Once);
+                this.forgeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IForge>>(forges => forges.First().Id == this.testSeedData.Forge.Id), It.IsAny<CancellationToken>()), Times.Once);
+                this.countryServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Countries, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageTypeServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageTypes, It.IsAny<CancellationToken>()), Times.Once);
+                this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Licenses, It.IsAny<CancellationToken>()), Times.Once);
+                this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Accounts, It.IsAny<CancellationToken>()), Times.Once);
+                this.organizationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Organizations, It.IsAny<CancellationToken>()), Times.Once);
+                this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.OrganizationInvitations, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Packages, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageVersions, It.IsAny<CancellationToken>()), Times.Once);
+                this.packageInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageInvitations, It.IsAny<CancellationToken>()), Times.Once);
+                this.apiKeyServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.ApiKeys, It.IsAny<CancellationToken>()), Times.Once);
             }
 
             // Case 2: Reset database failure returns false
@@ -564,13 +565,12 @@ namespace Mycelium.Forge.Tests.Data
             this.artifactStoreMock.Verify(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        private static bool IsMatchingUserContext(IUserContext context, Guid expectedAccountId, string expectedUsername)
+        private static bool IsMatchingUserContext(IUserContext context, Guid expectedAccountId, string expectedUsername, RoleKind[] expectedRoles)
         {
             return context.AccountId == expectedAccountId &&
                    context.Username == expectedUsername &&
-                   context.CurrentRoles.Count == 2 &&
-                   context.CurrentRoles.Contains(RoleKind.InstallationAdministrator) &&
-                   context.CurrentRoles.Contains(RoleKind.Account);
+                   context.CurrentRoles.Count == expectedRoles.Length &&
+                   expectedRoles.All(role => context.CurrentRoles.Contains(role));
         }
 
         private void AssertTransactionResult(bool expectedSuccess)

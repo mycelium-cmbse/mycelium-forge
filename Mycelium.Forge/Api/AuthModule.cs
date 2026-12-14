@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 // <copyright file="AuthModule.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -22,17 +22,19 @@ namespace Mycelium.Forge.Api
 
     using Mycelium.Forge.Common;
 
+    using AuthenticationOptions = Mycelium.Forge.Common.AuthenticationOptions;
+
     /// <summary>
     /// Routes the endpoints that start and end the OpenID Connect session. The identity provider callbacks
     /// (<c>/signin-oidc</c>, <c>/signout-callback-oidc</c>) are served by the authentication middleware itself.
     /// </summary>
-    [ExcludeFromCodeCoverage]
     public sealed class AuthModule : ICarterModule
     {
         /// <summary>
         /// Registers the sign-in, sign-up, sign-out and email update endpoints on the supplied route builder.
         /// </summary>
         /// <param name="app">The endpoint route builder the routes are registered on.</param>
+        [ExcludeFromCodeCoverage]
         public void AddRoutes(IEndpointRouteBuilder app)
         {
             app.MapGet(PageRoutes.Login, ([FromQuery(Name = UrlParameterNames.ReturnUrl)] string returnUrl) => Results.Challenge(CreateProperties(returnUrl), [OpenIdConnectDefaults.AuthenticationScheme])).WithName("AuthLogin");
@@ -47,18 +49,32 @@ namespace Mycelium.Forge.Api
 
             app.MapGet(PageRoutes.Logout, () => Results.SignOut(CreateProperties(PageRoutes.Home), [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])).WithName("AuthLogout");
 
-            app.MapGet(PageRoutes.UpdateEmail, ([FromQuery(Name = UrlParameterNames.ReturnUrl)] string returnUrl, IOptions<Mycelium.Forge.Common.AuthenticationOptions> authenticationOptions) =>
+            app.MapGet(PageRoutes.UpdateEmail, UpdateEmail).RequireAuthorization().WithName("AuthUpdateEmail");
+        }
+
+        /// <summary>
+        /// Initiates the Keycloak <c>UPDATE_EMAIL</c> application-initiated action when self-service email change is enabled.
+        /// </summary>
+        /// <param name="returnUrl">
+        /// The requested local return URL, falling back to <see cref="PageRoutes.AccountSettings" /> when
+        /// omitted.
+        /// </param>
+        /// <param name="authenticationOptions">The injected <see cref="Mycelium.Forge.Common.AuthenticationOptions" />.</param>
+        /// <returns>
+        /// A 403 Forbidden result when self-service email change is disabled; otherwise an OpenID Connect challenge
+        /// configured with the <c>UPDATE_EMAIL</c> action parameter.
+        /// </returns>
+        public static IResult UpdateEmail([FromQuery(Name = UrlParameterNames.ReturnUrl)] string returnUrl, IOptions<AuthenticationOptions> authenticationOptions)
+        {
+            if (!authenticationOptions.Value.AllowEmailChange)
             {
-                if (!authenticationOptions.Value.AllowEmailChange)
-                {
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
-                }
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            }
 
-                var properties = CreateProperties(string.IsNullOrWhiteSpace(returnUrl) ? PageRoutes.AccountSettings : returnUrl);
-                properties.SetParameter(AuthenticationConstants.KeycloakActionParameter, AuthenticationConstants.UpdateEmailAction);
+            var properties = CreateProperties(string.IsNullOrWhiteSpace(returnUrl) ? PageRoutes.AccountSettings : returnUrl);
+            properties.SetParameter(AuthenticationConstants.KeycloakActionParameter, AuthenticationConstants.UpdateEmailAction);
 
-                return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
-            }).RequireAuthorization().WithName("AuthUpdateEmail");
+            return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
         }
 
         /// <summary>

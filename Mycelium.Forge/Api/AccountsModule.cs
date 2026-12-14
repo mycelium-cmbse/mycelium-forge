@@ -62,12 +62,7 @@ namespace Mycelium.Forge.Api
 
             var normalizedEmail = body.Email.Trim().ToLowerInvariant();
 
-            var systemContext = new UserContext
-            {
-                AccountId = Guid.Empty,
-                Username = "system",
-                CurrentRoles = [RoleKind.InstallationAdministrator]
-            };
+            var systemContext = UserContext.CreateSystem();
 
             var readResult = await accountService.ReadAsync(systemContext, cancellationToken, [accountId]);
 

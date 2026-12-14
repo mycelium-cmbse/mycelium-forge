@@ -14,7 +14,8 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <keycloak.version>26.8.2</keycloak.version>
+        <!-- 26.4.0 is the minimum supported Keycloak version (first release with stable UPDATE_EMAIL), enforcing 26.4+ API compatibility at compile time. -->
+        <keycloak.version>26.4.0</keycloak.version>
     </properties>
 
     <dependencies>

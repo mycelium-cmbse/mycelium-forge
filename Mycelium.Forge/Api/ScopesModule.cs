@@ -53,12 +53,7 @@ namespace Mycelium.Forge.Api
                 return Results.Unauthorized();
             }
 
-            var systemContext = new UserContext
-            {
-                AccountId = Guid.Empty,
-                Username = "system",
-                CurrentRoles = [RoleKind.InstallationAdministrator]
-            };
+            var systemContext = UserContext.CreateSystem();
 
             var result = await scopeService.ReadByShortNameAsync(systemContext, cancellationToken, [shortName.ToLowerInvariant()]);
 

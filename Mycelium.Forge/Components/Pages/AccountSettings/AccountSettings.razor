@@ -51,7 +51,7 @@
                     <span class="flex-1 text-sm leading-xs font-medium text-foreground truncate min-w-0">
                         @(this.ViewModel.Profile.Email)
                     </span>
-                    @if (this.IsEmailChangeEnabled)
+                    @if (this.ViewModel.IsEmailChangeEnabled)
                     {
                         <BbButton id="account-settings-change-email-button"
                                   Variant="ButtonVariant.Outline"
