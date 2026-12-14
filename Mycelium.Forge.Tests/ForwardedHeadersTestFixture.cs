@@ -15,6 +15,7 @@ namespace Mycelium.Forge.Tests
     using System.Threading.Tasks;
 
     using Microsoft.AspNetCore.Hosting;
+    using Microsoft.AspNetCore.Http;
     using Microsoft.AspNetCore.Mvc.Testing;
     using Microsoft.AspNetCore.TestHost;
     using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,7 @@ namespace Mycelium.Forge.Tests
                     builder.UseSetting("https_port", "443");
                     builder.UseSetting("Authentication:ClientId", "forge-web");
                     builder.UseSetting("Authentication:Authority", "https://localhost");
+                    builder.UseSetting("ReverseProxy:KnownNetwork", "10.128.0.0/14");
 
                     builder.ConfigureTestServices(services => { services.AddSingleton(forgeContextMock.Object); });
                 });
@@ -60,17 +62,20 @@ namespace Mycelium.Forge.Tests
             this.factory.Dispose();
         }
 
-        [Test]
-        public async Task Verify_that_a_request_with_X_Forwarded_Proto_https_is_not_redirected()
+        [TestCase("10.129.4.7", HttpStatusCode.OK)]
+        [TestCase("192.0.2.10", HttpStatusCode.TemporaryRedirect)]
+        public async Task Verify_that_X_Forwarded_Proto_https_is_honoured_only_from_the_known_network(string remoteAddress, HttpStatusCode expectedStatusCode)
         {
-            var client = this.factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            var context = await this.factory.Server.SendAsync(httpContext =>
+            {
+                httpContext.Request.Method = HttpMethods.Get;
+                httpContext.Request.Path = "/healthz";
+                httpContext.Connection.RemoteIpAddress = IPAddress.Parse(remoteAddress);
+                httpContext.Request.Headers["X-Forwarded-For"] = "198.51.100.20";
+                httpContext.Request.Headers["X-Forwarded-Proto"] = "https";
+            });
 
-            var request = new HttpRequestMessage(HttpMethod.Get, "/healthz");
-            request.Headers.Add("X-Forwarded-Proto", "https");
-
-            var response = await client.SendAsync(request);
-
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(context.Response.StatusCode, Is.EqualTo((int)expectedStatusCode));
         }
 
         [Test]

@@ -440,5 +440,39 @@ namespace Mycelium.Forge.Tests.Services
                 unconfiguredHandlerMock.Protected().Verify(SendAsync, Times.Never(), ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
             }
         }
+
+        [TestCase("http://keycloak:8080/auth")]
+        [TestCase("http://keycloak:8080/auth/")]
+        public async Task VerifyRequestsStayUnderTheRelativePathOfTheBaseUrl(string baseUrl)
+        {
+            var userId = Guid.NewGuid();
+            var handlerMock = new Mock<HttpMessageHandler>();
+
+            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri.ToString() == "http://keycloak:8080/auth/realms/master/protocol/openid-connect/token"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"access_token\": \"mock_token\"}", Encoding.UTF8, "application/json")
+            });
+
+            handlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri.ToString() == $"http://keycloak:8080/auth/admin/realms/forge/users/{userId}"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
+
+            var relativePathOptions = Options.Create(new KeycloakOptions
+            {
+                BaseUrl = baseUrl,
+                Realm = "forge",
+                AdminUsername = "admin",
+                AdminPassword = "adminpassword"
+            });
+
+            var relativePathClient = new KeycloakAdminClient(new HttpClient(handlerMock.Object), relativePathOptions, this.loggerMock.Object);
+
+            var result = await relativePathClient.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result.IsError, Is.False);
+                Assert.That(result.Value, Is.True);
+            }
+        }
     }
 }
