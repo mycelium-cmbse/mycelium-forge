@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <Version>0.2.0</Version>
+        <Version>0.3.0</Version>
         <AssemblyName>Mycelium.Forge</AssemblyName>
         <RootNamespace>Mycelium.Forge</RootNamespace>
         <LangVersion>14.0</LangVersion>
@@ -10,10 +10,13 @@
         <Authors>Sam Gerene</Authors>
         <Description>Mycelium Forge package registry for MBSE artefacts. Hosts the public web interface and the Forge HTTP API.</Description>
         <PackageReleaseNotes>
-            [Add] Package publishing workflow, package, organization and account settings
-            [Add] Keycloak OIDC sign-in and user synchronisation between Forge and Keycloak
-            [Add] Full PostgreSQL schema and outbox
-            [Update] Mycelium model 0.6
+            [Add] Non-destructive seed command creating the root Forge, the reference data and the bootstrap administrator, safe to run on every start (#237)
+            [Add] Keycloak container image published with each release
+            [Update] Destructive development seeding moved to the seed dev command (#237)
+            [Update] Seed file locations configurable through the Seed options and loaded on demand (#247)
+            [Update] X-Forwarded-* headers trusted only from ReverseProxy:KnownProxy or ReverseProxy:KnownNetwork, which a deployment behind a TLS-terminating proxy must set
+            [Fix] Container image runs as a non-root user (#249)
+            [Fix] Keycloak Admin REST API calls work when Keycloak is served under a relative path
         </PackageReleaseNotes>
         <Copyright>Copyright © Starion Group S.A.</Copyright>
         <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
