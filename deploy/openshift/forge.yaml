@@ -1,0 +1,266 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge
+  labels:
+    app.kubernetes.io/name: forge
+  annotations:
+    image.openshift.io/triggers: '[{"from": {"kind": "ImageStreamTag", "name": "forge:latest"}, "fieldPath": "spec.template.spec.initContainers[?(@.name==\"migrate\")].image"}, {"from": {"kind": "ImageStreamTag", "name": "forge:latest"}, "fieldPath": "spec.template.spec.initContainers[?(@.name==\"seed\")].image"}, {"from": {"kind": "ImageStreamTag", "name": "forge:latest"}, "fieldPath": "spec.template.spec.containers[?(@.name==\"forge\")].image"}]'
+spec:
+  # Interactive components keep a Blazor circuit and staged uploads in pod memory; more replicas need sticky routing to Forge.
+  replicas: 1
+  revisionHistoryLimit: 3
+  # The project's 4-CPU limit quota leaves no room for a second Forge pod during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forge
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      # DD-18: the schema is migrated and the baseline seeded before the web host starts; both are idempotent.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/mycelium-cmbse/mycelium-forge:latest
+          imagePullPolicy: Always
+          args:
+            - migrate
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: DatabaseConnection__Host
+              value: forge-postgres
+            - name: DatabaseConnection__Port
+              value: "5432"
+            - name: DatabaseConnection__Database
+              value: forge
+            - name: DatabaseConnection__Username
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: username
+            - name: DatabaseConnection__Password
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+        - name: seed
+          image: ghcr.io/mycelium-cmbse/mycelium-forge:latest
+          imagePullPolicy: Always
+          args:
+            - seed
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: HOME
+              value: /tmp
+            - name: DatabaseConnection__Host
+              value: forge-postgres
+            - name: DatabaseConnection__Port
+              value: "5432"
+            - name: DatabaseConnection__Database
+              value: forge
+            - name: DatabaseConnection__Username
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: username
+            - name: DatabaseConnection__Password
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: password
+            - name: Keycloak__BaseUrl
+              value: http://keycloak:8080/auth/
+            - name: Keycloak__Realm
+              value: forge
+            - name: Keycloak__AdminUsername
+              value: admin
+            - name: Keycloak__AdminPassword
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: admin-password
+            - name: BootstrapAdmin__Password
+              valueFrom:
+                secretKeyRef:
+                  name: forge
+                  key: bootstrap-admin-password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: forge
+          image: ghcr.io/mycelium-cmbse/mycelium-forge:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PUBLIC_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: forge-settings
+                  key: PUBLIC_HOST
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: HOME
+              value: /tmp
+            - name: ReverseProxy__KnownNetwork
+              valueFrom:
+                configMapKeyRef:
+                  name: forge-settings
+                  key: POD_NETWORK_CIDR
+            - name: DatabaseConnection__Host
+              value: forge-postgres
+            - name: DatabaseConnection__Port
+              value: "5432"
+            - name: DatabaseConnection__Database
+              value: forge
+            - name: DatabaseConnection__Username
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: username
+            - name: DatabaseConnection__Password
+              valueFrom:
+                secretKeyRef:
+                  name: forge-postgres
+                  key: password
+            - name: ArtifactStore__ServiceUrl
+              value: http://garage:3900
+            - name: ArtifactStore__Region
+              value: garage
+            - name: ArtifactStore__BucketName
+              value: forge-artefacts
+            - name: ArtifactStore__ForcePathStyle
+              value: "true"
+            - name: ArtifactStore__AccessKey
+              valueFrom:
+                secretKeyRef:
+                  name: garage
+                  key: access-key
+            - name: ArtifactStore__SecretKey
+              valueFrom:
+                secretKeyRef:
+                  name: garage
+                  key: secret-key
+            # Browsers reach Keycloak through nginx; Forge reads its discovery document and tokens over the pod network.
+            - name: Authentication__Authority
+              value: https://$(PUBLIC_HOST)/auth/realms/forge
+            - name: Authentication__MetadataAddress
+              value: http://keycloak:8080/auth/realms/forge/.well-known/openid-configuration
+            - name: Authentication__RequireHttpsMetadata
+              value: "false"
+            - name: Authentication__ClientId
+              value: forge-web
+            - name: Authentication__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: client-secret
+            - name: Keycloak__BaseUrl
+              value: http://keycloak:8080/auth/
+            - name: Keycloak__Realm
+              value: forge
+            - name: Keycloak__AdminUsername
+              value: admin
+            - name: Keycloak__AdminPassword
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: admin-password
+            - name: KeycloakSpi__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: spi-api-key
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # Upload staging (up to MaximumUploadFileSizeInMB per file) and the Data Protection keys.
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge
+  labels:
+    app.kubernetes.io/name: forge
+spec:
+  selector:
+    app.kubernetes.io/name: forge
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
