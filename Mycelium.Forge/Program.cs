@@ -16,7 +16,6 @@ namespace Mycelium.Forge
     using Carter;
 
     using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-    using Microsoft.AspNetCore.HttpOverrides;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Components;
@@ -177,6 +176,7 @@ namespace Mycelium.Forge
 
             builder.Services.AddOptionsSection<ShortcutCommandsOptions>(builder.Configuration);
             builder.Services.AddOptionsSection<KeycloakSpiOptions>(builder.Configuration);
+            builder.Services.AddReverseProxyOptions(builder.Configuration);
 
             RxAppBuilder.CreateReactiveUIBuilder().BuildApp();
 
@@ -186,18 +186,7 @@ namespace Mycelium.Forge
 
             var app = builder.Build();
 
-            // Without this, a request forwarded from a TLS-terminating reverse proxy looks like plain
-            // HTTP to UseHttpsRedirection/UseHsts below and gets redirect-looped. KnownIPNetworks/
-            // KnownProxies are cleared because the proxy reaches the container through Docker's NAT,
-            // not 127.0.0.1, so the default loopback-only trust wouldn't recognize it.
-            var forwardedHeadersOptions = new ForwardedHeadersOptions
-            {
-                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-            };
-
-            forwardedHeadersOptions.KnownIPNetworks.Clear();
-            forwardedHeadersOptions.KnownProxies.Clear();
-            app.UseForwardedHeaders(forwardedHeadersOptions);
+            app.UseForwardedHeaders();
 
             if (!app.Environment.IsDevelopment())
             {
