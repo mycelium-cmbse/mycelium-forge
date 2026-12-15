@@ -26,6 +26,11 @@ namespace Mycelium.Forge.Components.Pages.Administration
     public partial class Administration : DisposableComponent
     {
         /// <summary>
+        /// Characters that terminate the route path portion of a URI.
+        /// </summary>
+        private static readonly char[] PathTerminators = ['?', '#'];
+
+        /// <summary>
         /// Tracks whether the accounts view model has been initialized.
         /// </summary>
         private bool isAccountsInitialized;
@@ -261,7 +266,7 @@ namespace Mycelium.Forge.Components.Pages.Administration
         /// <returns>The normalized relative path starting with a leading slash.</returns>
         private string GetNormalizedRelativePath()
         {
-            return "/" + this.NavigationManager.ToBaseRelativePath(this.NavigationManager.Uri).Split('?', '#')[0].Trim('/');
+            return "/" + this.NavigationManager.ToBaseRelativePath(this.NavigationManager.Uri).Split(PathTerminators)[0].Trim('/');
         }
 
         /// <summary>

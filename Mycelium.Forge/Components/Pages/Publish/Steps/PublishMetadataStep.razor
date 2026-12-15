@@ -315,7 +315,7 @@ else
         TAGS
     </BbFieldLabel>
     <BbFieldContent>
-        <BbTagInput Tags="@(this.SelectedTagNames)"
+        <BbTagInput Tags="@(this.GetSelectedTagNames())"
                     TagsChanged="@(this.OnTagsChanged)"
                     OnSearchSuggestions="@(this.OnSearchTagSuggestions)"
                     SuggestionDebounceMs="250"

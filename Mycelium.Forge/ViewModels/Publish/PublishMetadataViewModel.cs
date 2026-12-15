@@ -463,7 +463,7 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// </summary>
         /// <param name="curatedTagsResult">The result of loading curated tags.</param>
         /// <returns>The loaded curated tags or an empty list if loading failed.</returns>
-        private IReadOnlyList<ITag> UnwrapCuratedTags(ErrorOr<ImmutableList<ITag>> curatedTagsResult)
+        private ImmutableList<ITag> UnwrapCuratedTags(ErrorOr<ImmutableList<ITag>> curatedTagsResult)
         {
             if (curatedTagsResult.IsError)
             {

@@ -42,27 +42,14 @@ namespace Mycelium.Forge.Common.Extensions
             /// <returns>A read-only list containing all errors from the provided results, or an empty list if none failed.</returns>
             public IReadOnlyList<Error> CollectErrors(params IErrorOr[] others)
             {
-                List<Error> errors = [];
+                IErrorOr[] allResults = [result, .. others ?? []];
 
-                if (result is { IsError: true, Errors: not null })
-                {
-                    errors.AddRange(result.Errors);
-                }
-
-                if (others == null)
-                {
-                    return errors;
-                }
-
-                foreach (var other in others)
-                {
-                    if (other is { IsError: true, Errors: not null })
-                    {
-                        errors.AddRange(other.Errors);
-                    }
-                }
-
-                return errors;
+                return
+                [
+                    .. allResults
+                        .Where(item => item is { IsError: true })
+                        .SelectMany(item => item.Errors ?? [])
+                ];
             }
         }
     }

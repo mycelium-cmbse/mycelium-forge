@@ -91,7 +91,8 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public bool IsPackageMetadataReadOnly => this.ViewModel.IsExistingPackage && !this.ViewModel.CanUpdateExistingPackage;
 
         /// <summary>
-        /// Gets a value indicating whether the tag controls are read-only, either because package metadata is read-only or loading the existing tags failed.
+        /// Gets a value indicating whether the tag controls are read-only, either because package metadata is read-only or loading
+        /// the existing tags failed.
         /// </summary>
         public bool IsTagsReadOnly => this.IsPackageMetadataReadOnly || this.ViewModel.MetadataViewModel.HasAppliedTagsLoadFailed;
 
@@ -116,14 +117,18 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public bool HasSelectedLicenses => this.ViewModel.MetadataViewModel.SelectedLicenses is { Count: > 0 };
 
         /// <summary>
-        /// Gets the normalized names of the currently selected tags for binding to <see cref="BbTagInput" />.
-        /// </summary>
-        public List<string> SelectedTagNames => [.. this.ViewModel.MetadataViewModel.SelectedTags.Select(tag => tag.Name)];
-
-        /// <summary>
         /// Gets a value indicating whether any curated tags are configured for quick-pick selection.
         /// </summary>
         public bool HasCuratedTags => this.ViewModel.MetadataViewModel.CuratedTags is { Count: > 0 };
+
+        /// <summary>
+        /// Gets the normalized names of the currently selected tags for binding to <see cref="BbTagInput" />.
+        /// </summary>
+        /// <returns>A list of normalized tag names for the currently selected tags.</returns>
+        public List<string> GetSelectedTagNames()
+        {
+            return [.. this.ViewModel.MetadataViewModel.SelectedTags.Select(tag => tag.Name)];
+        }
 
         /// <summary>
         /// Gets the formatted `@scope/packageName` coordinate string for display.
@@ -337,10 +342,23 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// Validates whether a raw tag string is valid once normalized.
         /// </summary>
         /// <param name="tag">The raw tag value entered by the user.</param>
-        /// <returns><see langword="true" /> if the normalized tag satisfies length and format constraints; otherwise, <see langword="false" />.</returns>
+        /// <returns>
+        /// <see langword="true" /> if the normalized tag satisfies length and format constraints; otherwise,
+        /// <see langword="false" />.
+        /// </returns>
         private static bool IsTagValid(string tag)
         {
             return TagNormalizer.IsValidNormalized(TagNormalizer.Normalize(tag));
+        }
+
+        /// <summary>
+        /// Determines whether an optional URL value is empty or a valid absolute HTTP or HTTPS URL.
+        /// </summary>
+        /// <param name="url">The URL value to validate.</param>
+        /// <returns><c>true</c> if the URL is null/empty or valid; otherwise, <c>false</c>.</returns>
+        private static bool IsValidOptionalHttpUrl(string url)
+        {
+            return string.IsNullOrEmpty(url) || UrlValidator.IsValidHttpUrl(url);
         }
 
         /// <summary>
@@ -352,16 +370,6 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         private Task<IEnumerable<string>> OnSearchTagSuggestions(string query, CancellationToken token)
         {
             return this.ViewModel.MetadataViewModel.SearchTagSuggestionsAsync(query, token);
-        }
-
-        /// <summary>
-        /// Determines whether an optional URL value is empty or a valid absolute HTTP or HTTPS URL.
-        /// </summary>
-        /// <param name="url">The URL value to validate.</param>
-        /// <returns><c>true</c> if the URL is null/empty or valid; otherwise, <c>false</c>.</returns>
-        private static bool IsValidOptionalHttpUrl(string url)
-        {
-            return string.IsNullOrEmpty(url) || UrlValidator.IsValidHttpUrl(url);
         }
 
         /// <summary>

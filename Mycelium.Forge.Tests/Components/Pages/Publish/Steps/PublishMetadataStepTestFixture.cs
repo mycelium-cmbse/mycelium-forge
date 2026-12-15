@@ -311,7 +311,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             {
                 Assert.That(step.HasSelectedLicenses, Is.True);
                 Assert.That(step.HasCuratedTags, Is.True);
-                Assert.That(step.SelectedTagNames, Is.EqualTo((string[])["sysml-v2"]));
+                Assert.That(step.GetSelectedTagNames(), Is.EqualTo((string[])["sysml-v2"]));
                 Assert.That(step.GetCuratedTagVariant(curatedTag), Is.EqualTo(ButtonVariant.Default));
                 Assert.That(step.GetCuratedTagVariant(unselectedTag), Is.EqualTo(ButtonVariant.Outline));
                 Assert.That(licenseBadges, Has.Count.EqualTo(1));
