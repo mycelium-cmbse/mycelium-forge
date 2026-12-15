@@ -16,12 +16,6 @@
             <span class="text-sm leading-xs font-semibold text-foreground truncate">
                 @(this.Account.Name)
             </span>
-            @if (this.Account.IsVerified)
-            {
-                <LucideIcon Name="badge-check"
-                            Size="14"
-                            Class="text-primary shrink-0"/>
-            }
         </div>
         <span class="text-2xs leading-3xs font-normal text-muted-foreground truncate">
             @(this.Role)

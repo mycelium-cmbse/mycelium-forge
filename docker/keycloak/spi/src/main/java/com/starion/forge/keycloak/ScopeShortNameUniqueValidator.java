@@ -1,13 +1,5 @@
 package com.starion.forge.keycloak;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Locale;
 
 import org.jboss.logging.Logger;
@@ -47,29 +39,9 @@ public class ScopeShortNameUniqueValidator extends AbstractSimpleValidator {
     private static final Logger LOGGER = Logger.getLogger(ScopeShortNameUniqueValidator.class);
 
     /**
-     * Environment variable containing the Forge HTTP API base URL.
+     * Shared client used to perform scope lookups against Forge.
      */
-    private static final String BASE_URL_VARIABLE = "FORGE_SPI_BASE_URL";
-
-    /**
-     * Environment variable containing the shared API key for Forge API authentication.
-     */
-    private static final String API_KEY_VARIABLE = "FORGE_SPI_API_KEY";
-
-    /**
-     * Request header name carrying the shared API key.
-     */
-    private static final String API_KEY_HEADER = "X-Forge-Api-Key";
-
-    /**
-     * HTTP connection and request timeout when calling Forge.
-     */
-    private static final Duration TIMEOUT = Duration.ofSeconds(5);
-
-    /**
-     * HTTP client used to perform scope lookups against Forge.
-     */
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+    private final ForgeApiClient forgeApiClient = new ForgeApiClient();
 
     /**
      * Gets the unique provider identifier.
@@ -141,42 +113,21 @@ public class ScopeShortNameUniqueValidator extends AbstractSimpleValidator {
      * @return A {@link Lookup} status indicating whether the name is free, taken, or lookup failed.
      */
     private Lookup lookup(String username) {
-        var baseUrl = System.getenv(BASE_URL_VARIABLE);
-        var apiKey = System.getenv(API_KEY_VARIABLE);
+        var encoded = ForgeApiClient.encodePathSegment(username);
+        var path = "/api/v1/internal/scopes/shortnames/" + encoded + "/exists";
+        var status = forgeApiClient.get(path, LOGGER, "Forge could not be reached to look up a short name");
 
-        if (baseUrl == null || baseUrl.isBlank() || apiKey == null || apiKey.isBlank()) {
-            LOGGER.errorf("%s and %s must be set to validate usernames against Forge", BASE_URL_VARIABLE, API_KEY_VARIABLE);
+        if (status.isEmpty()) {
             return Lookup.UNAVAILABLE;
         }
 
-        try {
-            var encoded = URLEncoder.encode(username, StandardCharsets.UTF_8).replace("+", "%20");
-            var uri = URI.create(baseUrl.replaceAll("/+$", "") + "/api/v1/internal/scopes/shortnames/" + encoded + "/exists");
-            
-            // Tells Forge's ForwardedHeadersMiddleware the internal request is secure so UseHttpsRedirection does not issue a 307.
-            var request = HttpRequest.newBuilder(uri)
-                    .GET()
-                    .header(API_KEY_HEADER, apiKey)
-                    .header("X-Forwarded-Proto", "https")
-                    .timeout(TIMEOUT)
-                    .build();
-
-            var status = httpClient.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
-
-            return switch (status) {
-                case 200 -> Lookup.TAKEN;
-                case 404 -> Lookup.FREE;
-                default -> {
-                    LOGGER.errorf("Forge answered %d when looking up the short name '%s'", status, username);
-                    yield Lookup.UNAVAILABLE;
-                }
-            };
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return Lookup.UNAVAILABLE;
-        } catch (Exception exception) {
-            LOGGER.error("Forge could not be reached to look up a short name", exception);
-            return Lookup.UNAVAILABLE;
-        }
+        return switch (status.getAsInt()) {
+            case 200 -> Lookup.TAKEN;
+            case 404 -> Lookup.FREE;
+            default -> {
+                LOGGER.errorf("Forge answered %d when looking up the short name '%s'", status.getAsInt(), username);
+                yield Lookup.UNAVAILABLE;
+            }
+        };
     }
 }

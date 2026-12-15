@@ -233,7 +233,7 @@ namespace Mycelium.Forge.Tests.Services
             var unconfiguredHandlerMock = new Mock<HttpMessageHandler>();
             var unconfiguredClient = new KeycloakAdminClient(new HttpClient(unconfiguredHandlerMock.Object), emptyBaseUrlOptions, this.loggerMock.Object);
 
-            var emptyUrlResult = await unconfiguredClient.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var emptyUrlResult = await unconfiguredClient.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -258,7 +258,7 @@ namespace Mycelium.Forge.Tests.Services
                 unconfiguredHandlerMock.Protected().Verify(SendAsync, Times.Never(), ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
             }
 
-            // Case 3: Fetches existing user representation and sends PUT preserving createdTimestamp and username while updating { email, firstName, lastName }
+            // Case 3: Fetches existing user representation and sends PUT preserving createdTimestamp, username, and email while updating { firstName, lastName }
             string? capturedUri = null;
             string? capturedAuth = null;
             string? capturedBody = null;
@@ -277,7 +277,7 @@ namespace Mycelium.Forge.Tests.Services
                 return new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent };
             });
 
-            var successResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var successResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using var jsonDocument = JsonDocument.Parse(capturedBody!);
             var root = jsonDocument.RootElement;
@@ -287,7 +287,7 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(successResult.IsError, Is.False);
                 Assert.That(capturedUri, Is.EqualTo($"http://localhost:8080/admin/realms/forge/users/{userId}"));
                 Assert.That(capturedAuth, Is.EqualTo("Bearer mock_token"));
-                Assert.That(root.GetProperty("email").GetString(), Is.EqualTo("alex@example.com"));
+                Assert.That(root.GetProperty("email").GetString(), Is.EqualTo("old@example.com"));
                 Assert.That(root.GetProperty("firstName").GetString(), Is.EqualTo("Alex"));
                 Assert.That(root.GetProperty("lastName").GetString(), Is.EqualTo("Rivera"));
                 Assert.That(root.GetProperty("username").GetString(), Is.EqualTo("alex-rivera"));
@@ -297,7 +297,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 4: Non-success HTTP status on GET returns Keycloak.SyncFailed error without PUT
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NotFound });
 
-            var getErrorResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var getErrorResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -315,13 +315,13 @@ namespace Mycelium.Forge.Tests.Services
 
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
 
-            var httpErrorResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var httpErrorResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.Forbidden });
-            var forbiddenResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var forbiddenResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.Conflict });
-            var conflictResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var conflictResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -337,7 +337,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 6: HttpRequestException returns Failure error
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new HttpRequestException("Connection refused"));
 
-            var exceptionResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var exceptionResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -350,11 +350,11 @@ namespace Mycelium.Forge.Tests.Services
             // Case 7: Token endpoint 401 and 400 failures both return Unauthorized error
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.Unauthorized });
 
-            var tokenErrorResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var tokenErrorResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
 
-            var tokenBadRequestResult = await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", CancellationToken.None);
+            var tokenBadRequestResult = await this.client.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -372,7 +372,7 @@ namespace Mycelium.Forge.Tests.Services
 
             this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new OperationCanceledException(canceledToken));
 
-            Assert.That(async () => await this.client.UpdateUserAsync(userId, "alex@example.com", "Alex", "Rivera", canceledToken), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(async () => await this.client.UpdateUserAsync(userId, "Alex", "Rivera", canceledToken), Throws.InstanceOf<OperationCanceledException>());
         }
 
         [Test]

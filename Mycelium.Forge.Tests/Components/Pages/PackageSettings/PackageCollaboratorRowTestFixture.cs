@@ -53,12 +53,11 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageSettings
         [Test]
         public async Task VerifyRenderingAndMenuCallbacks()
         {
-            var verifiedAccount = new Account
+            var ownerAccount = new Account
             {
                 Id = Guid.NewGuid(),
                 Name = "Alex Rivera",
-                ShortName = "alex-rivera",
-                IsVerified = true
+                ShortName = "alex-rivera"
             };
 
             IAccount changeRoleAccount = null!;
@@ -71,7 +70,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageSettings
 
             var row = this.context.Render<PackageCollaboratorRow>(parameters =>
             {
-                parameters.Add(x => x.Account, verifiedAccount);
+                parameters.Add(x => x.Account, ownerAccount);
                 parameters.Add(x => x.Role, "Owner");
                 parameters.Add(x => x.IsRoleChangeDisabled, false);
                 parameters.Add(x => x.IsRemoveDisabled, false);
@@ -99,22 +98,21 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageSettings
                 Assert.That(row.Markup, Does.Contain("Alex Rivera"));
                 Assert.That(row.Markup, Does.Contain("Owner"));
                 Assert.That(row.FindAll("a"), Is.Empty);
-                Assert.That(changeRoleAccount, Is.EqualTo(verifiedAccount));
-                Assert.That(viewProfileAccount, Is.EqualTo(verifiedAccount));
-                Assert.That(removeAccount, Is.EqualTo(verifiedAccount));
+                Assert.That(changeRoleAccount, Is.EqualTo(ownerAccount));
+                Assert.That(viewProfileAccount, Is.EqualTo(ownerAccount));
+                Assert.That(removeAccount, Is.EqualTo(ownerAccount));
             }
 
-            var unverifiedAccount = new Account
+            var maintainerAccount = new Account
             {
                 Id = Guid.NewGuid(),
                 Name = "Jane Doe",
-                ShortName = "jane-doe",
-                IsVerified = false
+                ShortName = "jane-doe"
             };
 
             var disabledRow = this.context.Render<PackageCollaboratorRow>(parameters =>
             {
-                parameters.Add(x => x.Account, unverifiedAccount);
+                parameters.Add(x => x.Account, maintainerAccount);
                 parameters.Add(x => x.Role, "Maintainer");
                 parameters.Add(x => x.IsRoleChangeDisabled, true);
                 parameters.Add(x => x.IsRemoveDisabled, true);

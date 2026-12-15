@@ -80,21 +80,6 @@ namespace Mycelium.Forge.Data
         public IReadOnlyList<APIKey> ApiKeys { get; init; } = [];
 
         /// <summary>
-        /// Generates a system <see cref="UserContext" /> with installation administrator permissions for database and Keycloak
-        /// seeding operations.
-        /// </summary>
-        /// <returns>A configured <see cref="UserContext" /> instance.</returns>
-        public static UserContext GenerateSystemUserContext()
-        {
-            return new UserContext
-            {
-                AccountId = Guid.Empty,
-                Username = "system",
-                CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
-            };
-        }
-
-        /// <summary>
         /// Generates the baseline bootstrap administrator <see cref="Account" /> owned by the specified Forge instance.
         /// </summary>
         /// <param name="forgeId">The unique identifier of the owning <see cref="Common.Forge" />.</param>

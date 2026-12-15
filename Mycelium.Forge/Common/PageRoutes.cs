@@ -67,6 +67,11 @@ namespace Mycelium.Forge.Common
         public const string Logout = "/api/auth/logout";
 
         /// <summary>
+        /// The email update endpoint route path, which launches Keycloak's update email application-initiated action.
+        /// </summary>
+        public const string UpdateEmail = "/api/auth/update-email";
+
+        /// <summary>
         /// The sign-up endpoint route path, which redirects to the identity provider registration form.
         /// </summary>
         public const string SignUp = "/signup";

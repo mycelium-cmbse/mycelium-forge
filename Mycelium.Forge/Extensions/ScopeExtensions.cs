@@ -20,20 +20,6 @@ namespace Mycelium.Forge.Extensions
         extension(IScope scope)
         {
             /// <summary>
-            /// Determines whether the scope publisher has verified status.
-            /// </summary>
-            /// <returns><see langword="true" /> if the scope is verified; otherwise, <see langword="false" />.</returns>
-            public bool IsVerified()
-            {
-                return scope switch
-                {
-                    IAccount account => account.IsVerified,
-                    IOrganization => true,
-                    _ => false
-                };
-            }
-
-            /// <summary>
             /// Formats the display short name of the scope prefixed with '@'.
             /// </summary>
             /// <returns>The formatted scope short name, or an empty string if the scope is null.</returns>

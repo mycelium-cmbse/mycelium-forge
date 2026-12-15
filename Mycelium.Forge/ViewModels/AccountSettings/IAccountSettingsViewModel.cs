@@ -43,6 +43,11 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
         IAddressesManagerViewModel AddressesManagerViewModel { get; }
 
         /// <summary>
+        /// Gets a value indicating whether self-service email change is enabled in this instance.
+        /// </summary>
+        bool IsEmailChangeEnabled { get; }
+
+        /// <summary>
         /// Initializes the view model state and populates initial user profile and organization data asynchronously.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>

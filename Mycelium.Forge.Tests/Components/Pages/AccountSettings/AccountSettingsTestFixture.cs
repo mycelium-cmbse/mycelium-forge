@@ -24,6 +24,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
 
     using ErrorOr;
 
+    using Microsoft.AspNetCore.Components;
     using Microsoft.Extensions.DependencyInjection;
 
     using Moq;
@@ -77,8 +78,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Email = "alex.rivera@example.com",
                 Origin = "Darmstadt, Germany",
                 Website = "https://stariongroup.eu",
-                PrimaryAddress = addressId,
-                IsVerified = true
+                PrimaryAddress = addressId
             };
 
             this.primaryAddress = new Address
@@ -127,6 +127,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             var userServiceMock = new Mock<IUserService>();
             userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(new UserContext { AccountId = accountId });
 
+            this.viewModelMock.Setup(x => x.IsEmailChangeEnabled).Returns(true);
             this.context.Services.AddSingleton(scopeServiceMock.Object);
             this.context.Services.AddSingleton(userServiceMock.Object);
             this.context.Services.AddSingleton(this.viewModelMock.Object);
@@ -140,6 +141,36 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             this.organizationsSourceList.Dispose();
             this.dialogProvider.Dispose();
             await this.context.DisposeAsync();
+        }
+
+        [Test]
+        public async Task VerifyOnChangeEmail()
+        {
+            var accountSettingsPage = this.context.Render<AccountSettings>();
+            var navigationManager = this.context.Services.GetRequiredService<NavigationManager>();
+            var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            Assert.That(changeEmailButton, Is.Not.Null);
+
+            await accountSettingsPage.InvokeAsync(() => changeEmailButton!.Find("button").ClickAsync());
+
+            Assert.That(navigationManager.Uri, Does.EndWith(PageRoutes.UpdateEmail));
+
+            // Case 2: When IsEmailChangeEnabled is false, button is disabled inside a tooltip and clicking does not navigate
+            this.viewModelMock.Setup(x => x.IsEmailChangeEnabled).Returns(false);
+            navigationManager.NavigateTo("/");
+            var disabledAccountSettingsPage = this.context.Render<AccountSettings>();
+            var disabledButton = disabledAccountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            var tooltip = disabledAccountSettingsPage.FindComponents<BbTooltip>()[0];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(disabledButton, Is.Not.Null);
+                Assert.That(disabledButton!.Instance.Disabled, Is.True);
+                Assert.That(tooltip, Is.Not.Null);
+            }
+
+            await disabledAccountSettingsPage.InvokeAsync(() => disabledButton.Find("button").ClickAsync());
+            Assert.That(navigationManager.Uri, Is.EqualTo("http://localhost/"));
         }
 
         [Test]
@@ -332,8 +363,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
             var accountSettingsPage = this.context.Render<AccountSettings>();
             var addressesManager = accountSettingsPage.FindComponent<AddressesManager>();
             var changeEmailButton = accountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
-            var tooltip = accountSettingsPage.FindComponent<BbTooltip>();
-            var tooltipContent = tooltip.FindComponent<BbTooltipContent>();
 
             using (Assert.EnterMultipleScope())
             {
@@ -341,10 +370,27 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Assert.That(addressesManager, Is.Not.Null);
                 Assert.That(addressesManager.Instance.ViewModel, Is.EqualTo(this.addressesManagerViewModelMock.Object));
                 Assert.That(changeEmailButton, Is.Not.Null);
-                Assert.That(changeEmailButton!.Instance.Disabled, Is.True);
-                Assert.That(tooltip, Is.Not.Null);
-                Assert.That(tooltipContent, Is.Not.Null);
+                Assert.That(changeEmailButton!.Instance.Disabled, Is.False);
+                Assert.That(accountSettingsPage.FindComponents<BbTooltip>(), Is.Empty);
                 this.viewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
+            }
+
+            this.viewModelMock.Setup(x => x.IsEmailChangeEnabled).Returns(false);
+            var disabledAccountSettingsPage = this.context.Render<AccountSettings>();
+            var disabledChangeEmailButton = disabledAccountSettingsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button"));
+            var tooltip = disabledAccountSettingsPage.FindComponents<BbTooltip>()[0];
+
+            Assert.That(tooltip, Is.Not.Null);
+
+            var tooltipContent = tooltip.FindComponents<BbTooltipContent>()[0];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(disabledChangeEmailButton, Is.Not.Null);
+                Assert.That(disabledChangeEmailButton!.Instance.Disabled, Is.True);
+                Assert.That(tooltip.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("account-settings-change-email-button")), Is.Not.Null);
+                Assert.That(tooltipContent, Is.Not.Null);
+                Assert.That(this.context.Render(tooltipContent.Instance.ChildContent!).Markup, Does.Contain("This feature is not enabled in this instance."));
             }
         }
 

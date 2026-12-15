@@ -9,6 +9,9 @@
 
 namespace Mycelium.Forge.Common
 {
+    using System.Security.Cryptography;
+    using System.Text;
+
     /// <summary>
     /// Settings of the Forge Keycloak extension that calls back into Forge, bound from the
     /// <see cref="SectionName" /> section of the application settings.
@@ -30,5 +33,23 @@ namespace Mycelium.Forge.Common
         /// endpoints that require it are disabled.
         /// </summary>
         public string ApiKey { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Validates the presented API key against <see cref="ApiKey" /> in constant time.
+        /// </summary>
+        /// <param name="presentedApiKey">The API key presented by the caller.</param>
+        /// <returns><see langword="true" /> when both keys are non-empty and equal; otherwise <see langword="false" />.</returns>
+        public bool IsApiKeyValid(string presentedApiKey)
+        {
+            if (string.IsNullOrEmpty(this.ApiKey) || string.IsNullOrEmpty(presentedApiKey))
+            {
+                return false;
+            }
+
+            var presented = SHA256.HashData(Encoding.UTF8.GetBytes(presentedApiKey));
+            var configured = SHA256.HashData(Encoding.UTF8.GetBytes(this.ApiKey));
+
+            return CryptographicOperations.FixedTimeEquals(presented, configured);
+        }
     }
 }

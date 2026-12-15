@@ -148,7 +148,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(seedSuccess, Is.True);
                 Assert.That(capturedUserContext, Is.Not.Null);
                 Assert.That(capturedUserContext!.AccountId, Is.EqualTo(Guid.Empty));
-                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator, RoleKind.Account]));
+                Assert.That(capturedUserContext.CurrentRoles, Is.EquivalentTo([RoleKind.InstallationAdministrator]));
                 Assert.That(importedUsers, Has.Count.EqualTo(1));
                 this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), CancellationToken.None, It.Is<string[]>(names => names.Length == 1 && names[0] == this.bootstrapAdminOptions.Value.ShortName)), Times.Once);
                 this.keycloakAdminClientMock.Verify(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>()), Times.Never);
