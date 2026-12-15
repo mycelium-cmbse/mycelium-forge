@@ -308,6 +308,15 @@ namespace Mycelium.Forge.Services
                 hasChanges = true;
             }
 
+            var sourceAppliedTags = sourcePackage.AppliedTags ?? [];
+
+            if (!new HashSet<Guid>(initialPackage.AppliedTags ?? []).SetEquals(sourceAppliedTags) &&
+                !new HashSet<Guid>(targetPackage.AppliedTags ?? []).SetEquals(sourceAppliedTags))
+            {
+                targetPackage.AppliedTags = [.. sourceAppliedTags.Distinct()];
+                hasChanges = true;
+            }
+
             return hasChanges;
         }
 

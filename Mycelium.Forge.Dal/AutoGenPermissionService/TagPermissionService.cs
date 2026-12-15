@@ -46,7 +46,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether creation is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToCreateImplementation(IUserContext userContext, ITag toCreate, NpgsqlTransaction transaction)
         {
-            return ErrorOrFactory.FromAsync(Result.Success);
+            return Task.FromResult(PermissionGuard.GuardAnyPermission(userContext, PermissionKind.PublishPackage, PermissionKind.ConfigurePlatformDefaults));
         }
 
         /// <summary>
@@ -71,7 +71,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether updating is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToUpdateImplementation(IUserContext userContext, ITag existingThing, ITag updatedThing, NpgsqlTransaction transaction)
         {
-            return ErrorOrFactory.FromAsync(Result.Success);
+            return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.ConfigurePlatformDefaults));
         }
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether deletion is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToDeleteImplementation(IUserContext userContext, ITag thing, NpgsqlTransaction transaction)
         {
-            return ErrorOrFactory.FromAsync(Result.Success);
+            return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.ConfigurePlatformDefaults));
         }
     }
 }

@@ -9,6 +9,8 @@
 
 namespace Mycelium.Forge.Components.Pages.Publish.Steps
 {
+    using BlazorBlueprint.Components;
+
     using Microsoft.AspNetCore.Components;
 
     using Mycelium.Forge.Common;
@@ -89,6 +91,11 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         public bool IsPackageMetadataReadOnly => this.ViewModel.IsExistingPackage && !this.ViewModel.CanUpdateExistingPackage;
 
         /// <summary>
+        /// Gets a value indicating whether the tag controls are read-only, either because package metadata is read-only or loading the existing tags failed.
+        /// </summary>
+        public bool IsTagsReadOnly => this.IsPackageMetadataReadOnly || this.ViewModel.MetadataViewModel.HasAppliedTagsLoadFailed;
+
+        /// <summary>
         /// Gets a value indicating whether the package name field is disabled.
         /// </summary>
         public bool IsPackageNameDisabled => this.IsKpar || this.IsPackageMetadataReadOnly;
@@ -96,17 +103,27 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <summary>
         /// Gets a value indicating whether the selected scope is verified.
         /// </summary>
-        public bool IsSelectedScopeVerified => this.ViewModel.SelectedScope?.IsVerified() ?? false;
+        public bool IsSelectedScopeVerified => this.ViewModel.MetadataViewModel.SelectedScope?.IsVerified() ?? false;
 
         /// <summary>
         /// Gets a value indicating whether the selected scope is an organization.
         /// </summary>
-        public bool IsScopeOrganization => this.ViewModel.SelectedScope is IOrganization;
+        public bool IsScopeOrganization => this.ViewModel.MetadataViewModel.SelectedScope is IOrganization;
 
         /// <summary>
         /// Gets a value indicating whether at least one applicable license has been selected.
         /// </summary>
-        public bool HasSelectedLicenses => this.ViewModel.SelectedLicenses is { Count: > 0 };
+        public bool HasSelectedLicenses => this.ViewModel.MetadataViewModel.SelectedLicenses is { Count: > 0 };
+
+        /// <summary>
+        /// Gets the normalized names of the currently selected tags for binding to <see cref="BbTagInput" />.
+        /// </summary>
+        public List<string> SelectedTagNames => [.. this.ViewModel.MetadataViewModel.SelectedTags.Select(tag => tag.Name)];
+
+        /// <summary>
+        /// Gets a value indicating whether any curated tags are configured for quick-pick selection.
+        /// </summary>
+        public bool HasCuratedTags => this.ViewModel.MetadataViewModel.CuratedTags is { Count: > 0 };
 
         /// <summary>
         /// Gets the formatted `@scope/packageName` coordinate string for display.
@@ -114,7 +131,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>The formatted package coordinate string.</returns>
         public string GetScopePackageCoordinate()
         {
-            return $"{this.ViewModel.SelectedScope.GetDisplayShortName()}/{this.ViewModel.Package.ShortName}";
+            return $"{this.ViewModel.MetadataViewModel.SelectedScope.GetDisplayShortName()}/{this.ViewModel.Package.ShortName}";
         }
 
         /// <summary>
@@ -142,7 +159,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
                 var isShortNameValid = !string.IsNullOrWhiteSpace(this.ViewModel.Package.ShortName) && PackageValidator.ShortNameFormatRegex().IsMatch(this.ViewModel.Package.ShortName);
 
                 this.ValidationManager
-                    .Check(nameof(IScope), this.ViewModel.SelectedScope != null, "Scope selection is required.")
+                    .Check(nameof(IScope), this.ViewModel.MetadataViewModel.SelectedScope != null, "Scope selection is required.")
                     .Check(nameof(IPackage.ShortName), isShortNameValid, "Short name must start and end with an alphanumeric character and contain only lowercase alphanumeric characters and hyphens.");
             }
 
@@ -170,7 +187,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <param name="scope">The selected scope value.</param>
         public void OnScopeChanged(IScope scope)
         {
-            this.ViewModel.SelectedScope = scope;
+            this.ViewModel.MetadataViewModel.SelectedScope = scope;
             this.ValidationManager.ClearError(nameof(IScope));
 
             if (!this.ViewModel.IsExistingPackage && scope != null)
@@ -276,7 +293,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <param name="licenses">The updated collection of selected <see cref="ILicense" /> entities.</param>
         public void OnLicensesChanged(IEnumerable<ILicense> licenses)
         {
-            this.ViewModel.SelectedLicenses = [.. licenses ?? []];
+            this.ViewModel.MetadataViewModel.UpdateSelectedLicenses(licenses ?? []);
         }
 
         /// <summary>
@@ -294,7 +311,47 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <param name="tags">The updated list of tags.</param>
         public void OnTagsChanged(IReadOnlyList<string> tags)
         {
-            this.ViewModel.Tags = [.. tags ?? []];
+            this.ViewModel.MetadataViewModel.UpdateSelectedTags(TagNormalizer.NormalizeAndDeduplicate(tags));
+        }
+
+        /// <summary>
+        /// Toggles a curated quick-pick tag on the package being published.
+        /// </summary>
+        /// <param name="tag">The curated <see cref="ITag" /> to toggle.</param>
+        public void OnToggleCuratedTag(ITag tag)
+        {
+            this.ViewModel.MetadataViewModel.ToggleCuratedTag(tag);
+        }
+
+        /// <summary>
+        /// Gets the button visual variant for a curated quick-pick tag chip based on whether it is currently selected.
+        /// </summary>
+        /// <param name="tag">The curated <see cref="ITag" />.</param>
+        /// <returns><see cref="ButtonVariant.Default" /> when selected; otherwise, <see cref="ButtonVariant.Outline" />.</returns>
+        public ButtonVariant GetCuratedTagVariant(ITag tag)
+        {
+            return this.ViewModel.MetadataViewModel.IsTagSelected(tag) ? ButtonVariant.Default : ButtonVariant.Outline;
+        }
+
+        /// <summary>
+        /// Validates whether a raw tag string is valid once normalized.
+        /// </summary>
+        /// <param name="tag">The raw tag value entered by the user.</param>
+        /// <returns><see langword="true" /> if the normalized tag satisfies length and format constraints; otherwise, <see langword="false" />.</returns>
+        private static bool IsTagValid(string tag)
+        {
+            return TagNormalizer.IsValidNormalized(TagNormalizer.Normalize(tag));
+        }
+
+        /// <summary>
+        /// Queries matching tag suggestions asynchronously for the tag autocomplete input.
+        /// </summary>
+        /// <param name="query">The search query entered by the user.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the search.</param>
+        /// <returns>A sequence of matching tag names ordered with curated tags first.</returns>
+        private Task<IEnumerable<string>> OnSearchTagSuggestions(string query, CancellationToken token)
+        {
+            return this.ViewModel.MetadataViewModel.SearchTagSuggestionsAsync(query, token);
         }
 
         /// <summary>

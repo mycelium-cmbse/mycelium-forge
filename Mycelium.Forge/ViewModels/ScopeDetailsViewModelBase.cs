@@ -36,17 +36,24 @@ namespace Mycelium.Forge.ViewModels
         private readonly IPackageVersionService packageVersionService;
 
         /// <summary>
+        /// The (injected) <see cref="ITagService" /> used to retrieve tag data.
+        /// </summary>
+        private readonly ITagService tagService;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="ScopeDetailsViewModelBase" /> class.
         /// </summary>
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
-        protected ScopeDetailsViewModelBase(IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService)
+        protected ScopeDetailsViewModelBase(IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ITagService tagService, IUserService userService)
         {
             this.packageService = packageService;
             this.packageVersionService = packageVersionService;
             this.packageTypeService = packageTypeService;
+            this.tagService = tagService;
             this.UserService = userService;
         }
 
@@ -73,16 +80,19 @@ namespace Mycelium.Forge.ViewModels
 
             var versionIds = packages.SelectMany(package => package.Version).Distinct().ToList();
             var packageTypeIds = packages.Select(package => package.PackageType).Distinct().ToList();
+            var tagIds = packages.SelectMany(package => package.AppliedTags).Distinct().ToList();
 
             var versionsTask = this.packageVersionService.ReadOrEmpty(userContext, versionIds, token: cancellationToken);
             var packageTypesTask = this.packageTypeService.ReadOrEmpty(userContext, packageTypeIds, token: cancellationToken);
+            var tagsTask = this.tagService.ReadOrEmpty(userContext, tagIds, token: cancellationToken);
 
-            await Task.WhenAll(versionsTask, packageTypesTask);
+            await Task.WhenAll(versionsTask, packageTypesTask, tagsTask);
 
             var packageVersions = versionsTask.Result;
             var packageTypes = packageTypesTask.Result;
+            var tags = tagsTask.Result;
 
-            this.Packages = PackageRowViewModel.GenerateRows(packages, [scope, .. packageVersions, .. packageTypes]);
+            this.Packages = PackageRowViewModel.GenerateRows(packages, [scope, .. packageVersions, .. packageTypes, .. tags]);
         }
     }
 }

@@ -76,6 +76,11 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         private readonly IScopeService scopeService;
 
         /// <summary>
+        /// The (injected) <see cref="ITagService" /> used to retrieve tag data.
+        /// </summary>
+        private readonly ITagService tagService;
+
+        /// <summary>
         /// The (injected) <see cref="IUserService" /> used to retrieve the current user context.
         /// </summary>
         private readonly IUserService userService;
@@ -93,8 +98,9 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
         /// <param name="memoryCache">The (injected) <see cref="IMemoryCache" />.</param>
         /// <param name="packagePermissionService">The (injected) <see cref="IPackagePermissionService" />.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{PackageDetailsViewModel}" />.</param>
-        public PackageDetailsViewModel(IDatabaseSource databaseSource, IPackageService packageService, IScopeService scopeService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IUserService userService, IMemoryCache memoryCache, IPackagePermissionService packagePermissionService, ILogger<PackageDetailsViewModel> logger)
+        public PackageDetailsViewModel(IDatabaseSource databaseSource, IPackageService packageService, IScopeService scopeService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IUserService userService, IMemoryCache memoryCache, IPackagePermissionService packagePermissionService, ITagService tagService, ILogger<PackageDetailsViewModel> logger)
         {
             this.databaseSource = databaseSource;
             this.packageService = packageService;
@@ -106,6 +112,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             this.userService = userService;
             this.memoryCache = memoryCache;
             this.packagePermissionService = packagePermissionService;
+            this.tagService = tagService;
             this.logger = logger;
         }
 
@@ -140,12 +147,9 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         public IReadOnlyList<ILicense> ApplicableLicenses { get; set; } = [];
 
         /// <summary>
-        /// Gets the collection of tag names associated with the package for display.
+        /// Gets or sets the collection of tags associated with the package for display.
         /// </summary>
-        /// <remarks>
-        /// Currently populated with mock data. It will be removed in a future version or computed from real model data.
-        /// </remarks>
-        public IReadOnlyList<string> Tags { get; } = ["sysml-v2", "spacecraft", "power-system", "small-sat", "electrical"];
+        public IReadOnlyList<ITag> Tags { get; set; } = [];
 
         /// <summary>
         /// Gets or sets the collection of maintainer account DTOs.
@@ -247,6 +251,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             this.CurrentVersion = cachedData.SelectedVersion;
             this.Maintainers = cachedData.Maintainers;
             this.ApplicableLicenses = cachedData.ApplicableLicenses;
+            this.Tags = cachedData.Tags;
 
             var updatePermissionResult = await this.packagePermissionService.IsAllowedToUpdate(this.databaseSource, userContext, this.Package);
             this.IsUserAdmin = updatePermissionResult.IsSuccess;
@@ -293,11 +298,13 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 
             List<Guid> maintainerIds = [.. package.PackageMaintainer, .. package.PackageOwner];
             var maintainersTask = this.accountService.ReadOrEmpty(userContext, maintainerIds);
+            var tagsTask = this.tagService.ReadOrEmpty(userContext, package.AppliedTags);
 
-            await Task.WhenAll(ownerTask, packageTypeTask, versionsTask, maintainersTask);
+            await Task.WhenAll(ownerTask, packageTypeTask, versionsTask, maintainersTask, tagsTask);
 
             var owner = ownerTask.Result;
             var packageType = packageTypeTask.Result;
+            var tags = tagsTask.Result;
 
             var versions = versionsTask.Result
                 .OrderByDescending(v => v.PublicationDate)
@@ -316,7 +323,8 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
                 Versions = versions,
                 SelectedVersion = selectedVersion,
                 Maintainers = maintainers,
-                ApplicableLicenses = applicableLicenses
+                ApplicableLicenses = applicableLicenses,
+                Tags = tags
             };
 
             var cacheEntryOptions = new MemoryCacheEntryOptions

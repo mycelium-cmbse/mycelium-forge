@@ -13,3 +13,4 @@ Forge,ConfigurePlatformDefaults,ViewInstallationMetrics,ConfigurePlatformDefault
 PackageType,ConfigurePlatformDefaults,,ConfigurePlatformDefaults,ConfigurePlatformDefaults,,,
 ProfileType,ConfigurePlatformDefaults,,ConfigurePlatformDefaults,ConfigurePlatformDefaults,,,
 License,ConfigurePlatformDefaults,,ConfigurePlatformDefaults,ConfigurePlatformDefaults,,,
+Tag,PublishPackage | ConfigurePlatformDefaults,,ConfigurePlatformDefaults,ConfigurePlatformDefaults,,,

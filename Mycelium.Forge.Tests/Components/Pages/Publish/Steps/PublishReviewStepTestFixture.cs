@@ -11,7 +11,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
     using System.Collections.Generic;
-    using System.Linq;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -37,6 +36,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
     {
         private BunitContext context;
         private Mock<IPublishViewModel> viewModelMock;
+        private Mock<IPublishMetadataViewModel> metadataViewModelMock;
         private Package package;
         private PackageVersion packageVersion;
         private Organization scope;
@@ -71,14 +71,17 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.validationChecks = [];
             this.stagedArtefact = new PublishArtefactModel { FileName = "pkg.kpar", Format = "SysML v2", SizeInBytes = 1024 };
 
+            this.metadataViewModelMock = new Mock<IPublishMetadataViewModel>();
+            this.metadataViewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([this.mitLicense]);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([new Tag { Id = Guid.NewGuid(), Name = "tag1" }, new Tag { Id = Guid.NewGuid(), Name = "tag2" }]);
+            this.metadataViewModelMock.Setup(x => x.SelectedScope).Returns(this.scope);
+
             this.viewModelMock = new Mock<IPublishViewModel>();
+            this.viewModelMock.Setup(x => x.MetadataViewModel).Returns(this.metadataViewModelMock.Object);
             this.viewModelMock.Setup(x => x.Package).Returns(this.package);
             this.viewModelMock.Setup(x => x.PackageVersion).Returns(this.packageVersion);
-            this.viewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
-            this.viewModelMock.SetupProperty(x => x.SelectedLicenses, [this.mitLicense]);
-            this.viewModelMock.Setup(x => x.Tags).Returns(["tag1", "tag2"]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([("dep1", ">=1.0.0", true)]);
-            this.viewModelMock.Setup(x => x.SelectedScope).Returns(this.scope);
             this.viewModelMock.Setup(x => x.ValidationChecks).Returns(this.validationChecks);
             this.viewModelMock.Setup(x => x.StagedArtefact).Returns(this.stagedArtefact);
         }
@@ -109,12 +112,12 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             }
 
             // Case 2: Multiple applicable licenses are joined with comma separator
-            this.viewModelMock.Object.SelectedLicenses = [this.apacheLicense, this.mitLicense];
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([this.apacheLicense, this.mitLicense]);
             Assert.That(step.GetLicenseText(), Is.EqualTo("Apache-2.0, MIT"));
 
             // Case 3: Empty metadata fields fall back to None
-            this.viewModelMock.Object.SelectedLicenses = [];
-            this.viewModelMock.Setup(x => x.Tags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([]);
             this.viewModelMock.Setup(x => x.Dependencies).Returns([]);
             this.package.HomepageUrl = string.Empty;
             this.package.DocumentationUrl = "   ";
@@ -231,7 +234,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(populatedStep.Instance.HasReadme, Is.True);
                 Assert.That(collapsible, Is.Not.Null);
                 Assert.That(markdown, Is.Not.Null);
-                Assert.That(markdown!.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
+                Assert.That(markdown.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
                 Assert.That(populatedStep.Markup, Does.Contain("README preview"));
                 Assert.That(populatedStep.Markup, Does.Contain("<h1"));
                 Assert.That(populatedStep.Markup, Does.Contain("Review Title</h1>"));

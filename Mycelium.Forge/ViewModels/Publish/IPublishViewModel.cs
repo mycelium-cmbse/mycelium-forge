@@ -31,14 +31,14 @@ namespace Mycelium.Forge.ViewModels.Publish
         IPackageVersion PackageVersion { get; }
 
         /// <summary>
+        /// Gets the metadata view model managing scope, licenses, and tags for the publish flow.
+        /// </summary>
+        IPublishMetadataViewModel MetadataViewModel { get; }
+
+        /// <summary>
         /// Gets the collection of extracted package dependencies for display during review.
         /// </summary>
         IReadOnlyList<(string Name, string Summary, bool IsVerified)> Dependencies { get; }
-
-        /// <summary>
-        /// Gets or sets the scope that owns the package.
-        /// </summary>
-        IScope SelectedScope { get; set; }
 
         /// <summary>
         /// Gets a value indicating whether a new version of an already existing package is being published.
@@ -73,11 +73,6 @@ namespace Mycelium.Forge.ViewModels.Publish
         List<ValidationCheckModel> ValidationChecks { get; set; }
 
         /// <summary>
-        /// Gets the scopes the current account can publish to.
-        /// </summary>
-        IReadOnlyList<IScope> ScopeOptions { get; }
-
-        /// <summary>
         /// Gets the staged upload artefact model, or <see langword="null" /> if no artefact has been staged.
         /// </summary>
         PublishArtefactModel StagedArtefact { get; }
@@ -86,21 +81,6 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// Gets or sets a value indicating whether a package publish operation is currently in progress.
         /// </summary>
         bool IsPublishing { get; set; }
-
-        /// <summary>
-        /// Gets the closed set of supported licenses available for selection.
-        /// </summary>
-        IReadOnlyList<ILicense> AvailableLicenses { get; }
-
-        /// <summary>
-        /// Gets or sets the selected applicable licenses for the package version being published.
-        /// </summary>
-        IReadOnlyList<ILicense> SelectedLicenses { get; set; }
-
-        /// <summary>
-        /// Gets or sets the temporary collection of tags associated with the package being published.
-        /// </summary>
-        List<string> Tags { get; set; }
 
         /// <summary>
         /// Discards the currently staged upload file and frees associated resources.

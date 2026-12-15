@@ -50,5 +50,10 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// Gets or sets the collection of applicable license DTOs for the selected package version.
         /// </summary>
         public IReadOnlyList<ILicense> ApplicableLicenses { get; set; } = [];
+
+        /// <summary>
+        /// Gets or sets the collection of tag DTOs applied to the package.
+        /// </summary>
+        public IReadOnlyList<ITag> Tags { get; set; } = [];
     }
 }

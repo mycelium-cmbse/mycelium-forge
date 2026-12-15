@@ -10,6 +10,7 @@
 namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
 
@@ -36,6 +37,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
     {
         private BunitContext context;
         private Mock<IPublishViewModel> viewModelMock;
+        private Mock<IPublishMetadataViewModel> metadataViewModelMock;
         private Package package;
         private PackageVersion packageVersion;
         private Organization organizationScope;
@@ -60,15 +62,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.apacheLicense = new License { Id = Guid.NewGuid(), Name = "Apache License 2.0", SpdxIdentifier = "Apache-2.0", LicenseText = "Apache text" };
             this.mitLicense = new License { Id = Guid.NewGuid(), Name = "MIT License", SpdxIdentifier = "MIT", LicenseText = "MIT text" };
 
+            this.metadataViewModelMock = new Mock<IPublishMetadataViewModel>();
+            this.metadataViewModelMock.SetupProperty(x => x.SelectedScope, this.organizationScope);
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.CuratedTags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
+            this.metadataViewModelMock.Setup(x => x.ScopeOptions).Returns([this.organizationScope, this.accountScope]);
+
             this.viewModelMock = new Mock<IPublishViewModel>();
+            this.viewModelMock.Setup(x => x.MetadataViewModel).Returns(this.metadataViewModelMock.Object);
             this.viewModelMock.Setup(x => x.Package).Returns(this.package);
             this.viewModelMock.Setup(x => x.PackageVersion).Returns(this.packageVersion);
-            this.viewModelMock.SetupProperty(x => x.SelectedScope, this.organizationScope);
-            this.viewModelMock.SetupProperty(x => x.SelectedLicenses, []);
-            this.viewModelMock.SetupProperty(x => x.Tags, []);
-            this.viewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
             this.viewModelMock.Setup(x => x.StagedArtefact).Returns(this.stagedArtefact);
-            this.viewModelMock.Setup(x => x.ScopeOptions).Returns([this.organizationScope, this.accountScope]);
             this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(true);
         }
 
@@ -89,7 +95,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(this.viewModelMock.Object.SelectedScope, Is.EqualTo(this.accountScope));
+                Assert.That(this.metadataViewModelMock.Object.SelectedScope, Is.EqualTo(this.accountScope));
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PRIVATE));
             }
 
@@ -103,7 +109,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             step.OnDocumentationUrlChanged("https://docs.example.com");
             step.OnRepositoryUrlChanged("https://github.com/org/repo");
             step.OnVisibilityChanged(VisibilityKind.PUBLIC);
-            step.OnTagsChanged(["tag1", "tag2"]);
+            step.OnTagsChanged([" Tag_1 ", "tag2", "tag-1"]);
+            var curatedTag = new Tag { Id = Guid.NewGuid(), Name = "sysml-v2" };
+            step.OnToggleCuratedTag(curatedTag);
 
             var readmeEditor = renderedStep.FindComponents<BbMarkdownEditor>().FirstOrDefault(x => string.Equals(x.Instance.Id, "publish-readme", StringComparison.Ordinal));
             Assert.That(readmeEditor, Is.Not.Null);
@@ -128,14 +136,17 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(this.package.HomepageUrl, Is.EqualTo("https://example.com"));
                 Assert.That(this.package.DocumentationUrl, Is.EqualTo("https://docs.example.com"));
                 Assert.That(this.package.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
-                Assert.That(this.viewModelMock.Object.SelectedLicenses, Is.EqualTo((ILicense[])[this.mitLicense, this.apacheLicense]));
+                string[] expectedTags = ["tag-1", "tag2"];
+                ILicense[] expectedLicenses = [this.mitLicense, this.apacheLicense];
+                this.metadataViewModelMock.Verify(x => x.UpdateSelectedLicenses(It.Is<IEnumerable<ILicense>>(licenses => licenses.SequenceEqual(expectedLicenses))), Times.Once);
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));
-                Assert.That(this.viewModelMock.Object.Tags, Has.Count.EqualTo(2));
+                this.metadataViewModelMock.Verify(x => x.UpdateSelectedTags(It.Is<IEnumerable<string>>(tags => tags.SequenceEqual(expectedTags))), Times.Once);
+                this.metadataViewModelMock.Verify(x => x.ToggleCuratedTag(curatedTag), Times.Once);
             }
 
-            // Case 3: Passing null license selection clears SelectedLicenses
+            // Case 3: Passing null license selection clears licenses
             step.OnLicensesChanged(null);
-            Assert.That(this.viewModelMock.Object.SelectedLicenses, Is.Empty);
+            this.metadataViewModelMock.Verify(x => x.UpdateSelectedLicenses(It.Is<IEnumerable<ILicense>>(licenses => !licenses.Any())), Times.Once);
         }
 
         [Test]
@@ -271,7 +282,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             }
 
             // Case 2: Account scope unverified properties and internal visibility disabled
-            this.viewModelMock.Setup(x => x.SelectedScope).Returns(this.accountScope);
+            this.metadataViewModelMock.Object.SelectedScope = this.accountScope;
 
             using (Assert.EnterMultipleScope())
             {
@@ -284,14 +295,25 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             }
 
             // Case 3: Selecting applicable licenses exposes HasSelectedLicenses and LicenseBadges
-            this.viewModelMock.Object.SelectedLicenses = [this.mitLicense];
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([this.mitLicense]);
             renderedStep.Render();
 
             var licenseBadges = renderedStep.FindComponents<LicenseBadges>();
 
+            var curatedTag = new Tag { Id = Guid.NewGuid(), Name = "sysml-v2" };
+            var unselectedTag = new Tag { Id = Guid.NewGuid(), Name = "mbse" };
+            this.metadataViewModelMock.Setup(x => x.CuratedTags).Returns([curatedTag, unselectedTag]);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([curatedTag]);
+            this.metadataViewModelMock.Setup(x => x.IsTagSelected(It.IsAny<ITag>())).Returns<ITag>(tag => this.metadataViewModelMock.Object.SelectedTags.Any(selected => selected.Id == tag.Id));
+            renderedStep.Render();
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(step.HasSelectedLicenses, Is.True);
+                Assert.That(step.HasCuratedTags, Is.True);
+                Assert.That(step.SelectedTagNames, Is.EqualTo((string[])["sysml-v2"]));
+                Assert.That(step.GetCuratedTagVariant(curatedTag), Is.EqualTo(ButtonVariant.Default));
+                Assert.That(step.GetCuratedTagVariant(unselectedTag), Is.EqualTo(ButtonVariant.Outline));
                 Assert.That(licenseBadges, Has.Count.EqualTo(1));
                 Assert.That(licenseBadges[0].Instance.Licenses, Is.EqualTo((ILicense[])[this.mitLicense]));
                 Assert.That(renderedStep.Markup, Does.Contain("Click a badge to view the full license text."));
@@ -314,6 +336,35 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             {
                 Assert.That(step.IsPackageMetadataReadOnly, Is.True);
                 Assert.That(step.IsPackageNameDisabled, Is.True);
+            }
+
+            // Case 5: Applied tags load failure disables tag input and curated tag buttons
+            this.viewModelMock.Setup(x => x.CanUpdateExistingPackage).Returns(true);
+            renderedStep.Render();
+
+            var tagInput = renderedStep.FindComponent<BbTagInput>();
+            var curatedButtonsBefore = renderedStep.FindComponents<BbButton>().Where(x => x.Markup.Contains("sysml-v2")).ToList();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(step.IsTagsReadOnly, Is.False);
+                Assert.That(tagInput.Instance.Disabled, Is.False);
+                Assert.That(curatedButtonsBefore, Is.Not.Empty);
+                Assert.That(curatedButtonsBefore.All(x => !x.Instance.Disabled), Is.True);
+            }
+
+            this.metadataViewModelMock.Setup(x => x.HasAppliedTagsLoadFailed).Returns(true);
+            renderedStep.Render();
+
+            var disabledTagInput = renderedStep.FindComponent<BbTagInput>();
+            var curatedButtonsAfter = renderedStep.FindComponents<BbButton>().Where(x => x.Markup.Contains("sysml-v2")).ToList();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(step.IsTagsReadOnly, Is.True);
+                Assert.That(disabledTagInput.Instance.Disabled, Is.True);
+                Assert.That(curatedButtonsAfter, Is.Not.Empty);
+                Assert.That(curatedButtonsAfter.All(x => x.Instance.Disabled), Is.True);
             }
         }
     }

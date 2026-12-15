@@ -47,9 +47,9 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         IReadOnlyList<ILicense> ApplicableLicenses { get; set; }
 
         /// <summary>
-        /// Gets the collection of tag names associated with the package for display.
+        /// Gets or sets the collection of tags associated with the package for display.
         /// </summary>
-        IReadOnlyList<string> Tags { get; }
+        IReadOnlyList<ITag> Tags { get; set; }
 
         /// <summary>
         /// Gets or sets the collection of maintainer account DTOs.

@@ -31,6 +31,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Home
         private Mock<IScopeService> scopeServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<ITagService> tagServiceMock;
         private Mock<IUserService> userServiceMock;
         private IUserContext userContext;
         private HomeViewModel viewModel;
@@ -42,6 +43,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Home
             this.scopeServiceMock = new Mock<IScopeService>();
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.tagServiceMock = new Mock<ITagService>();
             this.userServiceMock = new Mock<IUserService>();
 
             this.userContext = new UserContext
@@ -52,12 +54,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Home
 
             this.userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(this.userContext);
 
-            this.viewModel = new HomeViewModel(
-                this.packageServiceMock.Object,
-                this.scopeServiceMock.Object,
-                this.packageVersionServiceMock.Object,
-                this.packageTypeServiceMock.Object,
-                this.userServiceMock.Object);
+            this.viewModel = new HomeViewModel(this.packageServiceMock.Object, this.scopeServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.tagServiceMock.Object, this.userServiceMock.Object);
         }
 
         [Test]
@@ -124,6 +121,10 @@ namespace Mycelium.Forge.Tests.ViewModels.Home
             this.packageTypeServiceMock
                 .Setup(x => x.ReadAsync(this.userContext, CancellationToken.None, It.IsAny<Guid[]>()))
                 .ReturnsAsync(ErrorOrFactory.From(types));
+
+            this.tagServiceMock
+                .Setup(x => x.ReadAsync(this.userContext, CancellationToken.None, It.IsAny<Guid[]>()))
+                .ReturnsAsync(ErrorOrFactory.From(ImmutableList<ITag>.Empty));
 
             await this.viewModel.InitializeViewModel();
 

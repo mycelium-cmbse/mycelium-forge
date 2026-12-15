@@ -38,6 +38,7 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
         private Mock<IPackageService> packageServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<ITagService> tagServiceMock;
         private Mock<IUserService> userServiceMock;
         private Mock<ILogger<OrganizationDetailsViewModel>> loggerMock;
         private OrganizationDetailsViewModel viewModel;
@@ -57,6 +58,7 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             this.packageServiceMock = new Mock<IPackageService>();
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.tagServiceMock = new Mock<ITagService>();
             this.userServiceMock = new Mock<IUserService>();
             this.loggerMock = new Mock<ILogger<OrganizationDetailsViewModel>>();
 
@@ -125,13 +127,14 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(this.package));
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.packageVersion));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.tagServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList<ITag>.Empty);
 
             this.organizationPermissionServiceMock = new Mock<IOrganizationPermissionService>();
 
             this.organizationPermissionServiceMock.Setup(x => x.IsAllowedToUpdate(It.IsAny<IUserContext>(), It.IsAny<IOrganization>(), It.IsAny<IOrganization>(), It.IsAny<NpgsqlTransaction>()))
                 .ReturnsAsync(Result.Success);
 
-            this.viewModel = new OrganizationDetailsViewModel(this.databaseSourceMock.Object, this.organizationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.userServiceMock.Object, this.organizationPermissionServiceMock.Object, this.loggerMock.Object);
+            this.viewModel = new OrganizationDetailsViewModel(this.databaseSourceMock.Object, this.organizationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.tagServiceMock.Object, this.userServiceMock.Object, this.organizationPermissionServiceMock.Object, this.loggerMock.Object);
         }
 
         [Test]

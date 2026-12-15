@@ -47,6 +47,11 @@ namespace Mycelium.Forge.ViewModels.Home
         private readonly IScopeService scopeService;
 
         /// <summary>
+        /// The (injected) <see cref="ITagService" /> used to retrieve tag data.
+        /// </summary>
+        private readonly ITagService tagService;
+
+        /// <summary>
         /// The (injected) <see cref="IUserService" /> used to retrieve the current user context.
         /// </summary>
         private readonly IUserService userService;
@@ -58,14 +63,15 @@ namespace Mycelium.Forge.ViewModels.Home
         /// <param name="scopeService">The (injected) <see cref="IScopeService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
-        public HomeViewModel(IPackageService packageService, IScopeService scopeService,
-            IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService)
+        public HomeViewModel(IPackageService packageService, IScopeService scopeService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ITagService tagService, IUserService userService)
         {
             this.packageService = packageService;
             this.scopeService = scopeService;
             this.packageVersionService = packageVersionService;
             this.packageTypeService = packageTypeService;
+            this.tagService = tagService;
             this.userService = userService;
         }
 
@@ -129,18 +135,21 @@ namespace Mycelium.Forge.ViewModels.Home
             var ownerIds = packages.Select(p => p.Owner).ToList();
             var versionIds = packages.SelectMany(p => p.Version);
             var packageTypeIds = packages.Select(p => p.PackageType);
+            var tagIds = packages.SelectMany(p => p.AppliedTags);
 
             var scopesTask = this.scopeService.ReadOrEmpty(userContext, ownerIds);
             var packageVersionsTask = this.packageVersionService.ReadOrEmpty(userContext, versionIds);
             var packageTypesTask = this.packageTypeService.ReadOrEmpty(userContext, packageTypeIds);
+            var tagsTask = this.tagService.ReadOrEmpty(userContext, tagIds);
 
-            await Task.WhenAll(scopesTask, packageVersionsTask, packageTypesTask);
+            await Task.WhenAll(scopesTask, packageVersionsTask, packageTypesTask, tagsTask);
 
             var scopes = scopesTask.Result;
             var packageVersions = packageVersionsTask.Result;
             var packageTypes = packageTypesTask.Result;
+            var tags = tagsTask.Result;
 
-            var allRows = PackageRowViewModel.GenerateRows(packages, [.. scopes, .. packageVersions, .. packageTypes]);
+            var allRows = PackageRowViewModel.GenerateRows(packages, [.. scopes, .. packageVersions, .. packageTypes, .. tags]);
 
             this.PackageCount = packages.Count;
             this.VersionCount = packageVersions.Count;

@@ -43,6 +43,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
         private Mock<IAccountService> accountServiceMock;
         private Mock<IUserService> userServiceMock;
         private Mock<IPackagePermissionService> packagePermissionServiceMock;
+        private Mock<ITagService> tagServiceMock;
         private Mock<ILogger<PackageDetailsViewModel>> loggerMock;
         private MemoryCache memoryCache;
         private UserContext userContext;
@@ -52,6 +53,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
         private Organization org;
         private PackageType packageType;
         private License license;
+        private Tag tag;
         private Account maintainer;
 
         [SetUp]
@@ -66,6 +68,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.accountServiceMock = new Mock<IAccountService>();
             this.userServiceMock = new Mock<IUserService>();
             this.packagePermissionServiceMock = new Mock<IPackagePermissionService>();
+            this.tagServiceMock = new Mock<ITagService>();
             this.loggerMock = new Mock<ILogger<PackageDetailsViewModel>>();
             this.memoryCache = new MemoryCache(new MemoryCacheOptions());
 
@@ -87,6 +90,12 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 LicenseText = "Apache License 2.0 full text"
             };
 
+            this.tag = new Tag
+            {
+                Id = Guid.NewGuid(),
+                Name = "sysml-v2"
+            };
+
             this.version = new PackageVersion
             {
                 Id = Guid.NewGuid(),
@@ -103,7 +112,8 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 Owner = orgId,
                 PackageType = typeId,
                 Version = [this.version.Id],
-                PackageMaintainer = [maintainerId]
+                PackageMaintainer = [maintainerId],
+                AppliedTags = [this.tag.Id]
             };
 
             this.org = new Organization
@@ -129,7 +139,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(It.IsAny<IUserContext>(), It.IsAny<IPackage>(), It.IsAny<IPackage>(), It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Error.Unauthorized());
             this.databaseSourceMock.Setup(x => x.ExecuteInTransactionAsync(It.IsAny<Func<NpgsqlTransaction, Task<ErrorOr<Success>>>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Unauthorized());
 
-            this.viewModel = new PackageDetailsViewModel(this.databaseSourceMock.Object, this.packageServiceMock.Object, this.scopeServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.userServiceMock.Object, this.memoryCache, this.packagePermissionServiceMock.Object, this.loggerMock.Object);
+            this.viewModel = new PackageDetailsViewModel(this.databaseSourceMock.Object, this.packageServiceMock.Object, this.scopeServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.userServiceMock.Object, this.memoryCache, this.packagePermissionServiceMock.Object, this.tagServiceMock.Object, this.loggerMock.Object);
         }
 
         [TearDown]
@@ -154,6 +164,8 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 Assert.That(this.viewModel.CurrentVersion, Is.EqualTo(this.version));
                 Assert.That(this.viewModel.ApplicableLicenses, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.ApplicableLicenses[0], Is.EqualTo(this.license));
+                Assert.That(this.viewModel.Tags, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.Tags[0], Is.EqualTo(this.tag));
                 Assert.That(this.viewModel.Maintainers, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.Elements, Has.Count.GreaterThan(0));
                 Assert.That(this.viewModel.Dependencies, Has.Count.GreaterThan(0));
@@ -276,6 +288,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IPackageVersion>(this.version)));
             this.licenseServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.license.Id))).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<ILicense>(this.license)));
             this.accountServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IAccount>(this.maintainer)));
+            this.tagServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.tag.Id))).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<ITag>(this.tag)));
         }
     }
 }

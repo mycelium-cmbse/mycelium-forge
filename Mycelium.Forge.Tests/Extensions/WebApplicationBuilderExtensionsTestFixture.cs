@@ -25,7 +25,9 @@ namespace Mycelium.Forge.Tests.Extensions
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Orm;
     using Mycelium.Forge.Services;
+    using Mycelium.Forge.ViewModels.Administration;
     using Mycelium.Forge.ViewModels.Home;
+    using Mycelium.Forge.ViewModels.Publish;
 
     /// <summary>
     /// Suite of tests for the <see cref="WebApplicationBuilderExtensions" /> class.
@@ -111,14 +113,22 @@ namespace Mycelium.Forge.Tests.Extensions
             this.builder.Services.AddSingleton(Mock.Of<IScopeService>());
             this.builder.Services.AddSingleton(Mock.Of<IPackageVersionService>());
             this.builder.Services.AddSingleton(Mock.Of<IPackageTypeService>());
+            this.builder.Services.AddSingleton(Mock.Of<ITagService>());
             this.builder.Services.AddSingleton(Mock.Of<IUserService>());
             this.builder.RegisterViewModels();
 
             using var app = this.builder.Build();
             using var scope = app.Services.CreateScope();
             var homeViewModel = scope.ServiceProvider.GetService<IHomeViewModel>();
+            var tagsManagerDescriptor = this.builder.Services.FirstOrDefault(x => x.ServiceType == typeof(ITagsManagerViewModel));
+            var publishMetadataDescriptor = this.builder.Services.FirstOrDefault(x => x.ServiceType == typeof(IPublishMetadataViewModel));
 
-            Assert.That(homeViewModel, Is.Not.Null);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(homeViewModel, Is.Not.Null);
+                Assert.That(tagsManagerDescriptor, Is.Not.Null);
+                Assert.That(publishMetadataDescriptor, Is.Not.Null);
+            }
         }
     }
 }

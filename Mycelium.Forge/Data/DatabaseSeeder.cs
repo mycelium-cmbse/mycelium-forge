@@ -119,6 +119,11 @@ namespace Mycelium.Forge.Data
         private readonly ISeedDataProvider seedDataProvider;
 
         /// <summary>
+        /// The domain service for <see cref="ITag" /> entities.
+        /// </summary>
+        private readonly ITagService tagService;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="DatabaseSeeder" /> class.
         /// </summary>
         /// <param name="forgeService">The domain service for <see cref="IForge" /> entities.</param>
@@ -138,8 +143,9 @@ namespace Mycelium.Forge.Data
         /// <param name="databaseSource">The database connection provider.</param>
         /// <param name="bootstrapAdminOptions">The bootstrap administrator configuration options.</param>
         /// <param name="seedDataProvider">The seed data provider service.</param>
+        /// <param name="tagService">The domain service for <see cref="ITag" /> entities.</param>
         /// <param name="artifactStore">The optional artifact storage service for seed archive blobs.</param>
-        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, IArtifactStore artifactStore = null)
+        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, ITagService tagService, IArtifactStore artifactStore = null)
         {
             this.forgeService = forgeService;
             this.countryService = countryService;
@@ -158,6 +164,7 @@ namespace Mycelium.Forge.Data
             this.databaseSource = databaseSource;
             this.bootstrapAdminOptions = bootstrapAdminOptions.Value;
             this.seedDataProvider = seedDataProvider;
+            this.tagService = tagService;
             this.artifactStore = artifactStore;
         }
 
@@ -355,6 +362,7 @@ namespace Mycelium.Forge.Data
                    await this.SeedThing(userContext, transaction, this.countryService, seedData.Countries, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageTypeService, seedData.PackageTypes, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.licenseService, seedData.Licenses, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.tagService, seedData.Tags, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.accountService, seedData.Accounts, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationService, seedData.Organizations, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationInvitationService, seedData.OrganizationInvitations, cancellationToken) &&

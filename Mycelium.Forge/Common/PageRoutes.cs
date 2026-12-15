@@ -112,6 +112,11 @@ namespace Mycelium.Forge.Common
         public const string Accounts = "/admin/accounts";
 
         /// <summary>
+        /// The installation tags administration page route path.
+        /// </summary>
+        public const string AdminTags = "/admin/tags";
+
+        /// <summary>
         /// Generates the relative URL for listing a new version of an existing package.
         /// </summary>
         /// <param name="scope">The owning scope or publisher name.</param>

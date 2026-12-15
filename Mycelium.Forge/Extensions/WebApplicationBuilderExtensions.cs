@@ -20,6 +20,7 @@ namespace Mycelium.Forge.Extensions
     using Mycelium.Forge.ViewModels.AccountDetails;
     using Mycelium.Forge.ViewModels.AccountSettings;
     using Mycelium.Forge.ViewModels.AdminAccounts;
+    using Mycelium.Forge.ViewModels.Administration;
     using Mycelium.Forge.ViewModels.ApiKeys;
     using Mycelium.Forge.ViewModels.Common.Addresses;
     using Mycelium.Forge.ViewModels.Documentation;
@@ -108,6 +109,7 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddTransient<IPackageContentsTreeViewModel, PackageContentsTreeViewModel>();
                 builder.Services.AddTransient<IPackageDetailsActionsViewModel, PackageDetailsActionsViewModel>();
                 builder.Services.AddTransient<IPublishViewModel, PublishViewModel>();
+                builder.Services.AddTransient<IPublishMetadataViewModel, PublishMetadataViewModel>();
                 builder.Services.AddTransient<IMyPackagesViewModel, MyPackagesViewModel>();
                 builder.Services.AddTransient<IApiKeysViewModel, ApiKeysViewModel>();
                 builder.Services.AddTransient<IPackageSettingsViewModel, PackageSettingsViewModel>();
@@ -118,6 +120,7 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddTransient(typeof(IInvitationManagerViewModel<>), typeof(InvitationManagerViewModel<>));
                 builder.Services.AddTransient<IOrganizationSettingsViewModel, OrganizationSettingsViewModel>();
                 builder.Services.AddTransient<IAdminAccountsViewModel, AdminAccountsViewModel>();
+                builder.Services.AddTransient<ITagsManagerViewModel, TagsManagerViewModel>();
                 builder.Services.AddTransient<IDocumentationViewModel, DocumentationViewModel>();
 
                 return builder;

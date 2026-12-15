@@ -110,7 +110,7 @@ namespace Mycelium.Forge.ViewModels.Rows
         /// <param name="packages">The collection of <see cref="IPackage" /> instances.</param>
         /// <param name="things">
         /// The collection of related <see cref="IThing" /> instances containing scopes (organizations or accounts), package
-        /// versions, and package types.
+        /// versions, package types, and tags.
         /// </param>
         /// <returns>A read-only list of <see cref="PackageRowViewModel" /> instances.</returns>
         public static IReadOnlyList<PackageRowViewModel> GenerateRows(IEnumerable<IPackage> packages, IEnumerable<IThing> things)
@@ -119,6 +119,7 @@ namespace Mycelium.Forge.ViewModels.Rows
             var scopes = thingsList.OfType<IScope>().ToList();
             var packageVersions = thingsList.OfType<IPackageVersion>().ToList();
             var packageTypes = thingsList.OfType<IPackageType>().ToList();
+            var tags = thingsList.OfType<ITag>().ToList();
 
             var rows = new List<PackageRowViewModel>();
 
@@ -137,6 +138,13 @@ namespace Mycelium.Forge.ViewModels.Rows
 
                 var latestPublicationDate = latestVersion?.PublicationDate ?? package.CreatedAt;
 
+                var resolvedTagNames = tags
+                    .Where(tag => package.AppliedTags != null && package.AppliedTags.Contains(tag.Id))
+                    .Select(tag => tag.Name)
+                    .ToList();
+
+                var tagsText = resolvedTagNames.Count > 0 ? string.Join(" · ", resolvedTagNames) : string.Empty;
+
                 rows.Add(new PackageRowViewModel
                 {
                     Name = package.Name,
@@ -145,7 +153,7 @@ namespace Mycelium.Forge.ViewModels.Rows
                     Publisher = publisher,
                     Version = latestVersion != null ? latestVersion.Version : DefaultVersion,
                     Format = packageType?.Name ?? "-",
-                    Tags = ResolveTagsForPackage(package),
+                    Tags = tagsText,
                     DownloadCount = package.ComputeDownloadCount(packageVersions),
                     DependentsCount = ResolveDependentsCountForPackage(package),
                     CreatedAt = package.CreatedAt,

@@ -273,21 +273,25 @@
                 }
             </ForgeCard>
 
-            <ForgeCard>
-                <span class="section-label">
-                    TAGS
-                </span>
+            @if (this.ViewModel.Tags.Count > 0)
+            {
+                <ForgeCard>
+                    <span class="section-label">
+                        TAGS
+                    </span>
 
-                <div class="flex flex-wrap gap-2">
-                    @foreach (var tag in this.ViewModel.Tags)
-                    {
-                        <BbBadge Variant="BadgeVariant.Secondary"
-                                 Class="badge-tag">
-                            @(tag)
-                        </BbBadge>
-                    }
-                </div>
-            </ForgeCard>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach (var tag in this.ViewModel.Tags)
+                        {
+                            <BbBadge @key="tag.Id"
+                                     Variant="BadgeVariant.Secondary"
+                                     Class="badge-tag">
+                                @(tag.Name)
+                            </BbBadge>
+                        }
+                    </div>
+                </ForgeCard>
+            }
         </aside>
     </div>
 </div>
