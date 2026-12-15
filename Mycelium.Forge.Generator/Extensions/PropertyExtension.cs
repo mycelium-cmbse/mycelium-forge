@@ -14,6 +14,7 @@ namespace Mycelium.Forge.Generator.Extensions
     using uml4net.Extensions;
     using uml4net.Profiling;
     using uml4net.SimpleClassifiers;
+    using uml4net.StructuredClassifiers;
     using uml4net.Values;
 
     /// <summary>
@@ -369,6 +370,21 @@ namespace Mycelium.Forge.Generator.Extensions
                 ArgumentNullException.ThrowIfNull(property);
 
                 return QueryIsIndexable(property, []);
+            }
+
+            /// <summary>
+            /// Resolves the declaring <see cref="IClass" /> for the <see cref="IProperty" />.
+            /// </summary>
+            /// <returns>The declaring <see cref="IClass" />.</returns>
+            /// <exception cref="InvalidOperationException">Thrown when no declaring <see cref="IClass" /> can be resolved.</exception>
+            public IClass QueryDeclaringClass()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.Class
+                       ?? property.Owner as IClass
+                       ?? property.Opposite?.Type as IClass
+                       ?? throw new InvalidOperationException($"Cannot resolve declaring class for property '{property.Name}' (XmiId: '{property.XmiId}').");
             }
 
             /*

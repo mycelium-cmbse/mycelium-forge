@@ -9,15 +9,71 @@
 
 namespace Mycelium.Forge.Generator.Extensions
 {
+    using System.Net;
+    using System.Text.RegularExpressions;
+
     using uml4net.Classification;
+    using uml4net.CommonStructure;
     using uml4net.Extensions;
     using uml4net.StructuredClassifiers;
+    using uml4net.Values;
 
     /// <summary>
     /// Defines extension methods to the <see cref="IClass" /> interface for SQL schema generation.
     /// </summary>
-    public static class ClassExtensions
+    public static partial class ClassExtensions
     {
+        /// <summary>
+        /// The OCL operation that, together with <see cref="IsUniqueOperation" />, marks an invariant as stating uniqueness across every instance
+        /// of a class.
+        /// </summary>
+        private const string AllInstancesOperation = "allInstances()";
+
+        /// <summary>
+        /// The OCL operation that, together with <see cref="AllInstancesOperation" />, marks an invariant as stating uniqueness across every
+        /// instance of a class.
+        /// </summary>
+        private const string IsUniqueOperation = "isUnique";
+
+        /// <summary>
+        /// Matches one uniqueness invariant in either recognized form: the explicit iterator
+        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(v | v.&lt;property&gt;)</c> or the implicit iterator
+        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(&lt;property&gt;)</c>.
+        /// </summary>
+        /// <returns>The compiled <see cref="Regex" /> matching the invariant pattern.</returns>
+        [GeneratedRegex(@"^inv\s+\w+\s*:\s*(?<class>\w+)\.allInstances\(\)\s*->\s*isUnique\(\s*(?:(?<variable>\w+)\s*\|\s*\k<variable>\.)?(?<property>\w+)\s*\)$", RegexOptions.CultureInvariant)]
+        private static partial Regex UniquenessInvariantPattern();
+
+        /// <summary>
+        /// Matches the position at which each invariant of an OCL body starts, so that a body holding several invariants is read one invariant
+        /// at a time.
+        /// </summary>
+        /// <returns>The compiled zero-width <see cref="Regex" />.</returns>
+        [GeneratedRegex(@"(?=\binv\s+\w+\s*:)", RegexOptions.CultureInvariant)]
+        private static partial Regex InvariantStartPattern();
+
+        /// <summary>
+        /// Queries the invariants of a constraint that state uniqueness across every instance of a class: those containing both
+        /// <c>allInstances()</c> and <c>isUnique</c>.
+        /// </summary>
+        /// <param name="constraint">The constraint whose opaque-expression bodies are read.</param>
+        /// <returns>The normalized single-line text of each uniqueness invariant.</returns>
+        private static IEnumerable<string> QueryUniquenessInvariants(IConstraint constraint)
+        {
+            return constraint.Specification.OfType<IOpaqueExpression>().SelectMany(expression => expression.Body).SelectMany(QueryInvariants).Where(invariant => invariant.Contains(AllInstancesOperation, StringComparison.Ordinal) && invariant.Contains(IsUniqueOperation, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Splits an OCL body into its invariants, each normalized onto a single line without comment lines.
+        /// </summary>
+        /// <param name="body">The raw OCL body text.</param>
+        /// <returns>The normalized invariant strings extracted from <paramref name="body" />.</returns>
+        private static IEnumerable<string> QueryInvariants(string body)
+        {
+            var statementLines = WebUtility.HtmlDecode(body).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal));
+
+            return InvariantStartPattern().Split(string.Join(" ", statementLines)).Select(invariant => invariant.Trim()).Where(invariant => invariant.Length > 0);
+        }
         /// <param name="class">The subject <see cref="IClass" /> for which the query is executed.</param>
         extension(IClass @class)
         {
@@ -326,6 +382,39 @@ namespace Mycelium.Forge.Generator.Extensions
                     .Where(p => !p.IsDerived && !p.IsDerivedUnion && p.QueryIsDataType() && p.QueryIsIndexable() && p.Class?.Name != ModelConstants.ThingName && !p.TryQueryRedefinedByProperty(@class, out _))
                     .DistinctBy(p => p.Name)
                     .OrderBy(p => p.Name, StringComparer.Ordinal);
+            }
+
+            /// <summary>
+            /// Queries the indexable owned data-type properties of the class that have a matching OCL
+            /// <c>&lt;Class&gt;.allInstances()-&gt;isUnique(...)</c> uniqueness invariant.
+            /// </summary>
+            /// <returns>The uniquely indexed <see cref="IProperty" /> instances declared by the class.</returns>
+            public IReadOnlyList<IProperty> QueryUniquelyIndexedProperties()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                var indexableProperties = @class.OwnedAttribute.Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable()).ToList();
+
+                List<IProperty> uniqueProperties = [];
+
+                foreach (var invariant in @class.OwnedRule.SelectMany(QueryUniquenessInvariants))
+                {
+                    var match = UniquenessInvariantPattern().Match(invariant);
+
+                    if (!match.Success || !string.Equals(match.Groups["class"].Value, @class.Name, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var matchedProperty = indexableProperties.FirstOrDefault(candidate => string.Equals(candidate.Name, match.Groups["property"].Value, StringComparison.Ordinal));
+
+                    if (matchedProperty != null)
+                    {
+                        uniqueProperties.Add(matchedProperty);
+                    }
+                }
+
+                return uniqueProperties.Distinct().ToArray();
             }
         }
     }

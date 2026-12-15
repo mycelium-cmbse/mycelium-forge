@@ -109,7 +109,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var propertyName = property.Name.CapitalizeFirstLetter();
 
                 // Computes the declaring interface name from the property's class, owner, or opposite type
-                var className = QueryDeclaringClassName(property);
+                var className = property.QueryDeclaringClass().Name;
 
                 writer.WriteSafeString($"[Implements(implementation: \"I{className}.{propertyName}\")]{Environment.NewLine}");
             });
@@ -180,7 +180,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                     // (the AutoGenDto/AutoGenEnum split is folder-only, not reflected in the C#
                     // namespace), so the explicit interface implementation never needs qualifying
                     // with anything beyond the bare interface name.
-                    propertyName = $"I{QueryDeclaringClassName(property)}.{propertyName}";
+                    propertyName = $"I{property.QueryDeclaringClass().Name}.{propertyName}";
                 }
 
                 sb.Append(propertyName);
@@ -315,19 +315,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Resolves the declaring class name for the specified <see cref="IProperty" />.
-        /// </summary>
-        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
-        /// <returns>The declaring class name, or <c>null</c> if none can be resolved.</returns>
-        private static string QueryDeclaringClassName(IProperty property)
-        {
-            return property.Class?.Name
-                   ?? (property.Owner as IClass)?.Name
-                   ?? (property.Opposite?.Type as IClass)?.Name
-                   ?? (property.Owner as INamedElement)?.Name;
-        }
-
-        /// <summary>
         /// Recursively determines whether <paramref name="property" /> transitively redefines any property with the specified <paramref name="targetName" />.
         /// </summary>
         /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
@@ -367,7 +354,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             if (redefinition.TryQueryRedefinedByProperty(context, out _))
             {
-                return $"((I{QueryDeclaringClassName(redefinition)})this).{redefinition.QueryPropertyNameBasedOnUmlProperties()}";
+                return $"((I{redefinition.QueryDeclaringClass().Name})this).{redefinition.QueryPropertyNameBasedOnUmlProperties()}";
             }
 
             return $"this.{redefinition.QueryPropertyNameBasedOnUmlProperties()}";

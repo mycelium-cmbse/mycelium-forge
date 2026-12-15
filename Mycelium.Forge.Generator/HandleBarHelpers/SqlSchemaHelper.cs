@@ -208,6 +208,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
+            var uniqueProperties = @class.QueryUniquelyIndexedProperties().ToHashSet();
             var stringBuilder = new StringBuilder();
 
             foreach (var property in indexableValueProperties)
@@ -219,7 +220,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                     continue;
                 }
 
-                stringBuilder.AppendLine($"CREATE INDEX idx_{@class.QuerySqlTableName()}_{property.QuerySqlAttributeName()} ON forge.thing ((data ->> '{property.Name.LowerCaseFirstLetter()}')){whereClause};");
+                var isUnique = uniqueProperties.Contains(property);
+                var statementPrefix = isUnique ? "CREATE UNIQUE INDEX uq" : "CREATE INDEX idx";
+                stringBuilder.AppendLine($"{statementPrefix}_{@class.QuerySqlTableName()}_{property.QuerySqlAttributeName()} ON forge.thing ((data ->> '{property.Name.LowerCaseFirstLetter()}')){whereClause};");
             }
 
             if (stringBuilder.Length > 0)

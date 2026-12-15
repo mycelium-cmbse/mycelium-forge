@@ -219,6 +219,7 @@ namespace Mycelium.Forge.Generator.Tests
         }
 
         [TestCase("Package")]
+        [TestCase("License")]
         public async Task Verify_that_the_expected_service_is_generated(string className)
         {
             var generator = new UmlCoreServiceGenerator();

@@ -38,6 +38,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             handlebars.RegisterHelper("DtoValidator.QueryRedefinedProperties", (_, arguments) => QueryRedefinedProperties(arguments));
             handlebars.RegisterHelper("DtoValidator.QuerySuppressedProperties", (_, arguments) => QuerySuppressedProperties(arguments));
             handlebars.RegisterHelper("DtoValidator.FlagName", (_, arguments) => QueryValidationFlagName(arguments.QuerySingle<IProperty>("DtoValidator.FlagName")));
+            handlebars.RegisterHelper("DtoValidator.DeclaringPropertyCref", (_, arguments) => QueryDeclaringPropertyCref(arguments.QuerySingle<IProperty>("DtoValidator.DeclaringPropertyCref")));
         }
 
         /// <summary>
@@ -75,17 +76,28 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             var @class = arguments.QuerySingle<IClass>("DtoValidator.QueryRedefinedProperties");
 
-            return @class.QueryDtoInterfaceProperties().Where(property => IsRedefinedBySubclass(property) && !string.IsNullOrEmpty(GenerateValidationRule(property))).ToList();
+            return QueryRedefinedProperties(@class);
         }
 
         /// <summary>
-        /// Resolves the declaring <see cref="IClass" /> for the specified <see cref="IProperty" />.
+        /// Queries the properties owned by the <see cref="IClass" /> that are redefined by subtypes and produce generated
+        /// validation rules, ordered deterministically by validation flag name.
         /// </summary>
-        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
-        /// <returns>The declaring <see cref="IClass" />, or <c>null</c> if none can be resolved.</returns>
-        private static IClass QueryDeclaringClass(IProperty property)
+        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
+        /// <returns>A list of redefined <see cref="IProperty" /> instances.</returns>
+        private static List<IProperty> QueryRedefinedProperties(IClass @class)
         {
-            return property.Class ?? property.Owner as IClass ?? property.Opposite?.Type as IClass;
+            return @class.QueryDtoInterfaceProperties().Where(HasValidationFlag).OrderBy(QueryValidationFlagName, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>
+        /// Determines whether the specified <see cref="IProperty" /> produces a generated validation flag on its declaring validator.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to evaluate.</param>
+        /// <returns><c>true</c> if the property is redefined by a descendant subclass and produces a generated validation rule; otherwise, <c>false</c>.</returns>
+        private static bool HasValidationFlag(IProperty property)
+        {
+            return IsRedefinedBySubclass(property) && !string.IsNullOrEmpty(GenerateValidationRule(property));
         }
 
         /// <summary>
@@ -95,9 +107,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <returns><c>true</c> if any descendant subclass redefines <paramref name="property" />; otherwise, <c>false</c>.</returns>
         private static bool IsRedefinedBySubclass(IProperty property)
         {
-            var declaringClass = QueryDeclaringClass(property);
+            var declaringClass = property.QueryDeclaringClass();
 
-            return declaringClass != null && declaringClass.QueryAllDescendantSpecializations().Any(subclass => subclass.QueryDtoInterfaceProperties().Any(subProperty => subProperty.RedefinedProperty.Any(redefined => redefined.XmiId == property.XmiId)));
+            return declaringClass.QueryAllDescendantSpecializations().Any(subclass => subclass.QueryDtoInterfaceProperties().Any(subProperty => subProperty.RedefinedProperty.Any(redefined => redefined.XmiId == property.XmiId)));
         }
 
         /// <summary>
@@ -115,38 +127,69 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
         /// <summary>
         /// Queries the inherited properties redefined on the <see cref="IClass" /> whose declaring class is an ancestor in the
-        /// validator inheritance chain and whose generated validation rules should be suppressed.
+        /// validator inheritance chain and whose generated validation rules are not already suppressed by an ancestor validator.
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> to inspect.</param>
-        /// <returns>A list of suppressed base <see cref="IProperty" /> instances.</returns>
+        /// <returns>A list of suppressed base <see cref="IProperty" /> instances ordered deterministically by validation flag name.</returns>
         private static List<IProperty> QuerySuppressedProperties(IClass @class)
         {
-            var ancestorXmiIds = QueryValidatorAncestorXmiIds(@class);
+            var alreadySuppressedXmiIds = QueryValidatorAncestors(@class)
+                .SelectMany(QueryDirectSuppressedProperties)
+                .Select(redefined => redefined.XmiId)
+                .ToHashSet(StringComparer.Ordinal);
 
-            return @class.QueryDtoInterfaceProperties()
-                .SelectMany(property => property.RedefinedProperty)
-                .Where(redefined => !string.IsNullOrEmpty(GenerateValidationRule(redefined)) && ancestorXmiIds.Contains(QueryDeclaringClass(redefined)?.XmiId))
-                .DistinctBy(redefined => redefined.Name, StringComparer.OrdinalIgnoreCase)
+            return QueryDirectSuppressedProperties(@class)
+                .Where(redefined => !alreadySuppressedXmiIds.Contains(redefined.XmiId))
+                .DistinctBy(redefined => redefined.XmiId, StringComparer.Ordinal)
+                .OrderBy(QueryValidationFlagName, StringComparer.Ordinal)
                 .ToList();
         }
 
         /// <summary>
+        /// Queries the ancestor properties directly suppressed on the specified <see cref="IClass" />.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
+        /// <returns>An enumerable of directly suppressed ancestor <see cref="IProperty" /> instances.</returns>
+        private static IEnumerable<IProperty> QueryDirectSuppressedProperties(IClass @class)
+        {
+            var ancestorXmiIds = QueryValidatorAncestors(@class).Select(ancestor => ancestor.XmiId).ToHashSet(StringComparer.Ordinal);
+
+            return @class.QueryDtoInterfaceProperties()
+                .SelectMany(property => property.RedefinedProperty)
+                .Where(redefined => !string.IsNullOrEmpty(GenerateValidationRule(redefined)) && ancestorXmiIds.Contains(redefined.QueryDeclaringClass().XmiId));
+        }
+
+        /// <summary>
         /// Computes the validation flag property name for a redefined <see cref="IProperty" />, disambiguating with the
-        /// declaring class name when the declaring class itself suppresses a base property of the same name.
+        /// declaring class name whenever any ancestor in the validator hierarchy declares a validation flag for a property with the same name.
         /// </summary>
         /// <param name="property">The <see cref="IProperty" /> to compute the flag name for.</param>
         /// <returns>The validation flag property name.</returns>
         private static string QueryValidationFlagName(IProperty property)
         {
             var propertyName = property.Name.CapitalizeFirstLetter();
-            var declaringClass = QueryDeclaringClass(property);
+            var declaringClass = property.QueryDeclaringClass();
+            var hasAncestorFlagWithSameName = QueryValidatorAncestors(declaringClass).SelectMany(ancestor => ancestor.QueryDtoInterfaceProperties()).Any(ancestorProperty => string.Equals(ancestorProperty.Name, property.Name, StringComparison.OrdinalIgnoreCase) && HasValidationFlag(ancestorProperty));
 
-            if (declaringClass != null && QuerySuppressedProperties(declaringClass).Any(suppressed => string.Equals(suppressed.Name, property.Name, StringComparison.OrdinalIgnoreCase)))
+            if (hasAncestorFlagWithSameName)
             {
                 return $"Validate{declaringClass.Name.CapitalizeFirstLetter()}{propertyName}";
             }
 
             return $"Validate{propertyName}";
+        }
+
+        /// <summary>
+        /// Formats the XML documentation <c>cref</c> target for the declaring type and member of the specified <see cref="IProperty" />.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to format.</param>
+        /// <returns>The XML documentation <c>cref</c> string (for example <c>INamespace.ShortName</c>).</returns>
+        private static string QueryDeclaringPropertyCref(IProperty property)
+        {
+            var declaringClass = property.QueryDeclaringClass();
+            var prefix = declaringClass.IsAbstract ? "I" : string.Empty;
+
+            return $"{prefix}{declaringClass.Name}.{property.Name.CapitalizeFirstLetter()}";
         }
 
         /// <summary>
@@ -183,23 +226,23 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Collects the XMI identifiers of all ancestor <see cref="IClass" /> instances along the validator base class chain up to <c>Thing</c>.
+        /// Collects all ancestor <see cref="IClass" /> instances along the validator base class chain up to <c>Thing</c>.
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> whose validator ancestors are queried.</param>
-        /// <returns>A set of ancestor XMI identifiers.</returns>
-        private static HashSet<string> QueryValidatorAncestorXmiIds(IClass @class)
+        /// <returns>A list of ancestor <see cref="IClass" /> instances.</returns>
+        private static List<IClass> QueryValidatorAncestors(IClass @class)
         {
-            HashSet<string> ancestorIds = [];
+            List<IClass> ancestors = [];
             HashSet<IClass> visited = [@class];
             var current = QueryValidatorBaseClass(@class);
 
             while (current != null && visited.Add(current))
             {
-                ancestorIds.Add(current.XmiId);
+                ancestors.Add(current);
                 current = QueryValidatorBaseClass(current);
             }
 
-            return ancestorIds;
+            return ancestors;
         }
 
         /// <summary>

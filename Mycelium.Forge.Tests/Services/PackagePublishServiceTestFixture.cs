@@ -187,7 +187,7 @@ namespace Mycelium.Forge.Tests.Services
                     Assert.That(result.IsError, Is.False);
                     Assert.That(packageVersion.CheckSum, Is.EqualTo("hash-12345"));
                     Assert.That(package.Owner, Is.EqualTo(scope.Id));
-                    this.databaseSourceMock.Verify(x => x.AcquireAdvisoryLockAsync(It.IsAny<NpgsqlTransaction>(), "coordinate", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+                    this.databaseSourceMock.Verify(x => x.AcquireAdvisoryLockAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
                     this.databaseSourceMock.Verify(x => x.DeferConstraintsAsync(It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
                     this.packageServiceMock.Verify(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Once);
                     this.packageVersionServiceMock.Verify(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -195,6 +195,7 @@ namespace Mycelium.Forge.Tests.Services
             }
 
             // Case 2: Happy path for existing package skips package create and links new version ID
+            this.databaseSourceMock.Invocations.Clear();
             this.packageServiceMock.Invocations.Clear();
             var existingPackage = new Package { Id = Guid.NewGuid(), Name = "existing", ShortName = "existing", Owner = scope.Id, Version = [] };
             var newVersion = new PackageVersion { Id = Guid.NewGuid(), Version = "1.1.0" };
@@ -208,6 +209,7 @@ namespace Mycelium.Forge.Tests.Services
                 {
                     Assert.That(result.IsError, Is.False);
                     Assert.That(existingPackage.Version, Does.Contain(newVersion.Id));
+                    this.databaseSourceMock.Verify(x => x.AcquireAdvisoryLockAsync(It.IsAny<NpgsqlTransaction>(), PackagePublishService.PublishVersionLockCategory, existingPackage.Id.ToString(), It.IsAny<CancellationToken>()), Times.Once);
                     this.packageServiceMock.Verify(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ((IEnumerable<Guid>)ids).Contains(existingPackage.Id))), Times.Once);
                     this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
                 }

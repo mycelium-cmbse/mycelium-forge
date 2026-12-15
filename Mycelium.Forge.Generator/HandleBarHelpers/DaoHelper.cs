@@ -81,13 +81,12 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
-                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 foreach (var singleReferenceProperty in singleReferenceProperties)
                 {
                     sqlColumns.Append($", {singleReferenceProperty.QuerySqlAttributeName()}");
-                    sqlParameters.Append($", @{singleReferenceProperty.QuerySqlAttributeName()}");
+                    sqlParameters.Append($", @{QuerySqlParameterName(thingDerivedClass, singleReferenceProperty, @class)}");
                 }
 
                 valueTypeAndSingleReferenceProperties.AppendLine();
@@ -118,21 +117,20 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
-                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 foreach (var singleReferenceProperty in singleReferenceProperties)
                 {
-                    var paramName = singleReferenceProperty.QuerySqlAttributeName();
-                    var propCSharpName = singleReferenceProperty.Name.CapitalizeFirstLetter();
+                    var parameterName = QuerySqlParameterName(thingDerivedClass, singleReferenceProperty, @class);
+                    var dtoAccess = QueryDtoPropertyAccess(dtoName, singleReferenceProperty, @class);
 
                     if (singleReferenceProperty.QueryIsNullable())
                     {
-                        commandParametersToWrite.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{paramName}\", NpgsqlDbType.Uuid) {{ Value = (object){dtoName}.{propCSharpName} ?? DBNull.Value }});");
+                        commandParametersToWrite.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{parameterName}\", NpgsqlDbType.Uuid) {{ Value = (object){dtoAccess} ?? DBNull.Value }});");
                     }
                     else
                     {
-                        commandParametersToWrite.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{paramName}\", NpgsqlDbType.Uuid) {{ Value = {dtoName}.{propCSharpName} }});");
+                        commandParametersToWrite.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{parameterName}\", NpgsqlDbType.Uuid) {{ Value = {dtoAccess} }});");
                     }
                 }
             }
@@ -160,9 +158,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                var properties = thingDerivedClass.QueryManyToManyProperties()
-                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
-                    .ToList();
+                var properties = thingDerivedClass.QueryManyToManyProperties();
 
                 if (properties.Count == 0)
                 {
@@ -173,22 +169,22 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
                 foreach (var property in properties)
                 {
-                    var propName = property.Name.LowerCaseFirstLetter();
-                    var propCSharpName = property.Name.CapitalizeFirstLetter();
+                    var variablePrefix = QueryMultiReferenceVariablePrefix(thingDerivedClass, property, @class);
+                    var dtoAccess = QueryDtoPropertyAccess(dtoName, property, @class);
                     var manyToManyTableName = property.QueryManyToManyTableName();
-                    var sourcePropName = property.QueryManyToManySourcePropertyName();
-                    var targetPropName = property.QueryManyToManyTargetPropertyName();
+                    var sourcePropertyName = property.QueryManyToManySourcePropertyName();
+                    var targetPropertyName = property.QueryManyToManyTargetPropertyName();
 
-                    result.AppendLine($"                var {propName}Counter = 0;");
+                    result.AppendLine($"                var {variablePrefix}Counter = 0;");
                     result.AppendLine();
-                    result.AppendLine($"                foreach (var item in {dtoName}.{propCSharpName})");
+                    result.AppendLine($"                foreach (var item in {dtoAccess})");
                     result.AppendLine("                {");
-                    result.AppendLine($"                    sqlBuilder.AppendLine(\"INSERT INTO forge.{manyToManyTableName}({sourcePropName},{targetPropName})\");");
-                    result.AppendLine($"                    sqlBuilder.AppendLine($\"VALUES (@id, @{propName}{{{propName}Counter}});\");");
+                    result.AppendLine($"                    sqlBuilder.AppendLine(\"INSERT INTO forge.{manyToManyTableName}({sourcePropertyName},{targetPropertyName})\");");
+                    result.AppendLine($"                    sqlBuilder.AppendLine($\"VALUES (@id, @{variablePrefix}{{{variablePrefix}Counter}});\");");
                     result.AppendLine("                    sqlBuilder.AppendLine(\"\");");
                     result.AppendLine();
-                    result.AppendLine($"                    command.Parameters.Add(new NpgsqlParameter($\"@{propName}{{{propName}Counter}}\", NpgsqlDbType.Uuid) {{ Value = item }});");
-                    result.AppendLine($"                    {propName}Counter++;");
+                    result.AppendLine($"                    command.Parameters.Add(new NpgsqlParameter($\"@{variablePrefix}{{{variablePrefix}Counter}}\", NpgsqlDbType.Uuid) {{ Value = item }});");
+                    result.AppendLine($"                    {variablePrefix}Counter++;");
                     result.AppendLine("                }");
                     result.AppendLine();
                 }
@@ -223,11 +219,10 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var singleReferenceProperties = thingDerivedClass
                     .QuerySqlSingleReferenceProperties()
                     .Distinct()
-                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
                     .ToList();
 
                 var sqlSetters = singleReferenceProperties
-                    .Select(prop => $"{prop.QuerySqlAttributeName()} = @{prop.QuerySqlAttributeName()}")
+                    .Select(property => $"{property.QuerySqlAttributeName()} = @{QuerySqlParameterName(thingDerivedClass, property, @class)}")
                     .ToList();
 
                 if (sqlSetters.Count != 0)
@@ -267,9 +262,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                var properties = thingDerivedClass.QueryManyToManyProperties()
-                    .Where(x => !x.TryQueryRedefinedByProperty(@class, out _))
-                    .ToList();
+                var properties = thingDerivedClass.QueryManyToManyProperties();
 
                 if (properties.Count == 0)
                 {
@@ -280,31 +273,31 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
                 foreach (var property in properties)
                 {
-                    var propName = property.Name.LowerCaseFirstLetter();
-                    var propCSharpName = property.Name.CapitalizeFirstLetter();
+                    var parameterName = QueryMultiReferenceVariablePrefix(thingDerivedClass, property, @class);
+                    var dtoAccess = QueryDtoPropertyAccess(dtoName, property, @class);
                     var manyToManyTableName = property.QueryManyToManyTableName();
-                    var sourcePropName = property.QueryManyToManySourcePropertyName();
-                    var targetPropName = property.QueryManyToManyTargetPropertyName();
+                    var sourcePropertyName = property.QueryManyToManySourcePropertyName();
+                    var targetPropertyName = property.QueryManyToManyTargetPropertyName();
 
                     result.AppendLine();
                     result.AppendLine("                sqlBuilder.AppendLine(");
                     result.AppendLine("                \"\"\"");
                     result.AppendLine($"                WITH wanted_{manyToManyTableName} AS (");
-                    result.AppendLine($"                    SELECT @id AS {sourcePropName}, unnest(@{propName}::uuid[]) AS {targetPropName}");
+                    result.AppendLine($"                    SELECT @id AS {sourcePropertyName}, unnest(@{parameterName}::uuid[]) AS {targetPropertyName}");
                     result.AppendLine("                )");
                     result.AppendLine($"                MERGE INTO forge.{manyToManyTableName} current_{manyToManyTableName}");
                     result.AppendLine($"                    USING wanted_{manyToManyTableName}");
-                    result.AppendLine($"                    ON current_{manyToManyTableName}.{sourcePropName} = wanted_{manyToManyTableName}.{sourcePropName} AND current_{manyToManyTableName}.{targetPropName} = wanted_{manyToManyTableName}.{targetPropName}");
+                    result.AppendLine($"                    ON current_{manyToManyTableName}.{sourcePropertyName} = wanted_{manyToManyTableName}.{sourcePropertyName} AND current_{manyToManyTableName}.{targetPropertyName} = wanted_{manyToManyTableName}.{targetPropertyName}");
                     result.AppendLine("                WHEN NOT MATCHED THEN");
-                    result.AppendLine($"                    INSERT ({sourcePropName}, {targetPropName})");
-                    result.AppendLine($"                        VALUES (wanted_{manyToManyTableName}.{sourcePropName}, wanted_{manyToManyTableName}.{targetPropName});");
+                    result.AppendLine($"                    INSERT ({sourcePropertyName}, {targetPropertyName})");
+                    result.AppendLine($"                        VALUES (wanted_{manyToManyTableName}.{sourcePropertyName}, wanted_{manyToManyTableName}.{targetPropertyName});");
                     result.AppendLine();
                     result.AppendLine($"                DELETE FROM forge.{manyToManyTableName}");
-                    result.AppendLine($"                    WHERE  {sourcePropName} = @id");
-                    result.AppendLine($"                      AND  {targetPropName} NOT IN (SELECT unnest(@{propName}::uuid[]));");
+                    result.AppendLine($"                    WHERE  {sourcePropertyName} = @id");
+                    result.AppendLine($"                      AND  {targetPropertyName} NOT IN (SELECT unnest(@{parameterName}::uuid[]));");
                     result.AppendLine("                \"\"\");");
                     result.AppendLine();
-                    result.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{propName}\", (NpgsqlDbType)((int)NpgsqlDbType.Array | (int)NpgsqlDbType.Uuid)) {{ Value = ({dtoName}.{propCSharpName} ?? []).ToArray() }});");
+                    result.AppendLine($"                command.Parameters.Add(new NpgsqlParameter(\"@{parameterName}\", (NpgsqlDbType)((int)NpgsqlDbType.Array | (int)NpgsqlDbType.Uuid)) {{ Value = ({dtoAccess} ?? []).ToArray() }});");
                 }
             }
 
@@ -657,6 +650,46 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 .ToList();
 
             return $"@data - ARRAY[{string.Join(", ", referencePropertyNames)}]";
+        }
+
+        /// <summary>
+        /// Computes the SQL parameter name for a single-reference property, qualifying with the table name when the property is redefined on <paramref name="targetClass" />.
+        /// </summary>
+        /// <param name="tableClass">The superclass owning the SQL table.</param>
+        /// <param name="property">The single-reference <see cref="IProperty" />.</param>
+        /// <param name="targetClass">The concrete <see cref="IClass" /> being persisted.</param>
+        /// <returns>The SQL parameter name without leading <c>@</c>.</returns>
+        private static string QuerySqlParameterName(IClass tableClass, IProperty property, IClass targetClass)
+        {
+            var attributeName = property.QuerySqlAttributeName();
+
+            return property.TryQueryRedefinedByProperty(targetClass, out _) ? $"{tableClass.QuerySqlTableName()}_{attributeName}" : attributeName;
+        }
+
+        /// <summary>
+        /// Computes the camelCase variable and SQL parameter prefix for a multi-reference property, qualifying with the table class name when the property is redefined on <paramref name="targetClass" />.
+        /// </summary>
+        /// <param name="tableClass">The superclass owning the many-to-many relationship.</param>
+        /// <param name="property">The multi-reference <see cref="IProperty" />.</param>
+        /// <param name="targetClass">The concrete <see cref="IClass" /> being persisted.</param>
+        /// <returns>The camelCase identifier prefix.</returns>
+        private static string QueryMultiReferenceVariablePrefix(IClass tableClass, IProperty property, IClass targetClass)
+        {
+            return property.TryQueryRedefinedByProperty(targetClass, out _) ? $"{tableClass.Name.LowerCaseFirstLetter()}{property.Name.CapitalizeFirstLetter()}" : property.Name.LowerCaseFirstLetter();
+        }
+
+        /// <summary>
+        /// Builds the C# property access expression on the DTO parameter, casting to the declaring interface when the property is redefined on <paramref name="targetClass" />.
+        /// </summary>
+        /// <param name="dtoName">The DTO variable name.</param>
+        /// <param name="property">The <see cref="IProperty" /> to access.</param>
+        /// <param name="targetClass">The concrete <see cref="IClass" /> being persisted.</param>
+        /// <returns>The C# property access expression.</returns>
+        private static string QueryDtoPropertyAccess(string dtoName, IProperty property, IClass targetClass)
+        {
+            var propertyName = property.Name.CapitalizeFirstLetter();
+
+            return property.TryQueryRedefinedByProperty(targetClass, out _) ? $"((I{property.QueryDeclaringClass().Name}){dtoName}).{propertyName}" : $"{dtoName}.{propertyName}";
         }
     }
 }

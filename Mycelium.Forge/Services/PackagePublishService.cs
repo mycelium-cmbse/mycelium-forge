@@ -33,6 +33,11 @@ namespace Mycelium.Forge.Services
     public class PackagePublishService : IPackagePublishService
     {
         /// <summary>
+        /// The advisory lock category serializing concurrent publishes to the same existing package.
+        /// </summary>
+        public const string PublishVersionLockCategory = "package-publish";
+
+        /// <summary>
         /// Accessors for package metadata properties that may be edited when publishing a new version.
         /// </summary>
         private static readonly MetadataAccessor[] EditableMetadataAccessors =
@@ -247,7 +252,7 @@ namespace Mycelium.Forge.Services
                 packageVersion.CheckSum = storedHash;
                 packageVersion.PublicationDate = DateTime.UtcNow;
 
-                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, initialPackage, token), token);
+                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, initialPackage, token), token);
 
                 if (!dbResult.IsError)
                 {
@@ -372,22 +377,20 @@ namespace Mycelium.Forge.Services
         /// <param name="package">The package being created or updated.</param>
         /// <param name="packageVersion">The package version to create.</param>
         /// <param name="isExistingPackage">A value indicating whether the package record already exists.</param>
-        /// <param name="selectedScope">The owning scope of the package.</param>
         /// <param name="initialPackage">
         /// The initial package snapshot captured before user edits, or <see langword="null" /> when
         /// creating a new package or when metadata edits are disallowed.
         /// </param>
         /// <param name="token">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
-        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage, CancellationToken token)
+        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IPackage initialPackage, CancellationToken token)
         {
-            var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
-
-            await this.databaseSource.AcquireAdvisoryLockAsync(transaction, PackageService.CoordinateLockCategory, coordinate, token);
             await this.databaseSource.DeferConstraintsAsync(transaction, token);
 
             if (isExistingPackage)
             {
+                await this.databaseSource.AcquireAdvisoryLockAsync(transaction, PublishVersionLockCategory, package.Id.ToString(), token);
+
                 var collisionResult = await this.CheckConcurrentVersionCollisionAsync(userContext, transaction, package, packageVersion, token);
 
                 if (collisionResult.IsError)
