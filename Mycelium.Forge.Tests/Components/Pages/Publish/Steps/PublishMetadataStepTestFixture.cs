@@ -64,7 +64,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 
             this.metadataViewModelMock = new Mock<IPublishMetadataViewModel>();
             this.metadataViewModelMock.SetupProperty(x => x.SelectedScope, this.organizationScope);
-            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([]);
+            this.metadataViewModelMock.SetupProperty(x => x.SelectedLicenses, []);
             this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([]);
             this.metadataViewModelMock.Setup(x => x.CuratedTags).Returns([]);
             this.metadataViewModelMock.Setup(x => x.AvailableLicenses).Returns([this.apacheLicense, this.mitLicense]);
@@ -138,7 +138,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(this.package.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
                 string[] expectedTags = ["tag-1", "tag2"];
                 ILicense[] expectedLicenses = [this.mitLicense, this.apacheLicense];
-                this.metadataViewModelMock.Verify(x => x.UpdateSelectedLicenses(It.Is<IEnumerable<ILicense>>(licenses => licenses.SequenceEqual(expectedLicenses))), Times.Once);
+                Assert.That(this.metadataViewModelMock.Object.SelectedLicenses, Is.EqualTo(expectedLicenses));
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));
                 this.metadataViewModelMock.Verify(x => x.UpdateSelectedTags(It.Is<IEnumerable<string>>(tags => tags.SequenceEqual(expectedTags))), Times.Once);
                 this.metadataViewModelMock.Verify(x => x.ToggleCuratedTag(curatedTag), Times.Once);
@@ -146,7 +146,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 
             // Case 3: Passing null license selection clears licenses
             step.OnLicensesChanged(null);
-            this.metadataViewModelMock.Verify(x => x.UpdateSelectedLicenses(It.Is<IEnumerable<ILicense>>(licenses => !licenses.Any())), Times.Once);
+            Assert.That(this.metadataViewModelMock.Object.SelectedLicenses, Is.Empty);
         }
 
         [Test]

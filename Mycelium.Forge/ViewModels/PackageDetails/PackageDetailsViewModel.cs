@@ -304,7 +304,10 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
 
             var owner = ownerTask.Result;
             var packageType = packageTypeTask.Result;
-            var tags = tagsTask.Result;
+            
+            var tags = tagsTask.Result
+                .OrderBy(tag => tag.Name, StringComparer.Ordinal)
+                .ToList();
 
             var versions = versionsTask.Result
                 .OrderByDescending(v => v.PublicationDate)

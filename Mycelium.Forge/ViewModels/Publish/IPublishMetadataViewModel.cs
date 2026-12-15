@@ -35,9 +35,9 @@ namespace Mycelium.Forge.ViewModels.Publish
         IReadOnlyList<ILicense> AvailableLicenses { get; }
 
         /// <summary>
-        /// Gets the selected applicable licenses for the package version being published.
+        /// Gets or sets the selected applicable licenses for the package version being published.
         /// </summary>
-        IReadOnlyList<ILicense> SelectedLicenses { get; }
+        IReadOnlyList<ILicense> SelectedLicenses { get; set; }
 
         /// <summary>
         /// Gets the collection of curated tags configured on the Forge.
@@ -84,12 +84,6 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// selection for new packages, additionally clearing <see cref="SelectedTags" /> for new packages.
         /// </summary>
         void ResetManifestDerivedMetadata();
-
-        /// <summary>
-        /// Replaces <see cref="SelectedLicenses" /> with the specified licenses.
-        /// </summary>
-        /// <param name="licenses">The licenses to select.</param>
-        void UpdateSelectedLicenses(IEnumerable<ILicense> licenses);
 
         /// <summary>
         /// Searches tag suggestions matching the specified query, returning curated matches first.

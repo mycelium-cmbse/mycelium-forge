@@ -24,11 +24,13 @@ namespace Mycelium.Forge.ViewModels.Publish
     using Mycelium.Forge.Extractors.Models.Kpar;
     using Mycelium.Forge.Services;
 
+    using ReactiveUI;
+
     /// <summary>
     /// Manages Step 2 package metadata state, scope selection, licenses, and scalable tag resolution for the package
     /// publishing wizard.
     /// </summary>
-    public class PublishMetadataViewModel : IPublishMetadataViewModel
+    public class PublishMetadataViewModel : DisposableViewModel, IPublishMetadataViewModel
     {
         /// <summary>
         /// The maximum number of tag suggestions fetched per search query.
@@ -107,6 +109,9 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.forgeContext = forgeContext;
             this.notificationService = notificationService;
             this.logger = logger;
+
+            this.Disposables.Add(this.WhenAnyValue(x => x.SelectedLicenses).Subscribe(_ => this.SyncApplicableLicenses()));
+            this.Disposables.Add(this.WhenAnyValue(x => x.SelectedTags).Subscribe(_ => this.SyncAppliedTags()));
         }
 
         /// <summary>
@@ -125,9 +130,13 @@ namespace Mycelium.Forge.ViewModels.Publish
         public IReadOnlyList<ILicense> AvailableLicenses { get; private set; } = [];
 
         /// <summary>
-        /// Gets the selected applicable licenses for the package version being published.
+        /// Gets or sets the selected applicable licenses for the package version being published.
         /// </summary>
-        public IReadOnlyList<ILicense> SelectedLicenses { get; private set; } = [];
+        public IReadOnlyList<ILicense> SelectedLicenses
+        {
+            get;
+            set => this.RaiseAndSetIfChanged(ref field, value);
+        } = [];
 
         /// <summary>
         /// Gets the collection of curated tags configured on the Forge.
@@ -137,7 +146,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <summary>
         /// Gets the selected tags applied to the package being published.
         /// </summary>
-        public IReadOnlyList<ITag> SelectedTags { get; private set; } = [];
+        public IReadOnlyList<ITag> SelectedTags
+        {
+            get;
+            private set => this.RaiseAndSetIfChanged(ref field, value);
+        } = [];
 
         /// <summary>
         /// Gets a value indicating whether loading existing package tags failed during initialization, in which case existing
@@ -162,12 +175,12 @@ namespace Mycelium.Forge.ViewModels.Publish
 
             await Task.WhenAll(licensesTask, curatedTagsTask, scopesTask);
 
-            this.ApplyCatalogOptions(licensesTask.Result, curatedTagsTask.Result);
+            this.ApplyCatalogOptions(licensesTask.Result, this.UnwrapCuratedTags(curatedTagsTask.Result));
 
             this.ScopeOptions = [.. scopesTask.Result.Where(this.CanPublishToScope)];
             this.SelectedScope = this.ScopeOptions.Count > 0 ? this.ScopeOptions[0] : null;
-            this.SetSelectedLicenses([]);
-            this.SetSelectedTags([]);
+            this.SelectedLicenses = [];
+            this.SelectedTags = [];
         }
 
         /// <summary>
@@ -193,22 +206,22 @@ namespace Mycelium.Forge.ViewModels.Publish
 
             await Task.WhenAll(licensesTask, curatedTagsTask, scopeTask, appliedTagsTask);
 
-            this.ApplyCatalogOptions(licensesTask.Result, curatedTagsTask.Result);
+            this.ApplyCatalogOptions(licensesTask.Result, this.UnwrapCuratedTags(curatedTagsTask.Result));
 
             this.ScopeOptions = [];
             this.SelectedScope = scopeTask.Result;
-            this.SetSelectedLicenses(this.ResolveExistingVersionLicenses());
+            this.SelectedLicenses = this.ResolveExistingVersionLicenses();
 
             if (appliedTagsTask.Result.IsError)
             {
                 this.HasAppliedTagsLoadFailed = true;
                 this.logger.LogError("Failed to load applied tags for package '{Package}': {Errors}", this.package.ShortName.SanitizeForLog(), appliedTagsTask.Result.Errors.ToJoinedDescriptions());
                 this.notificationService.AddNotification("Failed to load existing package tags. Existing tags will be preserved on publish.", "Tag Load Error", NotificationType.Error);
-                this.SetSelectedTags([]);
+                this.SelectedTags = [];
                 return;
             }
 
-            this.SetSelectedTags([.. appliedTagsTask.Result.Value.OrderBy(tag => tag.Name, StringComparer.Ordinal)]);
+            this.SelectedTags = [.. appliedTagsTask.Result.Value.OrderBy(tag => tag.Name, StringComparer.Ordinal)];
         }
 
         /// <summary>
@@ -232,21 +245,12 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// </summary>
         public void ResetManifestDerivedMetadata()
         {
-            this.SetSelectedLicenses(this.isExistingPackage ? this.ResolveExistingVersionLicenses() : []);
+            this.SelectedLicenses = this.isExistingPackage ? this.ResolveExistingVersionLicenses() : [];
 
             if (!this.isExistingPackage)
             {
-                this.SetSelectedTags([]);
+                this.SelectedTags = [];
             }
-        }
-
-        /// <summary>
-        /// Replaces <see cref="SelectedLicenses" /> with the specified licenses.
-        /// </summary>
-        /// <param name="licenses">The licenses to select.</param>
-        public void UpdateSelectedLicenses(IEnumerable<ILicense> licenses)
-        {
-            this.SetSelectedLicenses([.. licenses]);
         }
 
         /// <summary>
@@ -295,7 +299,7 @@ namespace Mycelium.Forge.ViewModels.Publish
         {
             var knownByName = this.SelectedTags.Concat(this.CuratedTags).DistinctBy(tag => tag.Name, StringComparer.Ordinal).ToDictionary(tag => tag.Name, StringComparer.Ordinal);
 
-            this.SetSelectedTags([.. normalizedTagNames.Select(name => knownByName.TryGetValue(name, out var existing) ? existing : new Tag { Id = Guid.Empty, Owner = this.forgeContext.ForgeId, Name = name })]);
+            this.SelectedTags = [.. normalizedTagNames.Select(name => knownByName.TryGetValue(name, out var existing) ? existing : new Tag { Id = Guid.Empty, Owner = this.forgeContext.ForgeId, Name = name })];
         }
 
         /// <summary>
@@ -316,11 +320,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         {
             if (this.IsTagSelected(tag))
             {
-                this.SetSelectedTags([.. this.SelectedTags.Where(selected => !string.Equals(selected.Name, tag.Name, StringComparison.Ordinal))]);
+                this.SelectedTags = [.. this.SelectedTags.Where(selected => !string.Equals(selected.Name, tag.Name, StringComparison.Ordinal))];
                 return;
             }
 
-            this.SetSelectedTags([.. this.SelectedTags, tag]);
+            this.SelectedTags = [.. this.SelectedTags, tag];
         }
 
         /// <summary>
@@ -368,7 +372,7 @@ namespace Mycelium.Forge.ViewModels.Publish
                 }
             }
 
-            this.SetSelectedTags([.. this.SelectedTags.Select(tag => tag.Id == Guid.Empty ? resolvedByName[tag.Name] : tag).DistinctBy(tag => tag.Id)]);
+            this.SelectedTags = [.. this.SelectedTags.Select(tag => tag.Id == Guid.Empty ? resolvedByName[tag.Name] : tag).DistinctBy(tag => tag.Id)];
 
             return Result.Success;
         }
@@ -407,12 +411,12 @@ namespace Mycelium.Forge.ViewModels.Publish
 
                 if (matched != null)
                 {
-                    this.SetSelectedLicenses([matched]);
+                    this.SelectedLicenses = [matched];
                     return;
                 }
             }
 
-            this.SetSelectedLicenses(this.isExistingPackage ? this.ResolveExistingVersionLicenses() : []);
+            this.SelectedLicenses = this.isExistingPackage ? this.ResolveExistingVersionLicenses() : [];
         }
 
         /// <summary>
@@ -447,39 +451,27 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// Populates <see cref="AvailableLicenses" /> and <see cref="CuratedTags" /> from the completed catalog queries.
         /// </summary>
         /// <param name="licenses">The loaded licenses.</param>
-        /// <param name="curatedTagsResult">The result of loading curated tags.</param>
-        private void ApplyCatalogOptions(IReadOnlyList<ILicense> licenses, ErrorOr<ImmutableList<ITag>> curatedTagsResult)
+        /// <param name="curatedTags">The loaded curated tags.</param>
+        private void ApplyCatalogOptions(IReadOnlyList<ILicense> licenses, IReadOnlyList<ITag> curatedTags)
         {
             this.AvailableLicenses = [.. licenses.OrderBy(x => x.SpdxIdentifier, StringComparer.OrdinalIgnoreCase)];
+            this.CuratedTags = [.. curatedTags.OrderBy(tag => tag.Name, StringComparer.Ordinal)];
+        }
 
+        /// <summary>
+        /// Unwraps the curated tags query result, logging a warning and returning an empty list on error.
+        /// </summary>
+        /// <param name="curatedTagsResult">The result of loading curated tags.</param>
+        /// <returns>The loaded curated tags or an empty list if loading failed.</returns>
+        private IReadOnlyList<ITag> UnwrapCuratedTags(ErrorOr<ImmutableList<ITag>> curatedTagsResult)
+        {
             if (curatedTagsResult.IsError)
             {
                 this.logger.LogWarning("Failed to load curated tags: {Errors}", curatedTagsResult.Errors.ToJoinedDescriptions());
-                this.CuratedTags = [];
-                return;
+                return [];
             }
 
-            this.CuratedTags = [.. curatedTagsResult.Value.OrderBy(tag => tag.Name, StringComparer.Ordinal)];
-        }
-
-        /// <summary>
-        /// Sets <see cref="SelectedLicenses" /> and synchronizes <see cref="IPackageVersion.ApplicableLicenses" />.
-        /// </summary>
-        /// <param name="licenses">The licenses to select.</param>
-        private void SetSelectedLicenses(IReadOnlyList<ILicense> licenses)
-        {
-            this.SelectedLicenses = licenses;
-            this.SyncApplicableLicenses();
-        }
-
-        /// <summary>
-        /// Sets <see cref="SelectedTags" /> and synchronizes <see cref="IPackage.AppliedTags" />.
-        /// </summary>
-        /// <param name="tags">The tags to select.</param>
-        private void SetSelectedTags(IReadOnlyList<ITag> tags)
-        {
-            this.SelectedTags = tags;
-            this.SyncAppliedTags();
+            return curatedTagsResult.Value;
         }
 
         /// <summary>
@@ -487,6 +479,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// </summary>
         private void SyncApplicableLicenses()
         {
+            if (this.packageVersion == null)
+            {
+                return;
+            }
+
             this.packageVersion.ApplicableLicenses = [.. this.SelectedLicenses.Select(license => license.Id)];
         }
 
@@ -495,7 +492,7 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// </summary>
         private void SyncAppliedTags()
         {
-            if (this.HasAppliedTagsLoadFailed)
+            if (this.package == null || this.HasAppliedTagsLoadFailed)
             {
                 return;
             }

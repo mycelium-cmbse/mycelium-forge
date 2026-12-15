@@ -70,7 +70,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Administration
 
             this.tagsManagerViewModelMock.Setup(x => x.Tags).Returns(this.tagsSourceList);
             this.tagsManagerViewModelMock.Setup(x => x.FilteredTags).Returns([]);
-            this.tagsManagerViewModelMock.Setup(x => x.IsInitialized).Returns(true);
+            this.tagsManagerViewModelMock.Setup(x => x.IsLoading).Returns(false);
             this.tagsManagerViewModelMock.Setup(x => x.CanManageTags).Returns(true);
             this.tagsManagerViewModelMock.Setup(x => x.InitializeViewModel()).Returns(Task.CompletedTask);
 
@@ -222,7 +222,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Administration
             navigationManager.NavigateTo("/packages");
             Assert.That(administrationPage.Instance.IsTagsTab, Is.True);
 
-            // Case 3: Switching back to Accounts tab navigates to /admin/accounts
+            // Case 3: Switching back to Accounts tab navigates to /admin/accounts and returning to Tags does not re-initialize
             await administrationPage.Find("#admin-tab-accounts").ClickAsync(new MouseEventArgs());
 
             using (Assert.EnterMultipleScope())
@@ -230,6 +230,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Administration
                 Assert.That(navigationManager.Uri, Does.EndWith(PageRoutes.Accounts));
                 Assert.That(administrationPage.Instance.IsTagsTab, Is.False);
             }
+
+            await administrationPage.Find("#admin-tab-tags").ClickAsync(new MouseEventArgs());
+            this.tagsManagerViewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
 
             // Case 4: Unauthorized user on Tags tab renders TagsManager with access denied empty state
             this.tagsManagerViewModelMock.Setup(x => x.CanManageTags).Returns(false);

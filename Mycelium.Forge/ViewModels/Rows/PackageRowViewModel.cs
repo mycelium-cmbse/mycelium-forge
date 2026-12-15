@@ -141,6 +141,7 @@ namespace Mycelium.Forge.ViewModels.Rows
                 var resolvedTagNames = tags
                     .Where(tag => package.AppliedTags != null && package.AppliedTags.Contains(tag.Id))
                     .Select(tag => tag.Name)
+                    .OrderBy(name => name, StringComparer.Ordinal)
                     .ToList();
 
                 var tagsText = resolvedTagNames.Count > 0 ? string.Join(" · ", resolvedTagNames) : string.Empty;

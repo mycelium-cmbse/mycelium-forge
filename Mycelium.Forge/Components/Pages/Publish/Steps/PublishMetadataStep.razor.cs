@@ -293,7 +293,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <param name="licenses">The updated collection of selected <see cref="ILicense" /> entities.</param>
         public void OnLicensesChanged(IEnumerable<ILicense> licenses)
         {
-            this.ViewModel.MetadataViewModel.UpdateSelectedLicenses(licenses ?? []);
+            this.ViewModel.MetadataViewModel.SelectedLicenses = [.. licenses ?? []];
         }
 
         /// <summary>

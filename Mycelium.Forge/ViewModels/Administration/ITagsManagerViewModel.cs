@@ -57,9 +57,9 @@ namespace Mycelium.Forge.ViewModels.Administration
         bool CanManageTags { get; }
 
         /// <summary>
-        /// Gets a value indicating whether the view model has completed initial loading.
+        /// Gets a value indicating whether the view model is currently loading data.
         /// </summary>
-        bool IsInitialized { get; }
+        bool IsLoading { get; }
 
         /// <summary>
         /// Determines whether the tag with the specified identifier is curated on the Forge.

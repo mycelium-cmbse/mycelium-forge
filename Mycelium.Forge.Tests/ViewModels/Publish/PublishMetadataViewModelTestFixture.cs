@@ -50,6 +50,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         private Package package;
         private PackageVersion packageVersion;
         private PublishMetadataViewModel viewModel;
+        private CancellationTokenSource? cancelAfterErrorTokenSource;
 
         [SetUp]
         public void SetUp()
@@ -96,6 +97,13 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.scopeServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.activeScope.Id))).ReturnsAsync(ImmutableList.Create<IScope>(this.activeScope));
 
             this.viewModel = new PublishMetadataViewModel(this.scopeServiceMock.Object, this.licenseServiceMock.Object, this.tagServiceMock.Object, this.forgeContextMock.Object, this.notificationServiceMock.Object, this.loggerMock.Object);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            this.cancelAfterErrorTokenSource?.Dispose();
+            this.viewModel.Dispose();
         }
 
         [Test]
@@ -255,7 +263,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         {
             // Case 1: New package clears selected licenses and tags
             await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
-            this.viewModel.UpdateSelectedLicenses([this.mitLicense]);
+            this.viewModel.SelectedLicenses = [this.mitLicense];
             this.viewModel.UpdateSelectedTags(["mbse"]);
 
             this.viewModel.ResetManifestDerivedMetadata();
@@ -273,7 +281,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.tagServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.curatedTagA.Id))).ReturnsAsync(ImmutableList.Create<ITag>(this.curatedTagA));
 
             await this.viewModel.InitializeExistingPackageAsync(this.userContext, this.package, this.packageVersion, [existingVersion]);
-            this.viewModel.UpdateSelectedLicenses([this.mitLicense]);
+            this.viewModel.SelectedLicenses = [this.mitLicense];
 
             this.viewModel.ResetManifestDerivedMetadata();
 
@@ -285,11 +293,11 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         }
 
         [Test]
-        public async Task VerifyUpdateSelectedLicenses()
+        public async Task VerifySelectedLicenses()
         {
             await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
 
-            this.viewModel.UpdateSelectedLicenses([this.mitLicense, this.apacheLicense]);
+            this.viewModel.SelectedLicenses = [this.mitLicense, this.apacheLicense];
 
             using (Assert.EnterMultipleScope())
             {
@@ -297,7 +305,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.packageVersion.ApplicableLicenses, Is.EqualTo((Guid[])[this.mitLicense.Id, this.apacheLicense.Id]));
             }
 
-            this.viewModel.UpdateSelectedLicenses([]);
+            this.viewModel.SelectedLicenses = [];
 
             using (Assert.EnterMultipleScope())
             {
@@ -312,9 +320,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
 
             // Case 1: Cancelled token returns empty without calling service
-            using var cancelledCts = new CancellationTokenSource();
-            await cancelledCts.CancelAsync();
-            var cancelledResult = await this.viewModel.SearchTagSuggestionsAsync("sys", cancelledCts.Token);
+            using var cancelledTokenSource = new CancellationTokenSource();
+            await cancelledTokenSource.CancelAsync();
+            var cancelledResult = await this.viewModel.SearchTagSuggestionsAsync("sys", cancelledTokenSource.Token);
 
             using (Assert.EnterMultipleScope())
             {
@@ -351,16 +359,17 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             }
 
             // Case 4: Cancellation after a search error returns empty without logging a warning
-            using var cancelAfterErrorCts = new CancellationTokenSource();
+            this.cancelAfterErrorTokenSource = new CancellationTokenSource();
+            var tokenSource = this.cancelAfterErrorTokenSource;
             this.loggerMock.Invocations.Clear();
 
-            this.tagServiceMock.Setup(x => x.SearchByNameAsync(this.userContext, "cancel", 20, cancelAfterErrorCts.Token)).Returns(async () =>
+            this.tagServiceMock.Setup(x => x.SearchByNameAsync(this.userContext, "cancel", 20, tokenSource.Token)).Returns(async () =>
             {
-                await cancelAfterErrorCts.CancelAsync();
+                await tokenSource.CancelAsync();
                 return (ErrorOr<ImmutableList<ITag>>)Error.Failure(description: "Search failed");
             });
 
-            var cancelledAfterError = await this.viewModel.SearchTagSuggestionsAsync("cancel", cancelAfterErrorCts.Token);
+            var cancelledAfterError = await this.viewModel.SearchTagSuggestionsAsync("cancel", tokenSource.Token);
 
             using (Assert.EnterMultipleScope())
             {
@@ -456,13 +465,20 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.viewModel.UpdateSelectedTags(["aerospace", "existing-tag", "brand-new"]);
 
             this.tagServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, CancellationToken.None, It.Is<string[]>(names => names.Length == 2 && names.Contains("existing-tag") && names.Contains("brand-new")))).ReturnsAsync(ImmutableList.Create<ITag>(existingPersistedTag));
-            this.tagServiceMock.Setup(x => x.CreateAsync(this.userContext, It.Is<IEnumerable<ITag>>(tags => tags.Count() == 1 && tags.First().Name == "brand-new" && tags.First().Id != Guid.Empty), CancellationToken.None)).ReturnsAsync(Result.Created);
+            List<ITag>? createdTags = null;
+            this.tagServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<IEnumerable<ITag>>(), CancellationToken.None))
+                .Callback<IUserContext, IEnumerable<ITag>, CancellationToken>((_, tags, _) => createdTags = tags.ToList())
+                .ReturnsAsync(Result.Created);
 
             var createSuccess = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(createSuccess.IsError, Is.False);
+                Assert.That(createdTags, Is.Not.Null);
+                Assert.That(createdTags, Has.Count.EqualTo(1));
+                Assert.That(createdTags![0].Name, Is.EqualTo("brand-new"));
+                Assert.That(createdTags[0].Id, Is.Not.EqualTo(Guid.Empty));
                 Assert.That(this.viewModel.SelectedTags, Has.Count.EqualTo(3));
                 Assert.That(this.viewModel.SelectedTags[0].Id, Is.EqualTo(this.curatedTagA.Id));
                 Assert.That(this.viewModel.SelectedTags[1].Id, Is.EqualTo(existingPersistedTag.Id));

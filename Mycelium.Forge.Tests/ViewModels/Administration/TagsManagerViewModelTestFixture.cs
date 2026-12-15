@@ -99,7 +99,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Administration
         [Test]
         public async Task VerifyInitializeViewModelAndFiltering()
         {
-            // Case 1: Unauthorized user cannot manage tags, marks initialized, and does not load tags
+            Assert.That(this.viewModel.IsLoading, Is.True);
+
+            // Case 1: Unauthorized user cannot manage tags, clears loading state, and does not load tags
             var regularContext = new UserContext { AccountId = Guid.NewGuid(), Username = "user", CurrentRoles = [RoleKind.Account] };
             this.userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(regularContext);
 
@@ -109,22 +111,21 @@ namespace Mycelium.Forge.Tests.ViewModels.Administration
 
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(unauthorizedViewModel.IsInitialized, Is.True);
+                    Assert.That(unauthorizedViewModel.IsLoading, Is.False);
                     Assert.That(unauthorizedViewModel.CanManageTags, Is.False);
                     Assert.That(unauthorizedViewModel.Tags.Count, Is.Zero);
                     this.tagServiceMock.Verify(x => x.ReadCuratedAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>()), Times.Never);
                 }
             }
 
-            // Case 2: Authorized admin loads tags, curated IDs, orders curated first then alphabetically, and skips repeat initialization
+            // Case 2: Authorized admin loads tags, curated IDs, and orders curated first then alphabetically
             this.userServiceMock.Invocations.Clear();
             this.userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(this.adminUserContext);
-            await this.viewModel.InitializeViewModel();
             await this.viewModel.InitializeViewModel();
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(this.viewModel.IsInitialized, Is.True);
+                Assert.That(this.viewModel.IsLoading, Is.False);
                 Assert.That(this.viewModel.CanManageTags, Is.True);
                 Assert.That(this.viewModel.Tags.Count, Is.EqualTo(2));
                 Assert.That(this.viewModel.CuratedCount, Is.EqualTo(1));
@@ -145,7 +146,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Administration
             this.viewModel.SearchQuery = "  SYSML  ";
             Assert.That(this.viewModel.FilteredTags.Select(t => t.Name), Is.EqualTo((string[])["sysml-v2"]));
 
-            // Case 4: ReadCuratedAsync failure falls back to empty curated set, stays uninitialized, notifies error via HandleErrors, and retries cleanly
+            // Case 4: ReadCuratedAsync failure clears both lists, clears loading state, and notifies "Failed to load tags."
             this.tagServiceMock.Setup(x => x.ReadCuratedAsync(this.adminUserContext, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Curated failed"));
 
             using (var curatedFailViewModel = new TagsManagerViewModel(this.databaseSourceMock.Object, this.tagServiceMock.Object, this.forgeServiceMock.Object, this.forgeContextMock.Object, this.userServiceMock.Object, this.notificationServiceMock.Object, this.loggerMock.Object))
@@ -154,25 +155,17 @@ namespace Mycelium.Forge.Tests.ViewModels.Administration
 
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(curatedFailViewModel.IsInitialized, Is.False);
+                    Assert.That(curatedFailViewModel.IsLoading, Is.False);
                     Assert.That(curatedFailViewModel.CuratedCount, Is.Zero);
                     Assert.That(curatedFailViewModel.IsCurated(this.curatedTag.Id), Is.False);
-                    Assert.That(curatedFailViewModel.Tags.Count, Is.EqualTo(2));
-                    this.notificationServiceMock.Verify(x => x.AddNotification("Curated failed", "Error", NotificationType.Error), Times.Once);
-                }
-
-                this.tagServiceMock.Setup(x => x.ReadCuratedAsync(this.adminUserContext, It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<ITag>(this.curatedTag));
-                await curatedFailViewModel.InitializeViewModel();
-
-                using (Assert.EnterMultipleScope())
-                {
-                    Assert.That(curatedFailViewModel.IsInitialized, Is.True);
-                    Assert.That(curatedFailViewModel.CuratedCount, Is.EqualTo(1));
-                    Assert.That(curatedFailViewModel.IsCurated(this.curatedTag.Id), Is.True);
+                    Assert.That(curatedFailViewModel.Tags.Count, Is.Zero);
+                    Assert.That(curatedFailViewModel.FilteredTags, Is.Empty);
+                    this.notificationServiceMock.Verify(x => x.AddNotification("Failed to load tags.", "Error", NotificationType.Error), Times.Once);
                 }
             }
 
-            // Case 5: ReadAsync failure clears tags, stays uninitialized, notifies error via HandleErrors, and retries cleanly
+            // Case 5: ReadAsync failure clears both lists, clears loading state, and notifies "Failed to load tags."
+            this.notificationServiceMock.Invocations.Clear();
             this.tagServiceMock.Setup(x => x.ReadCuratedAsync(this.adminUserContext, It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<ITag>(this.curatedTag));
             this.tagServiceMock.Setup(x => x.ReadAsync(this.adminUserContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(Error.Failure(description: "Tags read failed"));
 
@@ -182,40 +175,29 @@ namespace Mycelium.Forge.Tests.ViewModels.Administration
 
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(tagsFailViewModel.IsInitialized, Is.False);
+                    Assert.That(tagsFailViewModel.IsLoading, Is.False);
                     Assert.That(tagsFailViewModel.Tags.Count, Is.Zero);
-                    this.notificationServiceMock.Verify(x => x.AddNotification("Tags read failed", "Error", NotificationType.Error), Times.Once);
-                }
-
-                this.tagServiceMock.Setup(x => x.ReadAsync(this.adminUserContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<ITag>(this.communityTag, this.curatedTag));
-                await tagsFailViewModel.InitializeViewModel();
-
-                using (Assert.EnterMultipleScope())
-                {
-                    Assert.That(tagsFailViewModel.IsInitialized, Is.True);
-                    Assert.That(tagsFailViewModel.Tags.Count, Is.EqualTo(2));
+                    Assert.That(tagsFailViewModel.CuratedCount, Is.Zero);
+                    Assert.That(tagsFailViewModel.FilteredTags, Is.Empty);
+                    this.notificationServiceMock.Verify(x => x.AddNotification("Failed to load tags.", "Error", NotificationType.Error), Times.Once);
                 }
             }
 
-            // Case 6: Concurrent InitializeViewModel calls coalesce onto a single load
-            var gate = new TaskCompletionSource<ErrorOr<ImmutableList<ITag>>>();
-            var concurrentTagService = new Mock<ITagService>();
-            concurrentTagService.Setup(x => x.ReadCuratedAsync(this.adminUserContext, It.IsAny<CancellationToken>())).Returns(gate.Task);
-            concurrentTagService.Setup(x => x.ReadAsync(this.adminUserContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<ITag>(this.communityTag, this.curatedTag));
+            // Case 6: Unexpected exception clears loading state, clears both lists, and notifies "Failed to load tags."
+            this.notificationServiceMock.Invocations.Clear();
+            this.tagServiceMock.Setup(x => x.ReadAsync(this.adminUserContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ThrowsAsync(new InvalidOperationException("Database unavailable"));
 
-            using (var concurrentViewModel = new TagsManagerViewModel(this.databaseSourceMock.Object, concurrentTagService.Object, this.forgeServiceMock.Object, this.forgeContextMock.Object, this.userServiceMock.Object, this.notificationServiceMock.Object, this.loggerMock.Object))
+            using (var exceptionViewModel = new TagsManagerViewModel(this.databaseSourceMock.Object, this.tagServiceMock.Object, this.forgeServiceMock.Object, this.forgeContextMock.Object, this.userServiceMock.Object, this.notificationServiceMock.Object, this.loggerMock.Object))
             {
-                var firstCall = concurrentViewModel.InitializeViewModel();
-                var secondCall = concurrentViewModel.InitializeViewModel();
-                gate.SetResult(ImmutableList.Create<ITag>(this.curatedTag));
-                await Task.WhenAll(firstCall, secondCall);
+                await exceptionViewModel.InitializeViewModel();
 
                 using (Assert.EnterMultipleScope())
                 {
-                    Assert.That(concurrentViewModel.IsInitialized, Is.True);
-                    Assert.That(concurrentViewModel.Tags.Count, Is.EqualTo(2));
-                    concurrentTagService.Verify(x => x.ReadCuratedAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>()), Times.Once);
-                    concurrentTagService.Verify(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>()), Times.Once);
+                    Assert.That(exceptionViewModel.IsLoading, Is.False);
+                    Assert.That(exceptionViewModel.Tags.Count, Is.Zero);
+                    Assert.That(exceptionViewModel.CuratedCount, Is.Zero);
+                    Assert.That(exceptionViewModel.FilteredTags, Is.Empty);
+                    this.notificationServiceMock.Verify(x => x.AddNotification("Failed to load tags.", "Error", NotificationType.Error), Times.Once);
                 }
             }
         }

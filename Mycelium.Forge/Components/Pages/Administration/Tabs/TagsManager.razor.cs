@@ -56,22 +56,13 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
         public ITagsManagerViewModel ViewModel { get; set; }
 
         /// <summary>
-        /// Gets or sets the CSS class applied to the outer card.
+        /// Subscribes to filtered tag list, busy state, and loading state changes when the component initializes.
         /// </summary>
-        [Parameter]
-        public string Class { get; set; }
-
-        /// <summary>
-        /// Subscribes to filtered tag list and busy state changes and initializes the view model when the component initializes.
-        /// </summary>
-        /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
-        protected override async Task OnInitializedAsync()
+        protected override void OnInitialized()
         {
-            await base.OnInitializedAsync();
+            base.OnInitialized();
 
-            this.Disposables.Add(this.ViewModel.WhenAnyValue(x => x.FilteredTags, x => x.IsBusy).SubscribeAsync(_ => this.InvokeAsync(this.StateHasChanged)));
-
-            await this.ViewModel.InitializeViewModel();
+            this.Disposables.Add(this.ViewModel.WhenAnyValue(x => x.FilteredTags, x => x.IsBusy, x => x.IsLoading).SubscribeAsync(_ => this.InvokeAsync(this.StateHasChanged)));
         }
 
         /// <summary>

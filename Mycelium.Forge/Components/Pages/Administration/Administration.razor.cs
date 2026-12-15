@@ -31,6 +31,11 @@ namespace Mycelium.Forge.Components.Pages.Administration
         private bool isAccountsInitialized;
 
         /// <summary>
+        /// Tracks whether the tags view model has been initialized.
+        /// </summary>
+        private bool isTagsInitialized;
+
+        /// <summary>
         /// Gets the available status filter options.
         /// </summary>
         public static IReadOnlyList<string> StatusFilterOptions { get; } =
@@ -179,13 +184,14 @@ namespace Mycelium.Forge.Components.Pages.Administration
         }
 
         /// <summary>
-        /// Subscribes to location changes and initializes the active administration tab.
+        /// Subscribes to location changes and initializes the active administration tab asynchronously.
         /// </summary>
-        protected override void OnInitialized()
+        /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
+        protected override async Task OnInitializedAsync()
         {
-            base.OnInitialized();
+            await base.OnInitializedAsync();
             this.NavigationManager.LocationChanged += this.OnLocationChanged;
-            this.SyncActiveTab();
+            await this.SyncActiveTabAsync();
         }
 
         /// <summary>
@@ -209,9 +215,9 @@ namespace Mycelium.Forge.Components.Pages.Administration
         /// <param name="args">The location changed event arguments.</param>
         private void OnLocationChanged(object sender, LocationChangedEventArgs args)
         {
-            this.InvokeAsync(() =>
+            this.InvokeAsync(async () =>
             {
-                if (this.SyncActiveTab())
+                if (await this.SyncActiveTabAsync())
                 {
                     this.StateHasChanged();
                 }
@@ -219,10 +225,10 @@ namespace Mycelium.Forge.Components.Pages.Administration
         }
 
         /// <summary>
-        /// Updates <see cref="IsTagsTab" /> from the current URI and lazily initializes the accounts view model when needed.
+        /// Updates <see cref="IsTagsTab" /> from the current URI and lazily initializes the active tab view model when needed.
         /// </summary>
         /// <returns><see langword="true" /> if the current route matched an administration tab; otherwise, <see langword="false" />.</returns>
-        private bool SyncActiveTab()
+        private async Task<bool> SyncActiveTabAsync()
         {
             var relativePath = this.GetNormalizedRelativePath();
             var isTagsRoute = string.Equals(relativePath, PageRoutes.AdminTags, StringComparison.OrdinalIgnoreCase);
@@ -239,6 +245,11 @@ namespace Mycelium.Forge.Components.Pages.Administration
             {
                 this.ViewModel.InitializeViewModel(this.SearchQuery, this.SelectedStatusFilter, this.SelectedVerificationFilter);
                 this.isAccountsInitialized = true;
+            }
+            else if (this.IsTagsTab && !this.isTagsInitialized)
+            {
+                this.isTagsInitialized = true;
+                await this.TagsManagerViewModel.InitializeViewModel();
             }
 
             return true;

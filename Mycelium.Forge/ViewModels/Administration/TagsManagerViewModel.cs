@@ -30,6 +30,11 @@ namespace Mycelium.Forge.ViewModels.Administration
     public class TagsManagerViewModel : DisposableViewModel, ITagsManagerViewModel
     {
         /// <summary>
+        /// The advisory lock category serializing concurrent curated-tag updates on the same Forge instance.
+        /// </summary>
+        public const string ForgeCuratedTagsLockCategory = "forge-curated-tags";
+
+        /// <summary>
         /// The (injected) <see cref="IDatabaseSource" /> database connection and transaction provider.
         /// </summary>
         private readonly IDatabaseSource databaseSource;
@@ -68,11 +73,6 @@ namespace Mycelium.Forge.ViewModels.Administration
         /// The backing set of curated tag identifiers.
         /// </summary>
         private HashSet<Guid> curatedTagIds = [];
-
-        /// <summary>
-        /// The in-flight initialization shared by concurrent <see cref="InitializeViewModel" /> callers.
-        /// </summary>
-        private Task initializeTask;
 
         /// <summary>
         /// The authenticated user context resolved on initialization.
@@ -160,13 +160,13 @@ namespace Mycelium.Forge.ViewModels.Administration
         public bool CanManageTags { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether the view model has completed initial loading.
+        /// Gets a value indicating whether the view model is currently loading data.
         /// </summary>
-        public bool IsInitialized
+        public bool IsLoading
         {
             get;
             private set => this.RaiseAndSetIfChanged(ref field, value);
-        }
+        } = true;
 
         /// <summary>
         /// Determines whether the tag with the specified identifier is curated on the Forge.
@@ -184,23 +184,48 @@ namespace Mycelium.Forge.ViewModels.Administration
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
         public async Task InitializeViewModel()
         {
-            if (this.IsInitialized)
-            {
-                return;
-            }
-
-            this.initializeTask ??= this.LoadAsync();
+            this.IsLoading = true;
 
             try
             {
-                await this.initializeTask;
+                this.userContext = await this.userService.GetUserContext();
+                this.CanManageTags = PermissionGuard.HasAllPermissions(this.userContext, PermissionKind.ConfigurePlatformDefaults, PermissionKind.ViewInstallationMetrics);
+
+                if (!this.CanManageTags)
+                {
+                    return;
+                }
+
+                var curatedTagsTask = this.tagService.ReadCuratedAsync(this.userContext);
+                var tagsTask = this.tagService.ReadAsync(this.userContext, CancellationToken.None);
+
+                await Task.WhenAll(curatedTagsTask, tagsTask);
+
+                var errors = curatedTagsTask.Result.CollectErrors(tagsTask.Result);
+
+                if (errors.Count > 0)
+                {
+                    this.logger.LogError("Failed to load tags. Errors: {Errors}", errors.ToJoinedDescriptions());
+                    this.HandleLoadFailure();
+                    return;
+                }
+
+                this.curatedTagIds = [.. curatedTagsTask.Result.Value.Select(tag => tag.Id)];
+
+                this.Tags.Edit(innerList =>
+                {
+                    innerList.Clear();
+                    innerList.AddRange(tagsTask.Result.Value.OfType<Tag>());
+                });
+            }
+            catch (Exception exception)
+            {
+                this.logger.LogError(exception, "Failed to load tags.");
+                this.HandleLoadFailure();
             }
             finally
             {
-                if (!this.IsInitialized)
-                {
-                    this.initializeTask = null;
-                }
+                this.IsLoading = false;
             }
         }
 
@@ -339,59 +364,12 @@ namespace Mycelium.Forge.ViewModels.Administration
 
                     this.curatedTagIds.Remove(tag.Id);
 
-                    this.Tags.Edit(innerList => innerList.Remove(innerList.Single(item => item.Id == tag.Id)));
+                    this.Tags.Edit(innerList => innerList.RemoveById(tag.Id));
 
                     this.notificationService.AddNotification($"Tag '{tag.Name}' deleted.", "Tag Deleted", NotificationType.Success);
                     return Result.Success;
                 },
                 "Failed to delete tag.");
-        }
-
-        /// <summary>
-        /// Loads the user context, tags and curated tag assignments, latching <see cref="IsInitialized" /> only when loading
-        /// succeeded or the user cannot manage tags.
-        /// </summary>
-        /// <returns>A <see cref="Task" /> representing the asynchronous load.</returns>
-        private async Task LoadAsync()
-        {
-            this.userContext = await this.userService.GetUserContext();
-            this.CanManageTags = PermissionGuard.HasAllPermissions(this.userContext, PermissionKind.ConfigurePlatformDefaults, PermissionKind.ViewInstallationMetrics);
-
-            if (!this.CanManageTags)
-            {
-                this.IsInitialized = true;
-                return;
-            }
-
-            var curatedTagsTask = this.tagService.ReadCuratedAsync(this.userContext);
-            var tagsTask = this.tagService.ReadAsync(this.userContext, CancellationToken.None);
-
-            await Task.WhenAll(curatedTagsTask, tagsTask);
-
-            if (curatedTagsTask.Result.IsError)
-            {
-                this.HandleErrors("Failed to load curated tags.", curatedTagsTask.Result.Errors);
-                this.curatedTagIds = [];
-            }
-            else
-            {
-                this.curatedTagIds = [.. curatedTagsTask.Result.Value.Select(tag => tag.Id)];
-            }
-
-            if (tagsTask.Result.IsError)
-            {
-                this.HandleErrors("Failed to load tags.", tagsTask.Result.Errors);
-                this.Tags.Clear();
-                return;
-            }
-
-            this.Tags.Edit(innerList =>
-            {
-                innerList.Clear();
-                innerList.AddRange(tagsTask.Result.Value.OfType<Tag>());
-            });
-
-            this.IsInitialized = !curatedTagsTask.Result.IsError;
         }
 
         /// <summary>
@@ -451,6 +429,8 @@ namespace Mycelium.Forge.ViewModels.Administration
         /// <returns>An <see cref="ErrorOr{TValue}" /> containing the updated curated tag identifier list or errors.</returns>
         private async Task<ErrorOr<List<Guid>>> UpdateForgeCuratedTagsAsync(NpgsqlTransaction transaction, Action<Forge> mutate)
         {
+            await this.databaseSource.AcquireAdvisoryLockAsync(transaction, ForgeCuratedTagsLockCategory, this.forgeContext.ForgeId.ToString(), CancellationToken.None);
+
             var forgeReadResult = await this.forgeService.ReadAsync(this.userContext, transaction, CancellationToken.None, [this.forgeContext.ForgeId]);
 
             if (forgeReadResult.IsError || forgeReadResult.Value.Count == 0)
@@ -495,6 +475,17 @@ namespace Mycelium.Forge.ViewModels.Administration
                     .OrderByDescending(tag => this.IsCurated(tag.Id))
                     .ThenBy(tag => tag.Name, StringComparer.Ordinal)
             ];
+        }
+
+        /// <summary>
+        /// Clears loaded tag state and notifies the user that loading tags failed.
+        /// </summary>
+        private void HandleLoadFailure()
+        {
+            this.notificationService.AddNotification("Failed to load tags.", "Error", NotificationType.Error);
+            this.curatedTagIds = [];
+            this.Tags.Clear();
+            this.RefreshFilteredTags();
         }
 
         /// <summary>
