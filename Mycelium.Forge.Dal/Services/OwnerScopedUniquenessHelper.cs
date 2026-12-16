@@ -130,7 +130,7 @@ namespace Mycelium.Forge.Dal.Services
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether no persisted conflict exists.</returns>
         private static async Task<ErrorOr<Success>> VerifyNotPersistedAsync<T, TValue>(IDatabaseSource databaseSource, IDao<T> dao, NpgsqlTransaction transaction, OwnerScopedUniquenessRule<T, TValue> rule, string classKind, PendingCheck check, HashSet<Guid> updatedIds, CancellationToken token) where T : class, IThing
         {
-            var filter = BuildConflictFilter(rule, check);
+            var filter = BuildConflictFilter(rule, classKind, check);
 
             try
             {
@@ -156,13 +156,14 @@ namespace Mycelium.Forge.Dal.Services
         /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
         /// <typeparam name="TValue">The type of the property value being filtered.</typeparam>
         /// <param name="rule">The <see cref="OwnerScopedUniquenessRule{T, TValue}" /> defining SQL table and column metadata.</param>
+        /// <param name="classKind">The discriminator class kind name of <typeparamref name="T" />.</param>
         /// <param name="check">The pending uniqueness check specifying owner, value, and optional exclusion identifier.</param>
         /// <returns>The configured <see cref="SqlFilter" />.</returns>
-        private static SqlFilter BuildConflictFilter<T, TValue>(OwnerScopedUniquenessRule<T, TValue> rule, PendingCheck check) where T : class, IThing
+        private static SqlFilter BuildConflictFilter<T, TValue>(OwnerScopedUniquenessRule<T, TValue> rule, string classKind, PendingCheck check) where T : class, IThing
         {
             var jsonKey = rule.PropertyName.ToLowerCaseFirst();
             var filter = new SqlFilter();
-            filter.Where($"{rule.SqlTableName}.{rule.OwnerColumn} = @ownerId AND thing.data->>'{jsonKey}' = @value");
+            filter.Where($"thing.class_kind = '{classKind}' AND {rule.SqlTableName}.{rule.OwnerColumn} = @ownerId AND thing.data->>'{jsonKey}' = @value");
             filter.AddParameter("@ownerId", NpgsqlDbType.Uuid, check.OwnerId);
             filter.AddParameter("@value", NpgsqlDbType.Text, check.Value);
 
