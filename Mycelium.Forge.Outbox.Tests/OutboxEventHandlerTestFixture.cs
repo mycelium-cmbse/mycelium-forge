@@ -43,7 +43,7 @@ namespace Mycelium.Forge.Outbox.Tests
             Assert.That(this.handler.EventType, Is.EqualTo(AccountProfileChanged.EventType));
 
             var aggregateId = Guid.NewGuid();
-            var expectedEvent = new AccountProfileChanged(aggregateId, "alex@example.com", "Alex", "Rivera");
+            var expectedEvent = new AccountProfileChanged(aggregateId, "Alex", "Rivera");
             var validPayload = JsonSerializer.Serialize(expectedEvent);
             var validMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = aggregateId, EventType = AccountProfileChanged.EventType, Payload = validPayload };
 
@@ -71,7 +71,7 @@ namespace Mycelium.Forge.Outbox.Tests
 
             // Case 3: Null JSON or empty AggregateId returns permanent Validation error
             var nullMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = aggregateId, EventType = AccountProfileChanged.EventType, Payload = "null" };
-            var emptyAggregatePayload = JsonSerializer.Serialize(new AccountProfileChanged(Guid.Empty, "alex@example.com", "Alex", "Rivera"));
+            var emptyAggregatePayload = JsonSerializer.Serialize(new AccountProfileChanged(Guid.Empty, "Alex", "Rivera"));
             var emptyAggregateMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = aggregateId, EventType = AccountProfileChanged.EventType, Payload = emptyAggregatePayload };
 
             var nullResult = await this.handler.HandleAsync(nullMessage, CancellationToken.None);

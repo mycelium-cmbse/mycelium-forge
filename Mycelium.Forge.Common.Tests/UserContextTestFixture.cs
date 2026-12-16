@@ -43,5 +43,21 @@ namespace Mycelium.Forge.Common.Tests
                 Assert.That(anonymousContext.IsAuthenticated, Is.False);
             }
         }
+
+        [Test]
+        public void VerifyCreateSystem()
+        {
+            var systemContext = UserContext.CreateSystem();
+            RoleKind[] expectedRoles = [RoleKind.InstallationAdministrator];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(systemContext.AccountId, Is.EqualTo(Guid.Empty));
+                Assert.That(systemContext.Username, Is.EqualTo("system"));
+                Assert.That(systemContext.CurrentRoles, Is.EqualTo(expectedRoles));
+                Assert.That(systemContext.IsAuthenticated, Is.True);
+                Assert.That(systemContext.HasPermission(PermissionKind.ManageOrganizations), Is.True);
+            }
+        }
     }
 }

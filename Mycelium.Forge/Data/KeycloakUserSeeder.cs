@@ -83,7 +83,7 @@ namespace Mycelium.Forge.Data
         {
             try
             {
-                var systemUserContext = SeedData.GenerateSystemUserContext();
+                var systemUserContext = UserContext.CreateSystem();
                 var accountResult = await this.accountService.ReadByShortNameAsync(systemUserContext, cancellationToken, [this.bootstrapAdminOptions.ShortName]);
 
                 if (accountResult.IsError)

@@ -1,0 +1,54 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: mycelium-cmbse-forge
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: mycelium-forge
+
+resources:
+  - forge.yaml
+  - imagestream.yaml
+  - forge-postgres.yaml
+  - keycloak.yaml
+  - keycloak-postgres.yaml
+  - garage.yaml
+  - nginx.yaml
+  - route.yaml
+  - network-policies.yaml
+
+images:
+  - name: docker.io/library/postgres
+    newTag: "18.6"
+  - name: docker.io/dxflrs/garage
+    newTag: v2.3.0
+  - name: docker.io/nginxinc/nginx-unprivileged
+    newTag: 1.30-alpine
+
+configMapGenerator:
+  - name: forge-settings
+    literals:
+      - PUBLIC_HOST=mycelium-forge.apps.ocp4.innershift.sodigital.io
+      - POD_NETWORK_CIDR=10.128.0.0/14
+  - name: forge-nginx
+    files:
+      - nginx.conf
+  - name: forge-postgres-init
+    files:
+      - 00-create-roles.sh=forge-postgres-init.sh
+  - name: garage
+    files:
+      - garage.toml
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: forge-settings
+      fieldPath: data.PUBLIC_HOST
+    targets:
+      - select:
+          kind: Route
+          name: forge
+        fieldPaths:
+          - spec.host

@@ -23,11 +23,6 @@ namespace Mycelium.Forge.Services
     public class UserContextResolver : IUserContextResolver
     {
         /// <summary>
-        /// The claim type carrying the subject identifier of the user.
-        /// </summary>
-        private const string SubjectClaimType = "sub";
-
-        /// <summary>
         /// The anonymous fallback role list.
         /// </summary>
         private static readonly IReadOnlyList<RoleKind> AnonymousRoles = [RoleKind.Anonymous];
@@ -70,7 +65,7 @@ namespace Mycelium.Forge.Services
                 return (null, AnonymousRoles);
             }
 
-            var primarySubject = principal.FindFirstValue(SubjectClaimType);
+            var primarySubject = principal.FindFirstValue(AuthenticationConstants.SubjectClaimType);
             var subject = !string.IsNullOrWhiteSpace(primarySubject) ? primarySubject : principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (!Guid.TryParse(subject, out var userId))

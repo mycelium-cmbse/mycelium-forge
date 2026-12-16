@@ -1,0 +1,156 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+  annotations:
+    image.openshift.io/triggers: '[{"from": {"kind": "ImageStreamTag", "name": "keycloak:latest"}, "fieldPath": "spec.template.spec.containers[?(@.name==\"keycloak\")].image"}]'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # The project's 4-CPU limit quota leaves no room for a second Keycloak pod during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: keycloak
+          image: ghcr.io/mycelium-cmbse/mycelium-forge-keycloak:latest
+          imagePullPolicy: Always
+          args:
+            - start
+            - --import-realm
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          env:
+            - name: PUBLIC_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: forge-settings
+                  key: PUBLIC_HOST
+            - name: KC_HOSTNAME
+              value: https://$(PUBLIC_HOST)/auth
+            # Lets Forge and the seeder use the pod-network address for tokens and the Admin REST API.
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            - name: KC_HTTP_RELATIVE_PATH
+              value: /auth
+            - name: KC_HTTP_MANAGEMENT_RELATIVE_PATH
+              value: /
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_PROXY_TRUSTED_ADDRESSES
+              valueFrom:
+                configMapKeyRef:
+                  name: forge-settings
+                  key: POD_NETWORK_CIDR
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: keycloak-postgres
+            - name: KC_DB_URL_PORT
+              value: "5432"
+            - name: KC_DB_URL_DATABASE
+              value: keycloak
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-postgres
+                  key: username
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-postgres
+                  key: password
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: admin
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: admin-password
+            - name: FORGE_BASE_URL
+              value: https://$(PUBLIC_HOST)
+            - name: FORGE_DEV_REDIRECT_URI
+              value: https://$(PUBLIC_HOST)/*
+            - name: FORGE_DEV_WEB_ORIGIN
+              value: https://$(PUBLIC_HOST)
+            - name: FORGE_KEYCLOAK_SSL_REQUIRED
+              value: external
+            - name: FORGE_KEYCLOAK_VERIFY_EMAIL
+              value: "false"
+            - name: FORGE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: client-secret
+            - name: FORGE_SPI_BASE_URL
+              value: http://forge:8080
+            - name: FORGE_SPI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: spi-api-key
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              cpu: "1"
+              memory: 1536Mi
+          # Keycloak re-augments itself at start-up into /opt/keycloak, so its root filesystem stays writable.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+spec:
+  selector:
+    app.kubernetes.io/name: keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -50,5 +50,11 @@ namespace Mycelium.Forge.Common
         /// traffic remains encrypted via reverse-proxy TLS termination and forwarded proto headers.
         /// </remarks>
         public bool RequireHttpsMetadata { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether self-service email change via Keycloak <c>UPDATE_EMAIL</c> is enabled
+        /// in Account Settings. Defaults to <see langword="false" />.
+        /// </summary>
+        public bool AllowEmailChange { get; set; }
     }
 }

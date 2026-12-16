@@ -422,7 +422,7 @@ namespace Mycelium.Forge.Orm.Tests.Outbox
 
             // Typed IOutboxEvent overload serializes EventType, AggregateId, and JSON payload
             var typedAggregateId = Guid.NewGuid();
-            var typedEvent = new AccountProfileChanged(typedAggregateId, "typed@example.com", "Alex", "Rivera");
+            var typedEvent = new AccountProfileChanged(typedAggregateId, "Alex", "Rivera");
 
             await this.Insert(transaction => this.outboxDao.EnqueueAsync(transaction, typedEvent, CancellationToken.None));
 
@@ -436,7 +436,7 @@ namespace Mycelium.Forge.Orm.Tests.Outbox
             {
                 Assert.That(hasTypedRow, Is.True);
                 Assert.That(typedReader.GetString(0), Is.EqualTo(AccountProfileChanged.EventType));
-                Assert.That(typedReader.GetString(1), Does.Contain("typed@example.com"));
+                Assert.That(typedReader.GetString(1), Does.Contain("Alex"));
             }
 
             await typedReader.CloseAsync();

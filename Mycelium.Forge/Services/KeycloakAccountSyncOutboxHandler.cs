@@ -44,7 +44,7 @@ namespace Mycelium.Forge.Services
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether synchronization succeeded.</returns>
         protected override Task<ErrorOr<Success>> HandleAsync(AccountProfileChanged outboxEvent, CancellationToken token)
         {
-            return this.keycloakAdminClient.UpdateUserAsync(outboxEvent.AccountId, outboxEvent.Email, outboxEvent.FirstName, outboxEvent.LastName, token);
+            return this.keycloakAdminClient.UpdateUserAsync(outboxEvent.AccountId, outboxEvent.FirstName, outboxEvent.LastName, token);
         }
     }
 }

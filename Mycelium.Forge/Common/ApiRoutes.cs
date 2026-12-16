@@ -25,6 +25,11 @@ namespace Mycelium.Forge.Common
         public const string ScopeShortNameExists = "/api/v1/internal/scopes/shortnames/{shortName}/exists";
 
         /// <summary>
+        /// The route template for synchronizing an account email update from the identity provider.
+        /// </summary>
+        public const string InternalAccountEmail = "/api/v1/internal/accounts/{accountId:guid}/email";
+
+        /// <summary>
         /// The base route group path for package-oriented API endpoints.
         /// </summary>
         public const string Packages = "/api/v1/packages";

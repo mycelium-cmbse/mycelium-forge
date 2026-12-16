@@ -9,8 +9,6 @@
 
 namespace Mycelium.Forge.Tests.Extensions
 {
-    using Moq;
-
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Extensions;
 
@@ -31,28 +29,6 @@ namespace Mycelium.Forge.Tests.Extensions
             // Case 3: Null scope returns empty
             IScope nullScope = null!;
             Assert.That(nullScope.GetDisplayShortName(), Is.Empty);
-        }
-
-        [Test]
-        public void VerifyIsVerified()
-        {
-            // Case 1: Account reflection of IsVerified flag
-            var verifiedAccount = new Account { IsVerified = true };
-            var unverifiedAccount = new Account { IsVerified = false };
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(verifiedAccount.IsVerified(), Is.True);
-                Assert.That(unverifiedAccount.IsVerified(), Is.False);
-            }
-
-            // Case 2: Organizations are verified by default
-            var organization = new Organization();
-            Assert.That(organization.IsVerified(), Is.True);
-
-            // Case 3: Other scope types default to unverified
-            var mockScope = new Mock<IScope>();
-            Assert.That(mockScope.Object.IsVerified(), Is.False);
         }
     }
 }

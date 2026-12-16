@@ -1,0 +1,33 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: forge
+  labels:
+    app.kubernetes.io/name: forge
+spec:
+  tags:
+    - name: latest
+      from:
+        kind: DockerImage
+        name: ghcr.io/mycelium-cmbse/mycelium-forge:latest
+      importPolicy:
+        scheduled: true
+      referencePolicy:
+        type: Source
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+spec:
+  tags:
+    - name: latest
+      from:
+        kind: DockerImage
+        name: ghcr.io/mycelium-cmbse/mycelium-forge-keycloak:latest
+      importPolicy:
+        scheduled: true
+      referencePolicy:
+        type: Source

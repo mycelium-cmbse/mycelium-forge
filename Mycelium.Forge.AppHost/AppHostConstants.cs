@@ -43,6 +43,11 @@ namespace Mycelium.Forge.AppHost
         public const string Garage = "garage";
 
         /// <summary>
+        /// The service identifier for the local Mailpit SMTP test server.
+        /// </summary>
+        public const string Mailpit = "mailpit";
+
+        /// <summary>
         /// The service identifier for the database migrator one-shot project.
         /// </summary>
         public const string Migrator = "migrator";

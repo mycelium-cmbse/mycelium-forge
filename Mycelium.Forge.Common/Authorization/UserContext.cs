@@ -69,5 +69,19 @@ namespace Mycelium.Forge.Common
                 CurrentRoles = [RoleKind.Anonymous]
             };
         }
+
+        /// <summary>
+        /// Creates a system user context with installation administrator permissions.
+        /// </summary>
+        /// <returns>A system <see cref="IUserContext" /> with the <see cref="RoleKind.InstallationAdministrator" /> role.</returns>
+        public static IUserContext CreateSystem()
+        {
+            return new UserContext
+            {
+                AccountId = Guid.Empty,
+                Username = "system",
+                CurrentRoles = [RoleKind.InstallationAdministrator]
+            };
+        }
     }
 }

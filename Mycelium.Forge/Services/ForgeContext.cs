@@ -88,12 +88,7 @@ namespace Mycelium.Forge.Services
                 return true;
             }
 
-            var superUser = new UserContext
-            {
-                AccountId = Guid.Empty,
-                Username = "system",
-                CurrentRoles = [RoleKind.InstallationAdministrator]
-            };
+            var superUser = UserContext.CreateSystem();
 
             try
             {

@@ -42,6 +42,42 @@ namespace Mycelium.Forge.Tests.Extensions
         }
 
         [Test]
+        public async Task VerifyOnRedirectToIdentityProvider()
+        {
+            var scheme = new AuthenticationScheme(OpenIdConnectDefaults.AuthenticationScheme, null, typeof(OpenIdConnectHandler));
+            var oidcOptions = new OpenIdConnectOptions();
+
+            // Case 1: Forwards kc_action when set to a non-whitespace string
+            var setProperties = new AuthenticationProperties();
+            setProperties.SetParameter(AuthenticationConstants.KeycloakActionParameter, AuthenticationConstants.UpdateEmailAction);
+            var setContext = new RedirectContext(new DefaultHttpContext(), scheme, oidcOptions, setProperties) { ProtocolMessage = new OpenIdConnectMessage() };
+
+            await AuthenticationServiceCollectionExtensions.OnRedirectToIdentityProvider(setContext);
+            Assert.That(setContext.ProtocolMessage.GetParameter(AuthenticationConstants.KeycloakActionParameter), Is.EqualTo(AuthenticationConstants.UpdateEmailAction));
+
+            // Case 2: Does not set kc_action when missing
+            var missingContext = new RedirectContext(new DefaultHttpContext(), scheme, oidcOptions, new AuthenticationProperties()) { ProtocolMessage = new OpenIdConnectMessage() };
+
+            await AuthenticationServiceCollectionExtensions.OnRedirectToIdentityProvider(missingContext);
+            Assert.That(missingContext.ProtocolMessage.GetParameter(AuthenticationConstants.KeycloakActionParameter), Is.Null);
+
+            // Case 3: Does not set kc_action when whitespace
+            var whitespaceProperties = new AuthenticationProperties();
+            whitespaceProperties.SetParameter(AuthenticationConstants.KeycloakActionParameter, "   ");
+            var whitespaceContext = new RedirectContext(new DefaultHttpContext(), scheme, oidcOptions, whitespaceProperties) { ProtocolMessage = new OpenIdConnectMessage() };
+
+            await AuthenticationServiceCollectionExtensions.OnRedirectToIdentityProvider(whitespaceContext);
+            Assert.That(whitespaceContext.ProtocolMessage.GetParameter(AuthenticationConstants.KeycloakActionParameter), Is.Null);
+
+            // Case 4: Does not set kc_action when parameter value is not a string
+            var nonStringProperties = new AuthenticationProperties { Parameters = { { AuthenticationConstants.KeycloakActionParameter, 123 } } };
+            var nonStringContext = new RedirectContext(new DefaultHttpContext(), scheme, oidcOptions, nonStringProperties) { ProtocolMessage = new OpenIdConnectMessage() };
+
+            await AuthenticationServiceCollectionExtensions.OnRedirectToIdentityProvider(nonStringContext);
+            Assert.That(nonStringContext.ProtocolMessage.GetParameter(AuthenticationConstants.KeycloakActionParameter), Is.Null);
+        }
+
+        [Test]
         public async Task VerifyOnTokenValidated()
         {
             var services = new ServiceCollection();

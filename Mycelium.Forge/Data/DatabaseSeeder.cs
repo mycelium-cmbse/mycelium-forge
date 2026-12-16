@@ -180,7 +180,7 @@ namespace Mycelium.Forge.Data
         {
             try
             {
-                var systemUserContext = SeedData.GenerateSystemUserContext();
+                var systemUserContext = UserContext.CreateSystem();
 
                 if (!await this.RunInTransactionAsync(transaction => this.SeedBaselineInTransactionAsync(systemUserContext, transaction, cancellationToken), cancellationToken))
                 {

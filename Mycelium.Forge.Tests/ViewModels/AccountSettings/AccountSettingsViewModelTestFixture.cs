@@ -19,6 +19,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountSettings
     using ErrorOr;
 
     using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
 
     using Moq;
 
@@ -111,7 +112,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountSettings
             this.accountServiceMock.Setup(x => x.ReadAsync(this.authenticatedContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IAccount>(this.profileWithAddress));
             this.organizationServiceMock.Setup(x => x.ReadByAccountMembershipAsync(this.authenticatedContext, userId, It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<IOrganization>());
 
-            this.viewModel = new AccountSettingsViewModel(this.loggerMock.Object, this.userServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.pendingRequestsManagerViewModelMock.Object, this.addressesManagerViewModelMock.Object, this.forgeContextMock.Object, this.notificationServiceMock.Object);
+            this.viewModel = new AccountSettingsViewModel(this.loggerMock.Object, this.userServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.pendingRequestsManagerViewModelMock.Object, this.addressesManagerViewModelMock.Object, this.forgeContextMock.Object, this.notificationServiceMock.Object, Options.Create(new AuthenticationOptions { AllowEmailChange = true }));
         }
 
         [TearDown]
@@ -183,6 +184,18 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountSettings
         public void VerifyDeleteAccount()
         {
             Assert.That(async () => await this.viewModel.DeleteAccount(), Throws.Nothing);
+        }
+
+        [Test]
+        public void VerifyIsEmailChangeEnabled()
+        {
+            using var disabledViewModel = new AccountSettingsViewModel(this.loggerMock.Object, this.userServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.pendingRequestsManagerViewModelMock.Object, this.addressesManagerViewModelMock.Object, this.forgeContextMock.Object, this.notificationServiceMock.Object, Options.Create(new AuthenticationOptions { AllowEmailChange = false }));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.IsEmailChangeEnabled, Is.True);
+                Assert.That(disabledViewModel.IsEmailChangeEnabled, Is.False);
+            }
         }
 
         [Test]
