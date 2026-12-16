@@ -9,62 +9,48 @@
 
 namespace Mycelium.Forge.Generator.Extensions
 {
-    using System.Text;
+    using System.Text.RegularExpressions;
 
     /// <summary>
     /// Extension methods for the <see cref="string" /> type.
     /// </summary>
-    public static class StringExtensions
+    public static partial class StringExtensions
     {
-        /// <summary>
-        /// Normalizes all line endings in the specified text to CRLF (<c>\r\n</c>).
-        /// </summary>
         /// <param name="text">The input text to normalize.</param>
-        /// <returns>The text with normalized line endings.</returns>
-        public static string NormalizeLineEndings(this string text)
+        extension(string text)
         {
-            if (string.IsNullOrEmpty(text))
+            /// <summary>
+            /// Normalizes all line endings in the specified text to CRLF (<c>\r\n</c>).
+            /// </summary>
+            /// <returns>The text with normalized line endings.</returns>
+            public string NormalizeLineEndings()
             {
-                return string.Empty;
-            }
-
-            var normalized = text.Replace("\r\n", "\n").Replace("\r", "\n");
-            return normalized.Replace("\n", "\r\n");
-        }
-
-        /// <summary>
-        /// Converts the specified text to snake_case (lower-case words separated by underscores).
-        /// </summary>
-        /// <param name="text">The input text to convert.</param>
-        /// <returns>The snake_case text, or an empty string if the input is null or empty.</returns>
-        public static string ToSnakeCase(this string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return string.Empty;
-            }
-
-            var builder = new StringBuilder(text.Length + 4);
-
-            for (var index = 0; index < text.Length; index++)
-            {
-                var current = text[index];
-
-                if (char.IsUpper(current) && index > 0)
+                if (string.IsNullOrEmpty(text))
                 {
-                    var previous = text[index - 1];
-                    var startsNewWord = char.IsLower(previous) || char.IsDigit(previous) || (char.IsUpper(previous) && index + 1 < text.Length && char.IsLower(text[index + 1]));
-
-                    if (startsNewWord)
-                    {
-                        builder.Append('_');
-                    }
+                    return string.Empty;
                 }
 
-                builder.Append(char.ToLowerInvariant(current));
+                var normalized = text.Replace("\r\n", "\n").Replace("\r", "\n");
+                return normalized.Replace("\n", "\r\n");
             }
 
-            return builder.ToString();
+            /// <summary>
+            /// Converts the specified text to snake_case (lower-case words separated by underscores).
+            /// </summary>
+            /// <returns>The snake_case text, or an empty string if the input is null or empty.</returns>
+            public string ToSnakeCase()
+            {
+                return string.IsNullOrEmpty(text)
+                    ? string.Empty
+                    : SnakeCaseBoundaryPattern().Replace(text, "_").ToLowerInvariant();
+            }
         }
+
+        /// <summary>
+        /// Matches word boundaries in PascalCase, camelCase, and acronym identifiers where an underscore should be inserted.
+        /// </summary>
+        /// <returns>The compiled <see cref="Regex" /> matching snake_case word boundaries.</returns>
+        [GeneratedRegex(@"(?<!^)(?:(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))", RegexOptions.CultureInvariant)]
+        private static partial Regex SnakeCaseBoundaryPattern();
     }
 }

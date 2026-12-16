@@ -430,15 +430,15 @@ CREATE INDEX idx_api_key_expires_at ON forge.thing ((data ->> 'expiresAt')) WHER
 CREATE INDEX idx_api_key_last_used_at ON forge.thing ((data ->> 'lastUsedAt')) WHERE class_kind = 'APIKey';
 CREATE INDEX idx_api_key_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'APIKey';
 CREATE INDEX idx_country_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'Country';
-CREATE INDEX idx_license_spdx_identifier ON forge.thing ((data ->> 'spdxIdentifier')) WHERE class_kind = 'License';
-CREATE INDEX idx_namespace_name ON forge.thing ((data ->> 'name')) WHERE class_kind IN ('Account', 'Forge', 'License', 'Organization', 'Package');
-CREATE INDEX idx_namespace_short_name ON forge.thing ((data ->> 'shortName')) WHERE class_kind IN ('Account', 'Forge', 'Organization', 'Package');
+CREATE UNIQUE INDEX uq_license_spdx_identifier ON forge.thing ((data ->> 'spdxIdentifier')) WHERE class_kind = 'License';
+CREATE UNIQUE INDEX uq_namespace_name ON forge.thing ((data ->> 'name')) WHERE class_kind IN ('Account', 'Forge', 'License', 'Organization', 'Package');
+CREATE UNIQUE INDEX uq_namespace_short_name ON forge.thing ((data ->> 'shortName')) WHERE class_kind IN ('Account', 'Forge', 'Organization', 'Package');
 CREATE INDEX idx_package_description ON forge.thing ((data ->> 'description')) WHERE class_kind = 'Package';
-CREATE INDEX idx_package_type_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'PackageType';
+CREATE UNIQUE INDEX uq_package_type_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'PackageType';
 CREATE INDEX idx_scope_email ON forge.thing ((data ->> 'email')) WHERE class_kind IN ('Account', 'Organization');
 CREATE INDEX idx_scope_origin ON forge.thing ((data ->> 'origin')) WHERE class_kind IN ('Account', 'Organization');
 CREATE INDEX idx_scope_status ON forge.thing ((data ->> 'status')) WHERE class_kind IN ('Account', 'Organization');
-CREATE INDEX idx_tag_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'Tag';
+CREATE UNIQUE INDEX uq_tag_name ON forge.thing ((data ->> 'name')) WHERE class_kind = 'Tag';
 
 -- Timestamp Trigger Functions for Thing Table
 CREATE OR REPLACE FUNCTION forge.thing_timestamps_insert()

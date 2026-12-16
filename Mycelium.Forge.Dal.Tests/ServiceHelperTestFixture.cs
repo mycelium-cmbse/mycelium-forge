@@ -10,6 +10,7 @@
 namespace Mycelium.Forge.Dal.Tests
 {
     using System.Diagnostics.CodeAnalysis;
+    using System.Globalization;
 
     using Microsoft.Extensions.Logging;
 
@@ -114,6 +115,46 @@ namespace Mycelium.Forge.Dal.Tests
                     It.IsAny<Exception>(),
                     It.IsAny<Func<It.IsAnyType, Exception, string>>()),
                 Times.Once);
+        }
+
+        [Test]
+        public void VerifyConvertToJsonString()
+        {
+            var dateTime = new DateTime(2026, 12, 16, 8, 15, 30, DateTimeKind.Utc);
+            var dateTimeOffset = new DateTimeOffset(2026, 12, 16, 10, 15, 30, TimeSpan.FromHours(2));
+            var dateOnly = new DateOnly(2026, 12, 16);
+            var guid = Guid.NewGuid();
+            var previousCulture = CultureInfo.CurrentCulture;
+
+            string invariantDoubleResult;
+            string invariantDecimalResult;
+
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+                invariantDoubleResult = ServiceHelper.ConvertToJsonString(1.5d);
+                invariantDecimalResult = ServiceHelper.ConvertToJsonString(2.75m);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ServiceHelper.ConvertToJsonString<string>(null), Is.Null);
+                Assert.That(ServiceHelper.ConvertToJsonString("api-key"), Is.EqualTo("api-key"));
+                Assert.That(ServiceHelper.ConvertToJsonString(true), Is.EqualTo("true"));
+                Assert.That(ServiceHelper.ConvertToJsonString(false), Is.EqualTo("false"));
+                Assert.That(ServiceHelper.ConvertToJsonString(InvitationStatusKind.PENDING), Is.EqualTo("PENDING"));
+                Assert.That(ServiceHelper.ConvertToJsonString(dateTime), Is.EqualTo(dateTime.ToString("O", CultureInfo.InvariantCulture)));
+                Assert.That(ServiceHelper.ConvertToJsonString(dateTimeOffset), Is.EqualTo(dateTimeOffset.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)));
+                Assert.That(ServiceHelper.ConvertToJsonString(dateOnly), Is.EqualTo("2026-12-16"));
+                Assert.That(ServiceHelper.ConvertToJsonString(42), Is.EqualTo("42"));
+                Assert.That(invariantDoubleResult, Is.EqualTo("1.5"));
+                Assert.That(invariantDecimalResult, Is.EqualTo("2.75"));
+                Assert.That(ServiceHelper.ConvertToJsonString(guid), Is.EqualTo(guid.ToString("D", CultureInfo.InvariantCulture)));
+            }
         }
     }
 }

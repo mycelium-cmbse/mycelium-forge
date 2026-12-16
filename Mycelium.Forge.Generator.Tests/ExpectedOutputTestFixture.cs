@@ -218,7 +218,10 @@ namespace Mycelium.Forge.Generator.Tests
             Assert.That(generated.NormalizeLineEndings(), Is.EqualTo(expected.NormalizeLineEndings()));
         }
 
+        [TestCase("APIKey")]
         [TestCase("Package")]
+        [TestCase("PackageVersion")]
+        [TestCase("License")]
         public async Task Verify_that_the_expected_service_is_generated(string className)
         {
             var generator = new UmlCoreServiceGenerator();
