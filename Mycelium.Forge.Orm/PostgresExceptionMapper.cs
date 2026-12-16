@@ -50,12 +50,12 @@ namespace Mycelium.Forge.Orm
         /// <param name="constraintName">The PostgreSQL constraint or unique index name, if reported.</param>
         /// <returns>
         /// A metadata dictionary containing <see cref="ConstraintNameMetadataKey" /> when <paramref name="constraintName" /> is
-        /// provided; otherwise, <see langword="null" />.
+        /// provided; otherwise, an empty dictionary.
         /// </returns>
         private static Dictionary<string, object> BuildConstraintMetadata(string constraintName)
         {
             return string.IsNullOrWhiteSpace(constraintName)
-                ? null
+                ? []
                 : new Dictionary<string, object>
                 {
                     { ConstraintNameMetadataKey, constraintName }

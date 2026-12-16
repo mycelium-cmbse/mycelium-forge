@@ -485,7 +485,7 @@ namespace Mycelium.Forge.Generator.Extensions
         /// </summary>
         /// <param name="class">The target <see cref="IClass" />.</param>
         /// <returns>The matching composite <see cref="IProperty" /> instances.</returns>
-        private static IReadOnlyList<IProperty> QuerySingleOwnerComposites(IClass @class)
+        private static List<IProperty> QuerySingleOwnerComposites(IClass @class)
         {
             var hierarchy = new[] { @class }.Concat(@class.QueryAllGeneralClassifiers().OfType<IClass>());
 
@@ -497,7 +497,7 @@ namespace Mycelium.Forge.Generator.Extensions
         /// </summary>
         /// <param name="class">The subject <see cref="IClass" />.</param>
         /// <returns>The deduplicated candidate <see cref="IProperty" /> instances.</returns>
-        private static IReadOnlyList<IProperty> QueryOwnerScopedCandidateProperties(IClass @class)
+        private static List<IProperty> QueryOwnerScopedCandidateProperties(IClass @class)
         {
             return @class.QueryDtoClassProperties().Where(property => !property.IsDerived && !property.IsDerivedUnion && property.QueryIsDataType() && !property.QueryIsEnumerable() && !property.TryQueryRedefinedByProperty(@class, out _)).DistinctBy(property => property.Name).ToList();
         }
@@ -513,7 +513,7 @@ namespace Mycelium.Forge.Generator.Extensions
         /// Thrown when an owner-scoped <c>isUnique</c> OCL invariant on the composite owner hierarchy is malformed or
         /// references an unresolved or ineligible property.
         /// </exception>
-        private static IEnumerable<OwnerScopedUniquenessRule> QueryRulesForComposite(IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties, string sqlTableName)
+        private static IEnumerable<OwnerScopedUniquenessRule> QueryRulesForComposite(IProperty compositeProperty, List<IProperty> candidateProperties, string sqlTableName)
         {
             var parentClass = compositeProperty.QueryDeclaringClass();
             var parentConstraints = parentClass.OwnedRule.Concat(parentClass.QueryAllGeneralClassifiers().OfType<IClass>().SelectMany(superClass => superClass.OwnedRule));
@@ -533,7 +533,7 @@ namespace Mycelium.Forge.Generator.Extensions
         /// <exception cref="InvalidOperationException">
         /// Thrown when <paramref name="invariant" /> is malformed or matches <paramref name="compositeProperty" /> but references an unresolved or ineligible property.
         /// </exception>
-        private static OwnerScopedUniquenessRule TryMatchOwnerScopedRule(string invariant, IClass parentClass, IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties, string sqlTableName)
+        private static OwnerScopedUniquenessRule TryMatchOwnerScopedRule(string invariant, IClass parentClass, IProperty compositeProperty, List<IProperty> candidateProperties, string sqlTableName)
         {
             var match = OwnerScopedUniquenessInvariantPattern().Match(invariant);
 

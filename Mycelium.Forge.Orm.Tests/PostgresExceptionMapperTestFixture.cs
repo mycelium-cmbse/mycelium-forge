@@ -43,7 +43,7 @@ namespace Mycelium.Forge.Orm.Tests
                 Assert.That(conflictWithoutConstraintError.Type, Is.EqualTo(ErrorType.Conflict));
                 Assert.That(conflictWithoutConstraintError.Code, Is.EqualTo("Tag.Conflict"));
                 Assert.That(conflictWithoutConstraintError.Description, Is.EqualTo("The Tag conflicts with an existing record."));
-                Assert.That(conflictWithoutConstraintError.Metadata, Is.Null);
+                Assert.That(conflictWithoutConstraintError.Metadata, Is.Empty);
             }
 
             var uniqueViolationWithWhitespaceConstraint = new PostgresException("duplicate key value violates unique constraint", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "   ");
@@ -54,7 +54,7 @@ namespace Mycelium.Forge.Orm.Tests
                 Assert.That(conflictWithWhitespaceConstraintError.Type, Is.EqualTo(ErrorType.Conflict));
                 Assert.That(conflictWithWhitespaceConstraintError.Code, Is.EqualTo("Tag.Conflict"));
                 Assert.That(conflictWithWhitespaceConstraintError.Description, Is.EqualTo("The Tag conflicts with an existing record."));
-                Assert.That(conflictWithWhitespaceConstraintError.Metadata, Is.Null);
+                Assert.That(conflictWithWhitespaceConstraintError.Metadata, Is.Empty);
             }
 
             var foreignKeyViolation = new PostgresException("insert or update on table violates foreign key constraint", "ERROR", "ERROR", PostgresErrorCodes.ForeignKeyViolation);
