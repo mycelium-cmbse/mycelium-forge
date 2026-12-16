@@ -198,29 +198,27 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
-            var indexableValueProperties = @class.OwnedAttribute
-                .Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable())
-                .OrderBy(x => x.Name, StringComparer.Ordinal)
-                .ToList();
+            var uniqueProperties = @class.QueryUniquelyIndexedProperties().ToHashSet();
+
+            var indexableValueProperties = @class.OwnedAttribute.Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable()).Union(uniqueProperties).OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
 
             if (indexableValueProperties.Count == 0)
             {
                 return;
             }
 
-            var uniqueProperties = @class.QueryUniquelyIndexedProperties().ToHashSet();
             var stringBuilder = new StringBuilder();
 
             foreach (var property in indexableValueProperties)
             {
-                var whereClause = QueryIndexWhereClause(@class, property);
+                var isUnique = uniqueProperties.Contains(property);
+                var whereClause = QueryIndexWhereClause(@class, property, isUnique);
 
                 if (string.IsNullOrEmpty(whereClause))
                 {
                     continue;
                 }
 
-                var isUnique = uniqueProperties.Contains(property);
                 var statementPrefix = isUnique ? "CREATE UNIQUE INDEX uq" : "CREATE INDEX idx";
                 stringBuilder.AppendLine($"{statementPrefix}_{@class.QuerySqlTableName()}_{property.QuerySqlAttributeName()} ON forge.thing ((data ->> '{property.Name.LowerCaseFirstLetter()}')){whereClause};");
             }
@@ -233,16 +231,16 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
         /// <summary>
         /// Queries the SQL WHERE clause for an index on <paramref name="property" /> of an <see cref="IClass" /> based on its
-        /// concrete classes that do not redefine the property.
+        /// concrete classes that do not redefine the property and, for non-unique indexes, are not covered by a subclass unique
+        /// index.
         /// </summary>
         /// <param name="class">The subject <see cref="IClass" />.</param>
         /// <param name="property">The indexable <see cref="IProperty" />.</param>
+        /// <param name="isUnique">A value indicating whether the index being generated is unique.</param>
         /// <returns>The SQL WHERE clause string, or empty if no concrete classes apply.</returns>
-        private static string QueryIndexWhereClause(IClass @class, IProperty property)
+        private static string QueryIndexWhereClause(IClass @class, IProperty property, bool isUnique)
         {
-            var concreteClasses = @class.QueryConcreteSubclasses()
-                .Where(subclass => !property.TryQueryRedefinedByProperty(subclass, out _))
-                .ToList();
+            var concreteClasses = @class.QueryConcreteSubclasses().Where(subclass => !property.TryQueryRedefinedByProperty(subclass, out _) && (isUnique || !HasUniqueIndexOverride(@class, subclass, property))).ToList();
 
             if (!@class.IsAbstract)
             {
@@ -256,6 +254,21 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 1 => $" WHERE class_kind = '{concreteClasses[0].Name}'",
                 _ => $" WHERE class_kind IN ('{string.Join("', '", concreteClasses.Select(x => x.Name))}')"
             };
+        }
+
+        /// <summary>
+        /// Determines whether <paramref name="subclass" /> or any intermediate superclass deriving from
+        /// <paramref name="baseClass" /> declares a unique index on <paramref name="property" />.
+        /// </summary>
+        /// <param name="baseClass">The ancestor <see cref="IClass" /> whose non-unique index is being partitioned.</param>
+        /// <param name="subclass">The concrete descendant <see cref="IClass" /> to evaluate.</param>
+        /// <param name="property">The indexable <see cref="IProperty" />.</param>
+        /// <returns><see langword="true" /> if <paramref name="subclass" /> is covered by a more specific unique index; otherwise, <see langword="false" />.</returns>
+        private static bool HasUniqueIndexOverride(IClass baseClass, IClass subclass, IProperty property)
+        {
+            var candidates = subclass.QueryAllGeneralClassifiers().OfType<IClass>().Where(candidate => candidate != baseClass && candidate.QueryDerivesFrom(baseClass.Name)).Append(subclass).Distinct();
+
+            return candidates.Any(candidate => candidate.QueryUniquelyIndexedProperties().Contains(property));
         }
 
         /// <summary>

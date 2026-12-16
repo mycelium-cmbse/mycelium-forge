@@ -12,6 +12,8 @@ namespace Mycelium.Forge.Generator.Extensions
     using System.Net;
     using System.Text.RegularExpressions;
 
+    using Mycelium.Forge.Generator.Models;
+
     using uml4net.Classification;
     using uml4net.CommonStructure;
     using uml4net.Extensions;
@@ -24,56 +26,19 @@ namespace Mycelium.Forge.Generator.Extensions
     public static partial class ClassExtensions
     {
         /// <summary>
-        /// The OCL operation that, together with <see cref="IsUniqueOperation" />, marks an invariant as stating uniqueness across every instance
+        /// The OCL operation that, together with <see cref="IsUniqueOperation" />, marks an invariant as stating uniqueness across
+        /// every instance
         /// of a class.
         /// </summary>
         private const string AllInstancesOperation = "allInstances()";
 
         /// <summary>
-        /// The OCL operation that, together with <see cref="AllInstancesOperation" />, marks an invariant as stating uniqueness across every
+        /// The OCL operation that, together with <see cref="AllInstancesOperation" />, marks an invariant as stating uniqueness
+        /// across every
         /// instance of a class.
         /// </summary>
         private const string IsUniqueOperation = "isUnique";
 
-        /// <summary>
-        /// Matches one uniqueness invariant in either recognized form: the explicit iterator
-        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(v | v.&lt;property&gt;)</c> or the implicit iterator
-        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(&lt;property&gt;)</c>.
-        /// </summary>
-        /// <returns>The compiled <see cref="Regex" /> matching the invariant pattern.</returns>
-        [GeneratedRegex(@"^inv\s+\w+\s*:\s*(?<class>\w+)\.allInstances\(\)\s*->\s*isUnique\(\s*(?:(?<variable>\w+)\s*\|\s*\k<variable>\.)?(?<property>\w+)\s*\)$", RegexOptions.CultureInvariant)]
-        private static partial Regex UniquenessInvariantPattern();
-
-        /// <summary>
-        /// Matches the position at which each invariant of an OCL body starts, so that a body holding several invariants is read one invariant
-        /// at a time.
-        /// </summary>
-        /// <returns>The compiled zero-width <see cref="Regex" />.</returns>
-        [GeneratedRegex(@"(?=\binv\s+\w+\s*:)", RegexOptions.CultureInvariant)]
-        private static partial Regex InvariantStartPattern();
-
-        /// <summary>
-        /// Queries the invariants of a constraint that state uniqueness across every instance of a class: those containing both
-        /// <c>allInstances()</c> and <c>isUnique</c>.
-        /// </summary>
-        /// <param name="constraint">The constraint whose opaque-expression bodies are read.</param>
-        /// <returns>The normalized single-line text of each uniqueness invariant.</returns>
-        private static IEnumerable<string> QueryUniquenessInvariants(IConstraint constraint)
-        {
-            return constraint.Specification.OfType<IOpaqueExpression>().SelectMany(expression => expression.Body).SelectMany(QueryInvariants).Where(invariant => invariant.Contains(AllInstancesOperation, StringComparison.Ordinal) && invariant.Contains(IsUniqueOperation, StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// Splits an OCL body into its invariants, each normalized onto a single line without comment lines.
-        /// </summary>
-        /// <param name="body">The raw OCL body text.</param>
-        /// <returns>The normalized invariant strings extracted from <paramref name="body" />.</returns>
-        private static IEnumerable<string> QueryInvariants(string body)
-        {
-            var statementLines = WebUtility.HtmlDecode(body).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal));
-
-            return InvariantStartPattern().Split(string.Join(" ", statementLines)).Select(invariant => invariant.Trim()).Where(invariant => invariant.Length > 0);
-        }
         /// <param name="class">The subject <see cref="IClass" /> for which the query is executed.</param>
         extension(IClass @class)
         {
@@ -385,15 +350,15 @@ namespace Mycelium.Forge.Generator.Extensions
             }
 
             /// <summary>
-            /// Queries the indexable owned data-type properties of the class that have a matching OCL
-            /// <c>&lt;Class&gt;.allInstances()-&gt;isUnique(...)</c> uniqueness invariant.
+            /// Queries the indexable owned and inherited non-redefined data-type properties of the class that have a matching
+            /// OCL <c>&lt;Class&gt;.allInstances()-&gt;isUnique(...)</c> uniqueness invariant.
             /// </summary>
             /// <returns>The uniquely indexed <see cref="IProperty" /> instances declared by the class.</returns>
             public IReadOnlyList<IProperty> QueryUniquelyIndexedProperties()
             {
                 ArgumentNullException.ThrowIfNull(@class);
 
-                var indexableProperties = @class.OwnedAttribute.Where(x => !x.IsDerived && !x.IsDerivedUnion && x.QueryIsDataType() && x.QueryIsIndexable()).ToList();
+                var indexableProperties = @class.QueryIndexableProperties().ToList();
 
                 List<IProperty> uniqueProperties = [];
 
@@ -406,7 +371,7 @@ namespace Mycelium.Forge.Generator.Extensions
                         continue;
                     }
 
-                    var matchedProperty = indexableProperties.FirstOrDefault(candidate => string.Equals(candidate.Name, match.Groups["property"].Value, StringComparison.Ordinal));
+                    var matchedProperty = indexableProperties.FirstOrDefault(candidate => string.Equals(candidate.Name, match.Groups["property"].Value, StringComparison.OrdinalIgnoreCase));
 
                     if (matchedProperty != null)
                     {
@@ -416,6 +381,153 @@ namespace Mycelium.Forge.Generator.Extensions
 
                 return uniqueProperties.Distinct().ToArray();
             }
+
+            /// <summary>
+            /// Queries the parent-scoped uniqueness rules targeting this class, derived from OCL
+            /// <c>self.&lt;collection&gt;-&gt;isUnique(...)</c> invariants declared on composite owner classes or their superclasses.
+            /// </summary>
+            /// <returns>The ordered, deduplicated <see cref="OwnerScopedUniquenessRule" /> instances applicable to this class.</returns>
+            public IReadOnlyList<OwnerScopedUniquenessRule> QueryOwnerScopedUniquenessRules()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                var compositeProperties = QuerySingleOwnerComposites(@class);
+
+                if (compositeProperties.Count == 0)
+                {
+                    return [];
+                }
+
+                var candidateProperties = QueryOwnerScopedCandidateProperties(@class);
+
+                return compositeProperties.SelectMany(compositeProperty => QueryRulesForComposite(compositeProperty, candidateProperties)).DistinctBy(rule => (rule.OwnerProperty.Name, rule.UniqueProperty.Name)).OrderBy(rule => rule.OwnerProperty.Name, StringComparer.Ordinal).ThenBy(rule => rule.UniqueProperty.Name, StringComparer.Ordinal).ToList();
+            }
+        }
+
+        /// <summary>
+        /// Matches one uniqueness invariant in either recognized form: the explicit iterator
+        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(v | v.&lt;property&gt;)</c> or the implicit iterator
+        /// <c>inv &lt;name&gt;: &lt;Class&gt;.allInstances()-&gt;isUnique(&lt;property&gt;)</c>.
+        /// </summary>
+        /// <returns>The compiled <see cref="Regex" /> matching the invariant pattern.</returns>
+        [GeneratedRegex(@"^inv\s+\w+\s*:\s*(?<class>\w+)\.allInstances\(\)\s*->\s*isUnique\(\s*(?:(?<variable>\w+)\s*\|\s*\k<variable>\.)?(?<property>\w+)\s*\)$", RegexOptions.CultureInvariant)]
+        private static partial Regex UniquenessInvariantPattern();
+
+        /// <summary>
+        /// Matches one owner-scoped uniqueness invariant in either recognized form: the explicit iterator
+        /// <c>inv &lt;name&gt;: [self.]&lt;collection&gt;-&gt;isUnique(v | v.&lt;property&gt;)</c> or the implicit iterator
+        /// <c>inv &lt;name&gt;: [self.]&lt;collection&gt;-&gt;isUnique(&lt;property&gt;)</c>.
+        /// </summary>
+        /// <returns>The compiled <see cref="Regex" /> matching the invariant pattern.</returns>
+        [GeneratedRegex(@"^inv\s+\w+\s*:\s*(?:self\.)?(?<collection>\w+)\s*->\s*isUnique\(\s*(?:(?<variable>\w+)\s*\|\s*\k<variable>\.)?(?<property>\w+)\s*\)$", RegexOptions.CultureInvariant)]
+        private static partial Regex OwnerScopedUniquenessInvariantPattern();
+
+        /// <summary>
+        /// Matches the position at which each invariant of an OCL body starts, so that a body holding several invariants is read
+        /// one invariant
+        /// at a time.
+        /// </summary>
+        /// <returns>The compiled zero-width <see cref="Regex" />.</returns>
+        [GeneratedRegex(@"(?=\binv\s+\w+\s*:)", RegexOptions.CultureInvariant)]
+        private static partial Regex InvariantStartPattern();
+
+        /// <summary>
+        /// Queries the invariants of a constraint that state uniqueness across every instance of a class: those containing both
+        /// <c>allInstances()</c> and <c>isUnique</c>.
+        /// </summary>
+        /// <param name="constraint">The constraint whose opaque-expression bodies are read.</param>
+        /// <returns>The normalized single-line text of each uniqueness invariant.</returns>
+        private static IEnumerable<string> QueryUniquenessInvariants(IConstraint constraint)
+        {
+            return constraint.Specification
+                .OfType<IOpaqueExpression>()
+                .SelectMany(expression => expression.Body)
+                .SelectMany(QueryInvariants)
+                .Where(invariant => invariant.Contains(AllInstancesOperation, StringComparison.Ordinal) && 
+                                    invariant.Contains(IsUniqueOperation, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Queries the invariants of a constraint that state uniqueness within a composite collection on a parent class:
+        /// those containing <c>isUnique</c> and not containing <c>allInstances()</c>.
+        /// </summary>
+        /// <param name="constraint">The constraint whose opaque-expression bodies are read.</param>
+        /// <returns>The normalized single-line text of each owner-scoped uniqueness invariant.</returns>
+        private static IEnumerable<string> QueryOwnerScopedUniquenessInvariants(IConstraint constraint)
+        {
+            return constraint.Specification
+                .OfType<IOpaqueExpression>()
+                .SelectMany(expression => expression.Body)
+                .SelectMany(QueryInvariants)
+                .Where(invariant => invariant.Contains(IsUniqueOperation, StringComparison.Ordinal) &&
+                                    !invariant.Contains(AllInstancesOperation, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Splits an OCL body into its invariants, each normalized onto a single line without comment lines.
+        /// </summary>
+        /// <param name="body">The raw OCL body text.</param>
+        /// <returns>The normalized invariant strings extracted from <paramref name="body" />.</returns>
+        private static IEnumerable<string> QueryInvariants(string body)
+        {
+            var statementLines = WebUtility.HtmlDecode(body).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal));
+
+            return InvariantStartPattern().Split(string.Join(" ", statementLines)).Select(invariant => invariant.Trim()).Where(invariant => invariant.Length > 0);
+        }
+
+        /// <summary>
+        /// Queries all composite opposite references targeting the specified class that have a single-valued owner opposite property.
+        /// </summary>
+        /// <param name="class">The target <see cref="IClass" />.</param>
+        /// <returns>The matching composite <see cref="IProperty" /> instances.</returns>
+        private static IReadOnlyList<IProperty> QuerySingleOwnerComposites(IClass @class)
+        {
+            return @class.QueryAllOppositeReferencesToMe().Where(reference => reference.IsComposite && reference.Opposite != null && !reference.Opposite.QueryIsEnumerable()).ToList();
+        }
+
+        /// <summary>
+        /// Queries the non-derived, non-redefined, single-valued data-type properties of the specified class that are eligible for owner-scoped uniqueness rules.
+        /// </summary>
+        /// <param name="class">The subject <see cref="IClass" />.</param>
+        /// <returns>The deduplicated candidate <see cref="IProperty" /> instances.</returns>
+        private static IReadOnlyList<IProperty> QueryOwnerScopedCandidateProperties(IClass @class)
+        {
+            return @class.QueryDtoClassProperties().Where(property => !property.IsDerived && !property.IsDerivedUnion && property.QueryIsDataType() && !property.QueryIsEnumerable() && !property.TryQueryRedefinedByProperty(@class, out _)).DistinctBy(property => property.Name).ToList();
+        }
+
+        /// <summary>
+        /// Queries all owner-scoped uniqueness rules declared on the composite property's declaring class hierarchy that match any candidate property.
+        /// </summary>
+        /// <param name="compositeProperty">The composite collection property on the parent class.</param>
+        /// <param name="candidateProperties">The candidate properties on the child class eligible for uniqueness rules.</param>
+        /// <returns>The matched <see cref="OwnerScopedUniquenessRule" /> instances for <paramref name="compositeProperty" />.</returns>
+        private static IEnumerable<OwnerScopedUniquenessRule> QueryRulesForComposite(IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties)
+        {
+            var parentClass = compositeProperty.QueryDeclaringClass();
+            var parentConstraints = parentClass.OwnedRule.Concat(parentClass.QueryAllGeneralClassifiers().OfType<IClass>().SelectMany(superClass => superClass.OwnedRule));
+
+            return parentConstraints.SelectMany(QueryOwnerScopedUniquenessInvariants).Select(invariant => TryMatchOwnerScopedRule(invariant, compositeProperty, candidateProperties)).Where(rule => rule != null);
+        }
+
+        /// <summary>
+        /// Attempts to match an owner-scoped uniqueness invariant against a composite property and candidate child properties.
+        /// </summary>
+        /// <param name="invariant">The normalized OCL invariant text.</param>
+        /// <param name="compositeProperty">The composite collection property on the parent class.</param>
+        /// <param name="candidateProperties">The candidate properties on the child class eligible for uniqueness rules.</param>
+        /// <returns>The matched <see cref="OwnerScopedUniquenessRule" />, or <see langword="null" /> if the invariant does not match.</returns>
+        private static OwnerScopedUniquenessRule TryMatchOwnerScopedRule(string invariant, IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties)
+        {
+            var match = OwnerScopedUniquenessInvariantPattern().Match(invariant);
+
+            if (!match.Success || !string.Equals(match.Groups["collection"].Value, compositeProperty.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var matchedProperty = candidateProperties.FirstOrDefault(candidate => string.Equals(candidate.Name, match.Groups["property"].Value, StringComparison.OrdinalIgnoreCase));
+
+            return matchedProperty == null ? null : new OwnerScopedUniquenessRule(compositeProperty.Opposite, matchedProperty);
         }
     }
 }

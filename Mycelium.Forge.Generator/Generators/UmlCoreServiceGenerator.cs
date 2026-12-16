@@ -17,6 +17,7 @@ namespace Mycelium.Forge.Generator.Generators
     using uml4net.xmi.Readers;
 
     using PropertyHelper = Mycelium.Forge.Generator.HandleBarHelpers.PropertyHelper;
+    using ServiceHelper = Mycelium.Forge.Generator.HandleBarHelpers.ServiceHelper;
 
     /// <summary>
     /// A UML Handlebars based Service code generator that generates domain entity service interfaces,
@@ -157,6 +158,7 @@ namespace Mycelium.Forge.Generator.Generators
             this.Handlebars.RegisterNamedElementHelper();
 
             PropertyHelper.RegisterPropertyHelper(this.Handlebars);
+            ServiceHelper.RegisterServiceHelper(this.Handlebars);
         }
 
         /// <summary>

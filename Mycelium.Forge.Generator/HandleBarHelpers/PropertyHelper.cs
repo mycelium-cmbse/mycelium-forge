@@ -79,6 +79,13 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return property.QueryCSharpTypeName();
             });
 
+            handlebars.RegisterHelper("Property.QueryDtoTypeName", (_, arguments) =>
+            {
+                var property = arguments.QuerySingle<IProperty>("Property.QueryDtoTypeName");
+
+                return QueryDtoPropertyTypeName(property);
+            });
+
             // Writes XML documentation for a property, providing a default summary for owner properties
             handlebars.RegisterHelper("Property.WriteDocumentation", (in writer, in options, in context, in arguments) =>
             {

@@ -10,7 +10,6 @@
 namespace Mycelium.Forge.Dal.Services
 {
     using System.Collections.Immutable;
-    using System.Globalization;
 
     using ErrorOr;
 
@@ -94,7 +93,7 @@ namespace Mycelium.Forge.Dal.Services
         /// <summary>
         /// Gets the discriminator class kind for the entity in the Thing table.
         /// </summary>
-        private static string ClassKind => typeof(T).Name.StartsWith('I') && typeof(T).IsInterface ? typeof(T).Name[1..] : typeof(T).Name;
+        private static string ClassKind => ServiceHelper.GetClassKind<T>();
 
         /// <summary>
         /// Asynchronously creates (persists) instances of <typeparamref name="T" /> within an existing transaction.
@@ -143,6 +142,13 @@ namespace Mycelium.Forge.Dal.Services
                 {
                     return beforeCreateResult.Errors;
                 }
+            }
+
+            var uniquenessResult = await this.ValidateUniquenessAsync(transaction, dtoList.Select(dto => ((T)null, dto)).ToList(), token);
+
+            if (uniquenessResult.IsError)
+            {
+                return uniquenessResult.Errors;
             }
 
             foreach (var dto in dtoList)
@@ -315,6 +321,7 @@ namespace Mycelium.Forge.Dal.Services
             }
 
             var existingDtos = existingDtosResult.Value;
+            List<(T Existing, T Dto)> updates = [];
 
             foreach (var dto in dtoList)
             {
@@ -339,6 +346,18 @@ namespace Mycelium.Forge.Dal.Services
                     return beforeUpdateResult.Errors;
                 }
 
+                updates.Add((existing, dto));
+            }
+
+            var uniquenessResult = await this.ValidateUniquenessAsync(transaction, updates, token);
+
+            if (uniquenessResult.IsError)
+            {
+                return uniquenessResult.Errors;
+            }
+
+            foreach (var (existing, dto) in updates)
+            {
                 ServiceHelper.LogChanges(this.Logger, this.DtoComparer, existing, dto);
 
                 var updateResult = await this.Dao.UpdateAsync(transaction, dto, token);
@@ -628,6 +647,20 @@ namespace Mycelium.Forge.Dal.Services
         }
 
         /// <summary>
+        /// Hook invoked within the create or update transaction after permissions and per-entity pre-persistence hooks have
+        /// succeeded, and before any changes are persisted, to verify uniqueness constraints across the batch and existing
+        /// database records.
+        /// </summary>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="items">The pairs of existing persisted instances (or <see langword="null" /> for creates) and target DTOs.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether uniqueness checks succeeded.</returns>
+        protected virtual Task<ErrorOr<Success>> ValidateUniquenessAsync(NpgsqlTransaction transaction, IReadOnlyList<(T Existing, T Dto)> items, CancellationToken token)
+        {
+            return ErrorOrFactory.FromAsync(Result.Success);
+        }
+
+        /// <summary>
         /// Asynchronously validates a collection of <typeparamref name="T" /> instances.
         /// </summary>
         /// <param name="dtos">The collection of instances to validate.</param>
@@ -660,13 +693,7 @@ namespace Mycelium.Forge.Dal.Services
                 return stringArray;
             }
 
-            return values.Select(v => v switch
-            {
-                null => null,
-                Enum enumValue => enumValue.ToString(),
-                DateTime dateTime => dateTime.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-                _ => v.ToString()
-            }).ToArray();
+            return values.Select(ServiceHelper.ConvertToJsonString).ToArray();
         }
     }
 }

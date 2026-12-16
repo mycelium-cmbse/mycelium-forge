@@ -10,6 +10,7 @@
 namespace Mycelium.Forge.Dal
 {
     using System.Collections;
+    using System.Globalization;
     using System.Text;
 
     using Microsoft.Extensions.Logging;
@@ -85,6 +86,36 @@ namespace Mycelium.Forge.Dal
             }
 
             logger.LogInformation("{Message}", stringBuilder.ToString());
+        }
+
+        /// <summary>
+        /// Converts a typed value into a string matching its JSON database representation.
+        /// </summary>
+        /// <typeparam name="TValue">The type of the value.</typeparam>
+        /// <param name="value">The value to convert.</param>
+        /// <returns>The string representation, or <see langword="null" /> if <paramref name="value" /> is <see langword="null" />.</returns>
+        public static string ConvertToJsonString<TValue>(TValue value)
+        {
+            return value switch
+            {
+                null => null,
+                string stringValue => stringValue,
+                Enum enumValue => enumValue.ToString(),
+                DateTime dateTime => dateTime.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                _ => value.ToString()
+            };
+        }
+
+        /// <summary>
+        /// Queries the discriminator class kind name for the entity type <typeparamref name="T" />.
+        /// </summary>
+        /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
+        /// <returns>The discriminator class kind name.</returns>
+        public static string GetClassKind<T>() where T : IThing
+        {
+            return typeof(T).Name.StartsWith('I') && typeof(T).IsInterface 
+                ? typeof(T).Name[1..] 
+                : typeof(T).Name;
         }
     }
 }

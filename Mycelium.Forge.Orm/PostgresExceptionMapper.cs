@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------------------------------------
+﻿// ------------------------------------------------------------------------------------------------
 // <copyright file="PostgresExceptionMapper.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
@@ -19,42 +19,47 @@ namespace Mycelium.Forge.Orm
     public static class PostgresExceptionMapper
     {
         /// <summary>
+        /// The <see cref="Error.Metadata" /> key storing the violating PostgreSQL constraint or unique index name.
+        /// </summary>
+        public const string ConstraintNameMetadataKey = "constraintName";
+
+        /// <summary>
         /// Converts a <see cref="PostgresException" /> into a corresponding <see cref="Error" />.
         /// </summary>
         /// <param name="exception">The <see cref="PostgresException" /> thrown by PostgreSQL.</param>
         /// <param name="entityName">The domain entity name associated with the database operation.</param>
-        /// <returns>A mapped <see cref="Error" /> (e.g., <see cref="ErrorType.Conflict" /> for unique violations, or <see cref="ErrorType.Failure" /> otherwise).</returns>
+        /// <returns>
+        /// A mapped <see cref="Error" /> (e.g., <see cref="ErrorType.Conflict" /> for unique violations, or
+        /// <see cref="ErrorType.Failure" /> otherwise).
+        /// </returns>
         public static Error ToError(PostgresException exception, string entityName)
         {
             ArgumentNullException.ThrowIfNull(exception);
 
+            // TODO (#230): Once feat/GH230-implement-tags merges, remove redundant TagService pre-write duplicate checks (AreValid/BeforeCreate/BeforeUpdate) and NameLockCategory advisory lock, now enforced by uq_tag_name + PostgresExceptionMapper.
             return exception.SqlState switch
             {
-                PostgresErrorCodes.UniqueViolation => Error.Conflict(BuildConflictCode(entityName, exception.ConstraintName), BuildUniqueViolationDescription(entityName, exception.ConstraintName)),
+                PostgresErrorCodes.UniqueViolation => Error.Conflict($"{entityName}.Conflict", $"The {entityName} conflicts with an existing record.", BuildConstraintMetadata(exception.ConstraintName)),
                 _ => Error.Failure(description: exception.Message)
             };
         }
 
         /// <summary>
-        /// Builds the conflict error code for a PostgreSQL unique violation.
+        /// Builds the <see cref="Error.Metadata" /> dictionary for a PostgreSQL constraint violation.
         /// </summary>
-        /// <param name="entityName">The domain entity name associated with the database operation.</param>
         /// <param name="constraintName">The PostgreSQL constraint or unique index name, if reported.</param>
-        /// <returns>The formatted conflict error code.</returns>
-        private static string BuildConflictCode(string entityName, string constraintName)
+        /// <returns>
+        /// A metadata dictionary containing <see cref="ConstraintNameMetadataKey" /> when <paramref name="constraintName" /> is
+        /// provided; otherwise, <see langword="null" />.
+        /// </returns>
+        private static Dictionary<string, object> BuildConstraintMetadata(string constraintName)
         {
-            return string.IsNullOrWhiteSpace(constraintName) ? $"{entityName}.Conflict" : $"{entityName}.{constraintName}";
-        }
-
-        /// <summary>
-        /// Builds a human-readable conflict description for a PostgreSQL unique violation.
-        /// </summary>
-        /// <param name="entityName">The domain entity name associated with the database operation.</param>
-        /// <param name="constraintName">The PostgreSQL constraint or unique index name, if reported.</param>
-        /// <returns>The formatted conflict error description.</returns>
-        private static string BuildUniqueViolationDescription(string entityName, string constraintName)
-        {
-            return string.IsNullOrWhiteSpace(constraintName) ? $"A conflicting {entityName} already exists." : $"A conflicting {entityName} already exists (constraint '{constraintName}').";
+            return string.IsNullOrWhiteSpace(constraintName)
+                ? null
+                : new Dictionary<string, object>
+                {
+                    { ConstraintNameMetadataKey, constraintName }
+                };
         }
     }
 }
