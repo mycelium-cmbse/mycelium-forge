@@ -9,8 +9,6 @@
 
 namespace Mycelium.Forge.Dal.Services
 {
-    using System.Collections.Immutable;
-
     using ErrorOr;
 
     using Mycelium.Forge.Common;
@@ -49,8 +47,8 @@ namespace Mycelium.Forge.Dal.Services
                 return Result.Success;
             }
 
-            var context = UniquenessContext.Create<T>(rule.OwnerPropertyName, rule.PropertyName);
-            var pendingChecksResult = CollectPendingChecks(items, rule, context);
+            var classKind = ServiceHelper.GetClassKind<T>();
+            var pendingChecksResult = CollectPendingChecks(items, rule, classKind);
 
             if (pendingChecksResult.IsError)
             {
@@ -66,7 +64,7 @@ namespace Mycelium.Forge.Dal.Services
 
             foreach (var check in pendingChecksResult.Value)
             {
-                var verifyResult = await VerifyNotPersistedAsync(databaseSource, dao, transaction, context, check, updatedIds, token);
+                var verifyResult = await VerifyNotPersistedAsync(databaseSource, dao, transaction, rule, classKind, check, updatedIds, token);
 
                 if (verifyResult.IsError)
                 {
@@ -85,12 +83,12 @@ namespace Mycelium.Forge.Dal.Services
         /// <typeparam name="TValue">The type of the property value to check for uniqueness.</typeparam>
         /// <param name="items">The pairs of existing persisted instances (or <see langword="null" /> for creates) and target DTOs.</param>
         /// <param name="rule">The <see cref="OwnerScopedUniquenessRule{T, TValue}" /> defining the owner and unique property.</param>
-        /// <param name="context">The derived SQL and conflict metadata context.</param>
+        /// <param name="classKind">The discriminator class kind name of <typeparamref name="T" />.</param>
         /// <returns>
         /// An <see cref="ErrorOr{TValue}" /> containing the ordered list of pending checks, or a conflict error if duplicates
         /// exist within the batch.
         /// </returns>
-        private static ErrorOr<List<PendingCheck>> CollectPendingChecks<T, TValue>(IReadOnlyList<(T Existing, T Dto)> items, OwnerScopedUniquenessRule<T, TValue> rule, UniquenessContext context) where T : class, IThing
+        private static ErrorOr<List<PendingCheck>> CollectPendingChecks<T, TValue>(IReadOnlyList<(T Existing, T Dto)> items, OwnerScopedUniquenessRule<T, TValue> rule, string classKind) where T : class, IThing
         {
             HashSet<(Guid OwnerId, string Value)> seenKeys = [];
             List<PendingCheck> pendingChecks = [];
@@ -107,12 +105,7 @@ namespace Mycelium.Forge.Dal.Services
 
                 if (!seenKeys.Add((ownerId.Value, stringValue)))
                 {
-                    return CreateConflictError(context, stringValue);
-                }
-
-                if (IsUnchanged(existing, ownerId.Value, stringValue, rule))
-                {
-                    continue;
+                    return CreateConflictError(classKind, rule.PropertyName, stringValue);
                 }
 
                 pendingChecks.Add(new PendingCheck(ownerId.Value, stringValue, existing != null ? dto.Id : null));
@@ -122,71 +115,60 @@ namespace Mycelium.Forge.Dal.Services
         }
 
         /// <summary>
-        /// Determines whether an updated entity retains the same owner and property value as its existing persisted state.
-        /// </summary>
-        /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
-        /// <typeparam name="TValue">The type of the property value being compared.</typeparam>
-        /// <param name="existing">The currently persisted instance, or <see langword="null" /> for creates.</param>
-        /// <param name="ownerId">The target owning parent identifier.</param>
-        /// <param name="value">The target stringified property value.</param>
-        /// <param name="rule">The <see cref="OwnerScopedUniquenessRule{T, TValue}" /> providing owner and value selectors.</param>
-        /// <returns>
-        /// <see langword="true" /> if <paramref name="existing" /> is present and neither owner nor value changed;
-        /// otherwise, <see langword="false" />.
-        /// </returns>
-        private static bool IsUnchanged<T, TValue>(T existing, Guid ownerId, string value, OwnerScopedUniquenessRule<T, TValue> rule) where T : class, IThing
-        {
-            return existing != null && rule.OwnerSelector.Invoke(existing) == ownerId && string.Equals(ServiceHelper.ConvertToJsonString(rule.ValueSelector.Invoke(existing)), value, StringComparison.Ordinal);
-        }
-
-        /// <summary>
         /// Acquires the advisory lock and verifies that no conflicting persisted row exists for the specified check.
         /// </summary>
         /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
+        /// <typeparam name="TValue">The type of the property value to check for uniqueness.</typeparam>
         /// <param name="databaseSource">The <see cref="IDatabaseSource" /> used to acquire transaction-scoped advisory locks.</param>
-        /// <param name="dao">The <see cref="IDao{T}" /> used to query persisted records for conflicts.</param>
+        /// <param name="dao">The <see cref="IDao{T}" /> used to query persisted record identifiers for conflicts.</param>
         /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
-        /// <param name="context">The derived SQL and conflict metadata context.</param>
+        /// <param name="rule">The <see cref="OwnerScopedUniquenessRule{T, TValue}" /> defining SQL and lock metadata.</param>
+        /// <param name="classKind">The discriminator class kind name of <typeparamref name="T" />.</param>
         /// <param name="check">The pending uniqueness check specifying owner, value, and optional exclusion identifier.</param>
         /// <param name="updatedIds">The identifiers of entities being updated within the current batch.</param>
         /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether no persisted conflict exists.</returns>
-        private static async Task<ErrorOr<Success>> VerifyNotPersistedAsync<T>(IDatabaseSource databaseSource, IDao<T> dao, NpgsqlTransaction transaction, UniquenessContext context, PendingCheck check, HashSet<Guid> updatedIds, CancellationToken token) where T : class, IThing
+        private static async Task<ErrorOr<Success>> VerifyNotPersistedAsync<T, TValue>(IDatabaseSource databaseSource, IDao<T> dao, NpgsqlTransaction transaction, OwnerScopedUniquenessRule<T, TValue> rule, string classKind, PendingCheck check, HashSet<Guid> updatedIds, CancellationToken token) where T : class, IThing
         {
-            await databaseSource.AcquireAdvisoryLockAsync(transaction, context.LockCategory, $"{check.OwnerId}:{check.Value}", token);
+            var filter = BuildConflictFilter(rule, check);
 
-            var filter = BuildConflictFilter(context, check);
-            var existingResult = await dao.ReadAsync(transaction, token, filter: filter);
-
-            if (existingResult.IsError)
+            try
             {
-                return existingResult.Errors;
-            }
+                await databaseSource.AcquireAdvisoryLockAsync(transaction, rule.LockCategory, $"{check.OwnerId}:{check.Value}", token);
+                var existingIds = await dao.ReadIdentifiersAsync(transaction, token, filter);
 
-            if (HasConflictingRow(existingResult.Value, updatedIds))
+                if (HasConflictingRow(existingIds, updatedIds))
+                {
+                    return CreateConflictError(classKind, rule.PropertyName, check.Value);
+                }
+
+                return Result.Success;
+            }
+            catch (Exception exception)
             {
-                return CreateConflictError(context, check.Value);
+                return Error.Failure(description: exception.Message);
             }
-
-            return Result.Success;
         }
 
         /// <summary>
         /// Builds the <see cref="SqlFilter" /> used to query persisted entities matching the specified check.
         /// </summary>
-        /// <param name="context">The derived SQL and conflict metadata context.</param>
+        /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
+        /// <typeparam name="TValue">The type of the property value being filtered.</typeparam>
+        /// <param name="rule">The <see cref="OwnerScopedUniquenessRule{T, TValue}" /> defining SQL table and column metadata.</param>
         /// <param name="check">The pending uniqueness check specifying owner, value, and optional exclusion identifier.</param>
         /// <returns>The configured <see cref="SqlFilter" />.</returns>
-        private static SqlFilter BuildConflictFilter(UniquenessContext context, PendingCheck check)
+        private static SqlFilter BuildConflictFilter<T, TValue>(OwnerScopedUniquenessRule<T, TValue> rule, PendingCheck check) where T : class, IThing
         {
+            var jsonKey = rule.PropertyName.ToLowerCaseFirst();
             var filter = new SqlFilter();
-            filter.Where($"{context.SqlTableName}.{context.OwnerColumn} = @ownerId AND thing.data->>'{context.JsonKey}' = @value");
+            filter.Where($"{rule.SqlTableName}.{rule.OwnerColumn} = @ownerId AND thing.data->>'{jsonKey}' = @value");
             filter.AddParameter("@ownerId", NpgsqlDbType.Uuid, check.OwnerId);
             filter.AddParameter("@value", NpgsqlDbType.Text, check.Value);
 
             if (check.ExcludeId.HasValue)
             {
-                filter.Where($"{context.SqlTableName}.id <> @excludeId");
+                filter.Where($"{rule.SqlTableName}.id <> @excludeId");
                 filter.AddParameter("@excludeId", NpgsqlDbType.Uuid, check.ExcludeId.Value);
             }
 
@@ -194,62 +176,30 @@ namespace Mycelium.Forge.Dal.Services
         }
 
         /// <summary>
-        /// Determines whether any persisted row returned by a uniqueness query represents a conflict outside the current
+        /// Determines whether any persisted identifier returned by a uniqueness query represents a conflict outside the current
         /// update batch.
         /// </summary>
-        /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
-        /// <param name="existingRows">The persisted rows matching the target owner and value.</param>
+        /// <param name="existingIds">The persisted entity identifiers matching the target owner and value.</param>
         /// <param name="updatedIds">The identifiers of entities being updated within the current batch.</param>
         /// <returns>
         /// <see langword="true" /> if at least one matching row is not being updated in the current batch; otherwise,
         /// <see langword="false" />.
         /// </returns>
-        private static bool HasConflictingRow<T>(ImmutableList<T> existingRows, HashSet<Guid> updatedIds) where T : class, IThing
+        private static bool HasConflictingRow(List<Guid> existingIds, HashSet<Guid> updatedIds)
         {
-            return updatedIds.Count == 0 ? existingRows.Count > 0 : existingRows.Exists(row => !updatedIds.Contains(row.Id));
+            return updatedIds.Count == 0 ? existingIds.Count > 0 : existingIds.Exists(id => !updatedIds.Contains(id));
         }
 
         /// <summary>
         /// Creates a standardized <see cref="ErrorType.Conflict" /> error for an owner-scoped uniqueness violation.
         /// </summary>
-        /// <param name="context">The derived SQL and conflict metadata context.</param>
+        /// <param name="classKind">The discriminator class kind name of the entity.</param>
+        /// <param name="propertyName">The name of the unique property.</param>
         /// <param name="value">The conflicting property value.</param>
         /// <returns>The constructed conflict <see cref="Error" />.</returns>
-        private static Error CreateConflictError(UniquenessContext context, string value)
+        private static Error CreateConflictError(string classKind, string propertyName, string value)
         {
-            return Error.Conflict(context.ConflictCode, $"{context.ClassKind} with {context.PropertyName} '{value}' already exists for this owner.");
-        }
-
-        /// <summary>
-        /// Encapsulates derived SQL column, lock, and conflict metadata for an owner-scoped uniqueness rule.
-        /// </summary>
-        /// <param name="ClassKind">The discriminator class kind name of the entity.</param>
-        /// <param name="SqlTableName">The snake_case SQL table name of the entity.</param>
-        /// <param name="OwnerColumn">The snake_case SQL column name of the owner foreign key.</param>
-        /// <param name="JsonKey">The camelCase JSON property key stored in <c>thing.data</c>.</param>
-        /// <param name="LockCategory">The advisory lock category identifier.</param>
-        /// <param name="ConflictCode">The conflict error code.</param>
-        /// <param name="PropertyName">The unique property name.</param>
-        private sealed record UniquenessContext(string ClassKind, string SqlTableName, string OwnerColumn, string JsonKey, string LockCategory, string ConflictCode, string PropertyName)
-        {
-            /// <summary>
-            /// Creates a <see cref="UniquenessContext" /> for entity type <typeparamref name="T" /> and the specified rule properties.
-            /// </summary>
-            /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
-            /// <param name="ownerPropertyName">The name of the owner reference property.</param>
-            /// <param name="propertyName">The name of the unique value property.</param>
-            /// <returns>The constructed <see cref="UniquenessContext" />.</returns>
-            public static UniquenessContext Create<T>(string ownerPropertyName, string propertyName) where T : class, IThing
-            {
-                var classKind = ServiceHelper.GetClassKind<T>();
-                var sqlTableName = classKind.ToSnakeCase();
-                var ownerColumn = ownerPropertyName.ToSnakeCase();
-                var jsonKey = propertyName.ToLowerCaseFirst();
-                var lockCategory = $"{sqlTableName}-{propertyName.ToSnakeCase()}";
-                var conflictCode = $"{classKind}.{propertyName}Conflict";
-
-                return new UniquenessContext(classKind, sqlTableName, ownerColumn, jsonKey, lockCategory, conflictCode, propertyName);
-            }
+            return Error.Conflict($"{classKind}.{propertyName}Conflict", $"{classKind} with {propertyName} '{value}' already exists for this owner.");
         }
 
         /// <summary>

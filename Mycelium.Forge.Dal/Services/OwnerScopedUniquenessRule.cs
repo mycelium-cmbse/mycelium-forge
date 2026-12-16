@@ -16,9 +16,11 @@ namespace Mycelium.Forge.Dal.Services
     /// </summary>
     /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
     /// <typeparam name="TValue">The type of the property value that must be unique within the owner.</typeparam>
-    /// <param name="OwnerPropertyName">The name of the owner reference property on <typeparamref name="T" />.</param>
-    /// <param name="OwnerSelector">A selector returning the owning parent identifier for a <typeparamref name="T" /> instance.</param>
+    /// <param name="SqlTableName">The snake_case SQL table name of <typeparamref name="T" />.</param>
+    /// <param name="OwnerColumn">The snake_case SQL column name of the owner foreign key.</param>
     /// <param name="PropertyName">The name of the value property that must be unique within the owner.</param>
+    /// <param name="LockCategory">The deterministic advisory lock category identifier.</param>
+    /// <param name="OwnerSelector">A selector returning the owning parent identifier for a <typeparamref name="T" /> instance.</param>
     /// <param name="ValueSelector">A selector returning the value of <paramref name="PropertyName" /> for a <typeparamref name="T" /> instance.</param>
-    public sealed record OwnerScopedUniquenessRule<T, TValue>(string OwnerPropertyName, Func<T, Guid?> OwnerSelector, string PropertyName, Func<T, TValue> ValueSelector) where T : class, IThing;
+    public sealed record OwnerScopedUniquenessRule<T, TValue>(string SqlTableName, string OwnerColumn, string PropertyName, string LockCategory, Func<T, Guid?> OwnerSelector, Func<T, TValue> ValueSelector) where T : class, IThing;
 }

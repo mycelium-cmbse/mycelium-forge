@@ -387,6 +387,10 @@ namespace Mycelium.Forge.Generator.Extensions
             /// <c>self.&lt;collection&gt;-&gt;isUnique(...)</c> invariants declared on composite owner classes or their superclasses.
             /// </summary>
             /// <returns>The ordered, deduplicated <see cref="OwnerScopedUniquenessRule" /> instances applicable to this class.</returns>
+            /// <exception cref="InvalidOperationException">
+            /// Thrown when a composite owner class declares a malformed owner-scoped <c>isUnique</c> OCL invariant or
+            /// references an unresolved or ineligible property on the target class.
+            /// </exception>
             public IReadOnlyList<OwnerScopedUniquenessRule> QueryOwnerScopedUniquenessRules()
             {
                 ArgumentNullException.ThrowIfNull(@class);
@@ -399,8 +403,9 @@ namespace Mycelium.Forge.Generator.Extensions
                 }
 
                 var candidateProperties = QueryOwnerScopedCandidateProperties(@class);
+                var sqlTableName = @class.QuerySqlTableName();
 
-                return compositeProperties.SelectMany(compositeProperty => QueryRulesForComposite(compositeProperty, candidateProperties)).DistinctBy(rule => (rule.OwnerProperty.Name, rule.UniqueProperty.Name)).OrderBy(rule => rule.OwnerProperty.Name, StringComparer.Ordinal).ThenBy(rule => rule.UniqueProperty.Name, StringComparer.Ordinal).ToList();
+                return compositeProperties.SelectMany(compositeProperty => QueryRulesForComposite(compositeProperty, candidateProperties, sqlTableName)).DistinctBy(rule => (rule.OwnerProperty.Name, rule.UniqueProperty.Name)).OrderBy(rule => rule.OwnerProperty.Name, StringComparer.Ordinal).ThenBy(rule => rule.UniqueProperty.Name, StringComparer.Ordinal).ToList();
             }
         }
 
@@ -482,7 +487,9 @@ namespace Mycelium.Forge.Generator.Extensions
         /// <returns>The matching composite <see cref="IProperty" /> instances.</returns>
         private static IReadOnlyList<IProperty> QuerySingleOwnerComposites(IClass @class)
         {
-            return @class.QueryAllOppositeReferencesToMe().Where(reference => reference.IsComposite && reference.Opposite != null && !reference.Opposite.QueryIsEnumerable()).ToList();
+            var hierarchy = new[] { @class }.Concat(@class.QueryAllGeneralClassifiers().OfType<IClass>());
+
+            return hierarchy.SelectMany(classifier => classifier.QueryAllOppositeReferencesToMe()).Where(reference => reference.IsComposite && reference.Opposite != null && !reference.Opposite.QueryIsEnumerable()).Distinct().ToList();
         }
 
         /// <summary>
@@ -500,34 +507,54 @@ namespace Mycelium.Forge.Generator.Extensions
         /// </summary>
         /// <param name="compositeProperty">The composite collection property on the parent class.</param>
         /// <param name="candidateProperties">The candidate properties on the child class eligible for uniqueness rules.</param>
+        /// <param name="sqlTableName">The snake_case SQL table name of the target class.</param>
         /// <returns>The matched <see cref="OwnerScopedUniquenessRule" /> instances for <paramref name="compositeProperty" />.</returns>
-        private static IEnumerable<OwnerScopedUniquenessRule> QueryRulesForComposite(IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties)
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an owner-scoped <c>isUnique</c> OCL invariant on the composite owner hierarchy is malformed or
+        /// references an unresolved or ineligible property.
+        /// </exception>
+        private static IEnumerable<OwnerScopedUniquenessRule> QueryRulesForComposite(IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties, string sqlTableName)
         {
             var parentClass = compositeProperty.QueryDeclaringClass();
             var parentConstraints = parentClass.OwnedRule.Concat(parentClass.QueryAllGeneralClassifiers().OfType<IClass>().SelectMany(superClass => superClass.OwnedRule));
 
-            return parentConstraints.SelectMany(QueryOwnerScopedUniquenessInvariants).Select(invariant => TryMatchOwnerScopedRule(invariant, compositeProperty, candidateProperties)).Where(rule => rule != null);
+            return parentConstraints.SelectMany(QueryOwnerScopedUniquenessInvariants).Select(invariant => TryMatchOwnerScopedRule(invariant, parentClass, compositeProperty, candidateProperties, sqlTableName)).Where(rule => rule != null);
         }
 
         /// <summary>
         /// Attempts to match an owner-scoped uniqueness invariant against a composite property and candidate child properties.
         /// </summary>
         /// <param name="invariant">The normalized OCL invariant text.</param>
+        /// <param name="parentClass">The composite owner class declaring <paramref name="compositeProperty" />.</param>
         /// <param name="compositeProperty">The composite collection property on the parent class.</param>
         /// <param name="candidateProperties">The candidate properties on the child class eligible for uniqueness rules.</param>
-        /// <returns>The matched <see cref="OwnerScopedUniquenessRule" />, or <see langword="null" /> if the invariant does not match.</returns>
-        private static OwnerScopedUniquenessRule TryMatchOwnerScopedRule(string invariant, IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties)
+        /// <param name="sqlTableName">The snake_case SQL table name of the target class.</param>
+        /// <returns>The matched <see cref="OwnerScopedUniquenessRule" />, or <see langword="null" /> if the invariant targets a different collection.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when <paramref name="invariant" /> is malformed or matches <paramref name="compositeProperty" /> but references an unresolved or ineligible property.
+        /// </exception>
+        private static OwnerScopedUniquenessRule TryMatchOwnerScopedRule(string invariant, IClass parentClass, IProperty compositeProperty, IReadOnlyList<IProperty> candidateProperties, string sqlTableName)
         {
             var match = OwnerScopedUniquenessInvariantPattern().Match(invariant);
 
-            if (!match.Success || !string.Equals(match.Groups["collection"].Value, compositeProperty.Name, StringComparison.OrdinalIgnoreCase))
+            if (!match.Success)
+            {
+                throw new InvalidOperationException($"Unsupported or malformed owner-scoped isUnique OCL invariant on '{parentClass.Name}' ({parentClass.XmiId}): '{invariant}'.");
+            }
+
+            if (!string.Equals(match.Groups["collection"].Value, compositeProperty.Name, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
 
             var matchedProperty = candidateProperties.FirstOrDefault(candidate => string.Equals(candidate.Name, match.Groups["property"].Value, StringComparison.OrdinalIgnoreCase));
 
-            return matchedProperty == null ? null : new OwnerScopedUniquenessRule(compositeProperty.Opposite, matchedProperty);
+            if (matchedProperty == null)
+            {
+                throw new InvalidOperationException($"Owner-scoped isUnique OCL invariant on '{parentClass.Name}.{compositeProperty.Name}' ({compositeProperty.XmiId}) references unresolved or ineligible property '{match.Groups["property"].Value}': '{invariant}'.");
+            }
+
+            return new OwnerScopedUniquenessRule(compositeProperty.Opposite, matchedProperty, sqlTableName, compositeProperty.Opposite.QuerySqlAttributeName(), $"{sqlTableName}-{matchedProperty.QuerySqlAttributeName()}");
         }
     }
 }

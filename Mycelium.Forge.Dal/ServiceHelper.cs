@@ -100,8 +100,12 @@ namespace Mycelium.Forge.Dal
             {
                 null => null,
                 string stringValue => stringValue,
+                bool boolValue => boolValue ? "true" : "false",
                 Enum enumValue => enumValue.ToString(),
                 DateTime dateTime => dateTime.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                DateTimeOffset dateTimeOffset => dateTimeOffset.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                DateOnly dateOnly => dateOnly.ToString("O", CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
                 _ => value.ToString()
             };
         }

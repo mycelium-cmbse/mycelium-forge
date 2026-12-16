@@ -68,27 +68,5 @@ namespace Mycelium.Forge.Common.Tests.Extensions
                 Assert.That(nullResult, Is.Empty);
             }
         }
-
-        [Test]
-        [TestCase("Account", "account")]
-        [TestCase("APIKey", "api_key")]
-        [TestCase("PackageMetaData", "package_meta_data")]
-        [TestCase("billingEmail", "billing_email")]
-        [TestCase("already_snake_case", "already_snake_case")]
-        [TestCase("id", "id")]
-        [TestCase("AddressLine1", "address_line1")]
-        [TestCase("Alpha2Code", "alpha2_code")]
-        [TestCase("", "")]
-        public void VerifyToSnakeCase(string input, string expected)
-        {
-            var actual = input.ToSnakeCase();
-            var nullResult = ((string?)null).ToSnakeCase();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(actual, Is.EqualTo(expected));
-                Assert.That(nullResult, Is.Empty);
-            }
-        }
     }
 }

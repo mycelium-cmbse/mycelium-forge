@@ -17,5 +17,8 @@ namespace Mycelium.Forge.Generator.Models
     /// </summary>
     /// <param name="OwnerProperty">The reverse composite owner reference <see cref="IProperty" /> on the child class.</param>
     /// <param name="UniqueProperty">The scalar data-type <see cref="IProperty" /> on the child class that must be unique within the owner.</param>
-    public sealed record OwnerScopedUniquenessRule(IProperty OwnerProperty, IProperty UniqueProperty);
+    /// <param name="SqlTableName">The snake_case SQL table name of the target entity.</param>
+    /// <param name="OwnerColumn">The snake_case SQL column name of the owner foreign key.</param>
+    /// <param name="LockCategory">The deterministic advisory lock category identifier.</param>
+    public sealed record OwnerScopedUniquenessRule(IProperty OwnerProperty, IProperty UniqueProperty, string SqlTableName, string OwnerColumn, string LockCategory);
 }

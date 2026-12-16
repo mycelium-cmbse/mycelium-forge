@@ -268,45 +268,49 @@ namespace Mycelium.Forge.Generator.Tests.Extensions
             var syntheticPackage = new Package { XmiId = "pkg-owner-scoped", Name = "SyntheticOwnerScoped", Cache = cache };
             cache.TryAdd(syntheticPackage);
 
-            var syntheticNamespace = new Class { XmiId = "cls-owner-namespace", Name = "Namespace", IsAbstract = true, Cache = cache };
-            var syntheticScope = new Class { XmiId = "cls-owner-scope", Name = "Scope", IsAbstract = true, Cache = cache };
-            var syntheticOwnedPackage = new Class { XmiId = "cls-owner-package", Name = "Package", IsAbstract = false, Cache = cache };
-
-            syntheticPackage.PackagedElement.Add(syntheticNamespace);
-            syntheticPackage.PackagedElement.Add(syntheticScope);
-            syntheticPackage.PackagedElement.Add(syntheticOwnedPackage);
-
-            cache.TryAdd(syntheticNamespace);
-            cache.TryAdd(syntheticScope);
-            cache.TryAdd(syntheticOwnedPackage);
+            var syntheticNamespace = AddClass(cache, syntheticPackage, "cls-owner-namespace", "Namespace", true);
+            var syntheticScope = AddClass(cache, syntheticPackage, "cls-owner-scope", "Scope", true);
+            var syntheticOwnedPackage = AddClass(cache, syntheticPackage, "cls-owner-package", "Package");
 
             var shortNameProperty = new Property { XmiId = "prop-owner-shortname", Name = "shortName", Type = stringType, Cache = cache };
             syntheticNamespace.OwnedAttribute.Add(shortNameProperty);
             cache.TryAdd(shortNameProperty);
 
             AddGeneralization(cache, "gen-owner-package-namespace", syntheticOwnedPackage, syntheticNamespace);
-
-            var association = new Association { XmiId = "assoc-scope-package", Name = "ScopeOwnedPackage", Cache = cache };
-            syntheticPackage.PackagedElement.Add(association);
-            cache.TryAdd(association);
-
-            var ownedPackageProperty = new Property { XmiId = "prop-owned-package", Name = "ownedPackage", Type = syntheticOwnedPackage, Aggregation = AggregationKind.Composite, Association = association, Cache = cache };
-            ownedPackageProperty.UpperValue.Add(new LiteralUnlimitedNatural { XmiId = "val-owned-package-upper", Value = "*", Cache = cache });
-            syntheticScope.OwnedAttribute.Add(ownedPackageProperty);
-            cache.TryAdd(ownedPackageProperty);
-
-            var ownerProperty = new Property { XmiId = "prop-package-owner", Name = "owner", Type = syntheticScope, Association = association, Cache = cache };
-            ownerProperty.LowerValue.Add(new LiteralInteger { XmiId = "val-owner-lower", Value = 1, Cache = cache });
-            ownerProperty.UpperValue.Add(new LiteralUnlimitedNatural { XmiId = "val-owner-upper", Value = "1", Cache = cache });
-            association.OwnedEnd.Add(ownerProperty);
-            cache.TryAdd(ownerProperty);
-
-            association.MemberEnd.Add(ownedPackageProperty);
-            association.MemberEnd.Add(ownerProperty);
-
+            AddCompositeAssociation(cache, syntheticPackage, syntheticScope, syntheticOwnedPackage, "scope-package", "ownedPackage", "owner");
             AddOclConstraint(cache, syntheticScope, "c-owned-package", "uniqueOwnedPackage", "inv uniqueOwnedPackage: self.ownedPackage->isUnique(p | p.shortName)");
 
             var syntheticPackageRules = GeneratorClassExtensions.QueryOwnerScopedUniquenessRules(syntheticOwnedPackage);
+
+            var baseItemClass = AddClass(cache, syntheticPackage, "cls-base-item", "BaseItem", true);
+            var childItemClass = AddClass(cache, syntheticPackage, "cls-child-item", "ChildItem");
+            var baseOwnerClass = AddClass(cache, syntheticPackage, "cls-base-owner", "BaseOwner");
+
+            var itemCodeProperty = new Property { XmiId = "prop-item-code", Name = "code", Type = stringType, Cache = cache };
+            baseItemClass.OwnedAttribute.Add(itemCodeProperty);
+            cache.TryAdd(itemCodeProperty);
+
+            AddGeneralization(cache, "gen-child-base-item", childItemClass, baseItemClass);
+            AddCompositeAssociation(cache, syntheticPackage, baseOwnerClass, baseItemClass, "owner-baseitem", "items", "owner");
+            AddOclConstraint(cache, baseOwnerClass, "c-owner-items", "uniqueItemCode", "inv uniqueItemCode: self.items->isUnique(i | i.code)");
+
+            var childItemRules = GeneratorClassExtensions.QueryOwnerScopedUniquenessRules(childItemClass);
+
+            var unresolvedChildClass = AddClass(cache, syntheticPackage, "cls-unresolved-child", "UnresolvedChild");
+            var unresolvedParentClass = AddClass(cache, syntheticPackage, "cls-unresolved-parent", "UnresolvedParent");
+
+            var validProp = new Property { XmiId = "prop-valid", Name = "name", Type = stringType, Cache = cache };
+            unresolvedChildClass.OwnedAttribute.Add(validProp);
+            cache.TryAdd(validProp);
+
+            AddCompositeAssociation(cache, syntheticPackage, unresolvedParentClass, unresolvedChildClass, "unresolved", "entries", "owner");
+            AddOclConstraint(cache, unresolvedParentClass, "c-unresolved-prop", "uniqueMissing", "inv uniqueMissing: self.entries->isUnique(e | e.missingProperty)");
+
+            var malformedChildClass = AddClass(cache, syntheticPackage, "cls-malformed-child", "MalformedChild");
+            var malformedParentClass = AddClass(cache, syntheticPackage, "cls-malformed-parent", "MalformedParent");
+
+            AddCompositeAssociation(cache, syntheticPackage, malformedParentClass, malformedChildClass, "malformed", "entries", "owner");
+            AddOclConstraint(cache, malformedParentClass, "c-malformed-ocl", "uniqueMalformed", "inv uniqueMalformed: self.entries->isUnique(e | Sequence{e.a, e.b})");
 
             using (Assert.EnterMultipleScope())
             {
@@ -314,13 +318,28 @@ namespace Mycelium.Forge.Generator.Tests.Extensions
                 Assert.That(apiKeyRules, Has.Count.EqualTo(1));
                 Assert.That(apiKeyRules[0].OwnerProperty.Name, Is.EqualTo("owner"));
                 Assert.That(apiKeyRules[0].UniqueProperty.Name, Is.EqualTo("name"));
+                Assert.That(apiKeyRules[0].SqlTableName, Is.EqualTo("api_key"));
+                Assert.That(apiKeyRules[0].OwnerColumn, Is.EqualTo("owner"));
+                Assert.That(apiKeyRules[0].LockCategory, Is.EqualTo("api_key-name"));
                 Assert.That(packageVersionRules, Has.Count.EqualTo(1));
                 Assert.That(packageVersionRules[0].OwnerProperty.Name, Is.EqualTo("owner"));
                 Assert.That(packageVersionRules[0].UniqueProperty.Name, Is.EqualTo("version"));
+                Assert.That(packageVersionRules[0].SqlTableName, Is.EqualTo("package_version"));
+                Assert.That(packageVersionRules[0].OwnerColumn, Is.EqualTo("owner"));
+                Assert.That(packageVersionRules[0].LockCategory, Is.EqualTo("package_version-version"));
                 Assert.That(tagRules, Is.Empty);
                 Assert.That(syntheticPackageRules, Has.Count.EqualTo(1));
                 Assert.That(syntheticPackageRules[0].OwnerProperty.Name, Is.EqualTo("owner"));
                 Assert.That(syntheticPackageRules[0].UniqueProperty.Name, Is.EqualTo("shortName"));
+                Assert.That(syntheticPackageRules[0].SqlTableName, Is.EqualTo("package"));
+                Assert.That(syntheticPackageRules[0].OwnerColumn, Is.EqualTo("owner"));
+                Assert.That(syntheticPackageRules[0].LockCategory, Is.EqualTo("package-short_name"));
+                Assert.That(childItemRules, Has.Count.EqualTo(1));
+                Assert.That(childItemRules[0].UniqueProperty.Name, Is.EqualTo("code"));
+                Assert.That(childItemRules[0].SqlTableName, Is.EqualTo("child_item"));
+                Assert.That(childItemRules[0].LockCategory, Is.EqualTo("child_item-code"));
+                Assert.That(() => GeneratorClassExtensions.QueryOwnerScopedUniquenessRules(unresolvedChildClass), Throws.TypeOf<InvalidOperationException>());
+                Assert.That(() => GeneratorClassExtensions.QueryOwnerScopedUniquenessRules(malformedChildClass), Throws.TypeOf<InvalidOperationException>());
             }
         }
 
@@ -330,6 +349,35 @@ namespace Mycelium.Forge.Generator.Tests.Extensions
             cache.TryAdd(property);
             cache.AddStereoTypeApplication(property, new StereoTypeApplication { ProfileName = "Mycelium", StereoTypeName = "index" });
             return property;
+        }
+
+        private static Class AddClass(XmiElementCache cache, Package package, string xmiId, string name, bool isAbstract = false)
+        {
+            var @class = new Class { XmiId = xmiId, Name = name, IsAbstract = isAbstract, Cache = cache };
+            package.PackagedElement.Add(@class);
+            cache.TryAdd(@class);
+            return @class;
+        }
+
+        private static void AddCompositeAssociation(XmiElementCache cache, Package package, Class parent, Class child, string xmiPrefix, string collectionName, string ownerName)
+        {
+            var association = new Association { XmiId = $"assoc-{xmiPrefix}", Name = $"{parent.Name}{collectionName}", Cache = cache };
+            package.PackagedElement.Add(association);
+            cache.TryAdd(association);
+
+            var collectionProperty = new Property { XmiId = $"prop-{xmiPrefix}-{collectionName}", Name = collectionName, Type = child, Aggregation = AggregationKind.Composite, Association = association, Cache = cache };
+            collectionProperty.UpperValue.Add(new LiteralUnlimitedNatural { XmiId = $"val-{xmiPrefix}-collection-upper", Value = "*", Cache = cache });
+            parent.OwnedAttribute.Add(collectionProperty);
+            cache.TryAdd(collectionProperty);
+
+            var ownerProperty = new Property { XmiId = $"prop-{xmiPrefix}-{ownerName}", Name = ownerName, Type = parent, Association = association, Cache = cache };
+            ownerProperty.LowerValue.Add(new LiteralInteger { XmiId = $"val-{xmiPrefix}-owner-lower", Value = 1, Cache = cache });
+            ownerProperty.UpperValue.Add(new LiteralUnlimitedNatural { XmiId = $"val-{xmiPrefix}-owner-upper", Value = "1", Cache = cache });
+            association.OwnedEnd.Add(ownerProperty);
+            cache.TryAdd(ownerProperty);
+
+            association.MemberEnd.Add(collectionProperty);
+            association.MemberEnd.Add(ownerProperty);
         }
 
         private static void AddGeneralization(XmiElementCache cache, string xmiId, Class specific, Class general)

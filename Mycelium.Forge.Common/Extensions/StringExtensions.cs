@@ -9,20 +9,11 @@
 
 namespace Mycelium.Forge.Common.Extensions
 {
-    using System.Text.RegularExpressions;
-
     /// <summary>
     /// Provides extension methods for string manipulation.
     /// </summary>
-    public static partial class StringExtensions
+    public static class StringExtensions
     {
-        /// <summary>
-        /// Matches word boundaries in PascalCase, camelCase, and acronym identifiers where an underscore should be inserted.
-        /// </summary>
-        /// <returns>The compiled <see cref="Regex" /> matching snake_case word boundaries.</returns>
-        [GeneratedRegex(@"(?<!^)(?:(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))", RegexOptions.CultureInvariant)]
-        private static partial Regex SnakeCaseBoundaryPattern();
-
         /// <param name="value">The string value to sanitize.</param>
         extension(string value)
         {
@@ -76,15 +67,6 @@ namespace Mycelium.Forge.Common.Extensions
                 return lastSpace < 0
                     ? (trimmed, null)
                     : (trimmed[..lastSpace].TrimEnd(), trimmed[(lastSpace + 1)..]);
-            }
-
-            /// <summary>
-            /// Converts the string to snake_case (lower-case words separated by underscores).
-            /// </summary>
-            /// <returns>The snake_case string, or an empty string if the input is null or empty.</returns>
-            public string ToSnakeCase()
-            {
-                return string.IsNullOrEmpty(value) ? string.Empty : SnakeCaseBoundaryPattern().Replace(value, "_").ToLowerInvariant();
             }
         }
     }
