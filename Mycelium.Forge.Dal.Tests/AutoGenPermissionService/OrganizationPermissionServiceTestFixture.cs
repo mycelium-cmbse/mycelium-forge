@@ -9,6 +9,8 @@
 
 namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 {
+    using ErrorOr;
+
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Dal.AutoGenPermissionService;
 
@@ -87,16 +89,17 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Member = [this.userId]
             };
 
+            // Case 1: Authenticated account user is allowed
             var accountResult = await this.permissionService.IsAllowedToCreate(this.accountUserContext, organization, this.transaction);
-            var adminResult = await this.permissionService.IsAllowedToCreate(this.orgAdminUserContext, organization, this.transaction);
-            var anonymousResult = await this.permissionService.IsAllowedToCreate(this.anonymousUserContext, organization, this.transaction);
+            Assert.That(accountResult.IsError, Is.False);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(accountResult.IsError, Is.False);
-                Assert.That(adminResult.IsError, Is.False);
-                Assert.That(anonymousResult.IsError, Is.True);
-            }
+            // Case 2: Organization administrator account user is allowed
+            var adminResult = await this.permissionService.IsAllowedToCreate(this.orgAdminUserContext, organization, this.transaction);
+            Assert.That(adminResult.IsError, Is.False);
+
+            // Case 3: Anonymous user is denied
+            var anonymousResult = await this.permissionService.IsAllowedToCreate(this.anonymousUserContext, organization, this.transaction);
+            Assert.That(anonymousResult.IsError, Is.True);
         }
 
         [Test]
@@ -109,16 +112,17 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Member = [this.otherUserId]
             };
 
+            // Case 1: Installation administrator is allowed
             var superAdminResult = await this.permissionService.IsAllowedToDelete(this.installationAdminUserContext, organization, this.transaction);
-            var orgAdminResult = await this.permissionService.IsAllowedToDelete(this.orgAdminUserContext, organization, this.transaction);
-            var accountResult = await this.permissionService.IsAllowedToDelete(this.accountUserContext, organization, this.transaction);
+            Assert.That(superAdminResult.IsError, Is.False);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(superAdminResult.IsError, Is.False);
-                Assert.That(orgAdminResult.IsError, Is.True);
-                Assert.That(accountResult.IsError, Is.True);
-            }
+            // Case 2: Non-administrator user is denied
+            var orgAdminResult = await this.permissionService.IsAllowedToDelete(this.orgAdminUserContext, organization, this.transaction);
+            Assert.That(orgAdminResult.IsError, Is.True);
+
+            // Case 3: Regular account user is denied
+            var accountResult = await this.permissionService.IsAllowedToDelete(this.accountUserContext, organization, this.transaction);
+            Assert.That(accountResult.IsError, Is.True);
         }
 
         [Test]
@@ -172,21 +176,53 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Member = [this.userId, this.otherUserId]
             };
 
+            // Case 1: Organization admin and member are allowed
             var adminResult = await this.permissionService.IsAllowedToRead(this.orgAdminUserContext, organization, this.transaction);
             var memberResult = await this.permissionService.IsAllowedToRead(this.orgMemberUserContext, organization, this.transaction);
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(adminResult.IsSuccess, Is.True);
+                Assert.That(memberResult.IsSuccess, Is.True);
+            }
+
+            // Case 2: Non-member account and installation administrator are allowed
             var nonMemberAccountResult = await this.permissionService.IsAllowedToRead(this.accountUserContext, nonMemberOrg, this.transaction);
             var nonMemberSuperAdminResult = await this.permissionService.IsAllowedToRead(this.installationAdminUserContext, nonMemberOrg, this.transaction);
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(nonMemberAccountResult.IsSuccess, Is.True);
+                Assert.That(nonMemberSuperAdminResult.IsSuccess, Is.True);
+            }
+
+            // Case 3: Anonymous and non-member users can read public organization
             var anonymousPublicResult = await this.permissionService.IsAllowedToRead(this.anonymousUserContext, publicOrg, this.transaction);
             var nonMemberPublicResult = await this.permissionService.IsAllowedToRead(this.accountUserContext, publicOrg, this.transaction);
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(anonymousPublicResult.IsSuccess, Is.True);
+                Assert.That(nonMemberPublicResult.IsSuccess, Is.True);
+            }
+
+            // Case 4: Organization with INTERNAL default package visibility is readable by all users
             var internalAdminResult = await this.permissionService.IsAllowedToRead(this.orgAdminUserContext, internalOrg, this.transaction);
             var internalMemberResult = await this.permissionService.IsAllowedToRead(this.orgMemberUserContext, internalOrg, this.transaction);
             var internalNonMemberResult = await this.permissionService.IsAllowedToRead(this.accountUserContext, internalOrg, this.transaction);
             var internalSuperAdminResult = await this.permissionService.IsAllowedToRead(this.installationAdminUserContext, internalOrg, this.transaction);
             var internalAnonResult = await this.permissionService.IsAllowedToRead(this.anonymousUserContext, internalOrg, this.transaction);
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(internalAdminResult.IsSuccess, Is.True);
+                Assert.That(internalMemberResult.IsSuccess, Is.True);
+                Assert.That(internalNonMemberResult.IsSuccess, Is.True);
+                Assert.That(internalSuperAdminResult.IsSuccess, Is.True);
+                Assert.That(internalAnonResult.IsSuccess, Is.True);
+            }
+
+            // Case 5: Organization with PRIVATE default package visibility is readable by all users
             var privateAdminResult = await this.permissionService.IsAllowedToRead(this.orgAdminUserContext, privateOrg, this.transaction);
             var privateMemberResult = await this.permissionService.IsAllowedToRead(this.orgMemberUserContext, privateOrg, this.transaction);
             var privateNonMemberResult = await this.permissionService.IsAllowedToRead(this.accountUserContext, privateOrg, this.transaction);
@@ -195,17 +231,6 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(adminResult.IsSuccess, Is.True);
-                Assert.That(memberResult.IsSuccess, Is.True);
-                Assert.That(nonMemberAccountResult.IsSuccess, Is.True);
-                Assert.That(nonMemberSuperAdminResult.IsSuccess, Is.True);
-                Assert.That(anonymousPublicResult.IsSuccess, Is.True);
-                Assert.That(nonMemberPublicResult.IsSuccess, Is.True);
-                Assert.That(internalAdminResult.IsSuccess, Is.True);
-                Assert.That(internalMemberResult.IsSuccess, Is.True);
-                Assert.That(internalNonMemberResult.IsSuccess, Is.True);
-                Assert.That(internalSuperAdminResult.IsSuccess, Is.True);
-                Assert.That(internalAnonResult.IsSuccess, Is.True);
                 Assert.That(privateAdminResult.IsSuccess, Is.True);
                 Assert.That(privateMemberResult.IsSuccess, Is.True);
                 Assert.That(privateNonMemberResult.IsSuccess, Is.True);
@@ -217,11 +242,19 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
         [Test]
         public async Task VerifyIsAllowedToUpdate()
         {
+            var nonMemberInstallationAdminContext = new UserContext
+            {
+                AccountId = Guid.NewGuid(),
+                Username = "nonMemberInstallationAdmin",
+                CurrentRoles = [RoleKind.Account, RoleKind.InstallationAdministrator]
+            };
+
             var existingOrg = new Organization
             {
                 Id = Guid.NewGuid(),
                 Name = "StarionOrg",
                 ShortName = "starion",
+                Origin = "https://idp.example.com",
                 Administrator = [this.userId],
                 Member = [this.userId, this.otherUserId],
                 DefaultPackageVisibility = VisibilityKind.PRIVATE
@@ -232,6 +265,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Id = existingOrg.Id,
                 Name = "UpdatedStarionOrg",
                 ShortName = "starion",
+                Origin = "https://idp.example.com",
                 Administrator = [this.userId],
                 Member = [this.userId, this.otherUserId],
                 DefaultPackageVisibility = VisibilityKind.PRIVATE
@@ -242,6 +276,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Id = existingOrg.Id,
                 Name = "StarionOrg",
                 ShortName = "starion",
+                Origin = "https://idp.example.com",
                 Administrator = [this.otherUserId],
                 Member = [this.userId, this.otherUserId],
                 DefaultPackageVisibility = VisibilityKind.PRIVATE
@@ -252,28 +287,69 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Id = existingOrg.Id,
                 Name = "StarionOrg",
                 ShortName = "starion",
+                Origin = "https://idp.example.com",
                 Administrator = [this.userId],
                 Member = [this.userId, this.otherUserId],
                 DefaultPackageVisibility = VisibilityKind.INTERNAL
             };
 
+            var modifiedOriginOrg = new Organization
+            {
+                Id = existingOrg.Id,
+                Name = "StarionOrg",
+                ShortName = "starion",
+                Origin = "https://evil.example.com",
+                Administrator = [this.userId],
+                Member = [this.userId, this.otherUserId],
+                DefaultPackageVisibility = VisibilityKind.PRIVATE
+            };
+
+            // Case 1: Organization administrator updating settings is allowed; member is denied
             var settingsAdminResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, updatedSettingsOrg, this.transaction);
             var settingsMemberResult = await this.permissionService.IsAllowedToUpdate(this.orgMemberUserContext, existingOrg, updatedSettingsOrg, this.transaction);
-
-            var adminTransferResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, updatedAdminOrg, this.transaction);
-            var memberTransferResult = await this.permissionService.IsAllowedToUpdate(this.orgMemberUserContext, existingOrg, updatedAdminOrg, this.transaction);
-
-            var visibilityAdminResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, updatedVisibilityOrg, this.transaction);
-            var visibilityMemberResult = await this.permissionService.IsAllowedToUpdate(this.orgMemberUserContext, existingOrg, updatedVisibilityOrg, this.transaction);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(settingsAdminResult.IsError, Is.False);
                 Assert.That(settingsMemberResult.IsError, Is.True);
+            }
+
+            // Case 2: Organization administrator transferring administrator role is allowed; member is denied
+            var adminTransferResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, updatedAdminOrg, this.transaction);
+            var memberTransferResult = await this.permissionService.IsAllowedToUpdate(this.orgMemberUserContext, existingOrg, updatedAdminOrg, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
                 Assert.That(adminTransferResult.IsError, Is.False);
                 Assert.That(memberTransferResult.IsError, Is.True);
+            }
+
+            // Case 3: Organization administrator updating visibility is allowed; member is denied
+            var visibilityAdminResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, updatedVisibilityOrg, this.transaction);
+            var visibilityMemberResult = await this.permissionService.IsAllowedToUpdate(this.orgMemberUserContext, existingOrg, updatedVisibilityOrg, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
                 Assert.That(visibilityAdminResult.IsError, Is.False);
                 Assert.That(visibilityMemberResult.IsError, Is.True);
+            }
+
+            // Case 4: Organization administrator modifying Origin is forbidden
+            var orgAdminModifyOriginResult = await this.permissionService.IsAllowedToUpdate(this.orgAdminUserContext, existingOrg, modifiedOriginOrg, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(orgAdminModifyOriginResult.IsError, Is.True);
+                Assert.That(orgAdminModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+            }
+
+            // Case 5: Non-member installation administrator modifying Origin is forbidden
+            var installationAdminModifyOriginResult = await this.permissionService.IsAllowedToUpdate(nonMemberInstallationAdminContext, existingOrg, modifiedOriginOrg, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(installationAdminModifyOriginResult.IsError, Is.True);
+                Assert.That(installationAdminModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
             }
         }
     }

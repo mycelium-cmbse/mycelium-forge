@@ -126,13 +126,19 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                 }
                     """;
 
+            var managedChecksBuilder = new StringBuilder();
+
+            var managedChecksBlock = PermissionHelper.WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, true, false, "accountId", config.OwnerProperty)
+                ? $"{ModelConstants.DoubleNewLine}{managedChecksBuilder.ToString().TrimEnd('\r', '\n')}"
+                : string.Empty;
+
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
                                                {
                                                    return Error.Unauthorized(description: "Unauthenticated user cannot create an invitation.");
                                                }
 
-                                               var accountId = userContext.AccountId.Value;
+                                               var accountId = userContext.AccountId.Value;{{managedChecksBlock}}
 
                                                if ({{createPermCheck}})
                                                {
@@ -212,7 +218,19 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                }
 
                                                var accountId = userContext.AccountId.Value;
+                                   """);
 
+            var managedImmutableBuilder = new StringBuilder();
+
+            if (PermissionHelper.WriteManagedImmutablePropertyChecks(managedImmutableBuilder, @class, isAsync, config.OwnerProperty, config.ScopeProperty, config.InviteeProperty))
+            {
+                stringBuilder.Append(ModelConstants.DoubleNewLine);
+                stringBuilder.Append(managedImmutableBuilder.ToString().TrimEnd('\r', '\n'));
+            }
+
+            stringBuilder.Append(ModelConstants.DoubleNewLine);
+
+            stringBuilder.Append($$"""
                                                if (existingThing.Status != InvitationStatusKind.PENDING)
                                                {
                                                    {{failAlready}}
@@ -366,6 +384,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         }
 
         /// <summary>
+        /// Factory method to create a new <see cref="InvitationWorkflowConfiguration" /> instance.
+        /// </summary>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="behavior">The entity behavior definition.</param>
+        /// <returns>A new <see cref="InvitationWorkflowConfiguration" /> instance.</returns>
+        protected override InvitationWorkflowConfiguration CreateConfiguration(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
+        {
+            return new InvitationWorkflowConfiguration(definition, behavior);
+        }
+
+        /// <summary>
         /// Builds the asynchronous scope lookup and role/owner-scope verification block.
         /// </summary>
         /// <param name="config">The invitation workflow configuration.</param>
@@ -426,17 +455,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             }
 
             return $"administrators or {config.ScopeRoleDescription}s";
-        }
-
-        /// <summary>
-        /// Factory method to create a new <see cref="InvitationWorkflowConfiguration" /> instance.
-        /// </summary>
-        /// <param name="definition">The entity permission definition.</param>
-        /// <param name="behavior">The entity behavior definition.</param>
-        /// <returns>A new <see cref="InvitationWorkflowConfiguration" /> instance.</returns>
-        protected override InvitationWorkflowConfiguration CreateConfiguration(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
-        {
-            return new InvitationWorkflowConfiguration(definition, behavior);
         }
     }
 }

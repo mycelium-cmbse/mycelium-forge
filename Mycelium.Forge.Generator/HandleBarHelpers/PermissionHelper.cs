@@ -90,6 +90,220 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Writes create guard checks for managed <c>Account</c> reference properties assigned on creation.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        /// <param name="emitUnauthenticatedCheck">Whether to emit an unauthenticated user guard before the property checks.</param>
+        /// <param name="accountIdExpression">The C# expression yielding the current user's account identifier.</param>
+        /// <param name="excludedPropertyNames">Optional property names already guarded by the caller.</param>
+        /// <returns><c>true</c> if any checks were emitted; otherwise <c>false</c>.</returns>
+        public static bool WriteManagedAccountReferenceCreateChecks(StringBuilder stringBuilder, IClass @class, bool isAsync, bool emitUnauthenticatedCheck, string accountIdExpression, params string[] excludedPropertyNames)
+        {
+            var managedAccountProperties = @class.QueryManagedAccountReferencesAssignedOnCreate()
+                .Where(property => excludedPropertyNames == null || !excludedPropertyNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+
+            if (managedAccountProperties.Count == 0)
+            {
+                return false;
+            }
+
+            var entityLower = @class.Name.ToLowerInvariant();
+
+            if (emitUnauthenticatedCheck)
+            {
+                stringBuilder.AppendLine($$"""
+                                                       if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
+                                                       {
+                                                           {{PermissionStatementHelper.GetUnauthorizedReturn($"\"Unauthenticated user cannot create a {entityLower}.\"", isAsync)}}
+                                                       }
+
+                                           """);
+            }
+
+            foreach (var property in managedAccountProperties)
+            {
+                var propertyName = property.Name.CapitalizeFirstLetter();
+                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot set managed account property '{propertyName}' on {entityLower} to another account.\"", isAsync);
+
+                stringBuilder.AppendLine($$"""
+                                                       if (toCreate.{{propertyName}} != {{accountIdExpression}})
+                                                       {
+                                                           {{failReturn}}
+                                                       }
+
+                                           """);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Writes immutability guard checks for managed data-type and reference properties that must not change during an update.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        /// <param name="excludedPropertyNames">Optional property names already guarded by the caller.</param>
+        /// <returns><c>true</c> if any checks were emitted; otherwise <c>false</c>.</returns>
+        public static bool WriteManagedImmutablePropertyChecks(StringBuilder stringBuilder, IClass @class, bool isAsync, params string[] excludedPropertyNames)
+        {
+            var immutableProperties = @class.QueryManagedImmutableValuesOnUpdate()
+                .Concat(@class.QueryManagedImmutableReferencesOnUpdate())
+                .Where(property => excludedPropertyNames == null || !excludedPropertyNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase))
+                .DistinctBy(property => property.Name, StringComparer.Ordinal)
+                .OrderBy(property => property.Name, StringComparer.Ordinal)
+                .ToList();
+
+            if (immutableProperties.Count == 0)
+            {
+                return false;
+            }
+
+            var entityLower = @class.Name.ToLowerInvariant();
+
+            foreach (var property in immutableProperties)
+            {
+                var propertyName = property.Name.CapitalizeFirstLetter();
+                string condition;
+
+                if (property.QueryIsEnumerable())
+                {
+                    condition = property.QueryIsDataType()
+                        ? $"!(existingThing.{propertyName} ?? []).SequenceEqual(updatedThing.{propertyName} ?? [])"
+                        : $"!(existingThing.{propertyName} ?? []).Order().SequenceEqual((updatedThing.{propertyName} ?? []).Order())";
+                }
+                else
+                {
+                    condition = $"existingThing.{propertyName} != updatedThing.{propertyName}";
+                }
+
+                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot modify immutable managed property '{propertyName}' on {entityLower}.\"", isAsync);
+
+                stringBuilder.AppendLine($$"""
+                                                       if ({{condition}})
+                                                       {
+                                                           {{failReturn}}
+                                                       }
+
+                                           """);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Finds the non-redefined DTO class property matching the specified property name.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
+        /// <param name="propertyName">The property name to resolve.</param>
+        /// <returns>The matching <see cref="IProperty" />, or <see langword="null" /> if not found.</returns>
+        public static IProperty QueryMatchingProperty(IClass @class, string propertyName)
+        {
+            return @class.QueryDtoClassProperties().FirstOrDefault(property => !property.TryQueryRedefinedByProperty(@class, out _) && property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Writes property change guard checks for updated properties requiring specific permissions.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="propertyDefs">The list of property permission definitions.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        public static void WritePropertyChangePermissionChecks(StringBuilder stringBuilder, IClass @class, List<PropertyPermissionDefinition> propertyDefs, bool isAsync)
+        {
+            var allProperties = @class.QueryDtoClassProperties().ToList();
+
+            foreach (var propDef in propertyDefs)
+            {
+                var matchingProp = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propDef.Property, StringComparison.OrdinalIgnoreCase));
+                var isEnum = matchingProp != null && matchingProp.QueryIsEnumerable();
+
+                if (isEnum)
+                {
+                    stringBuilder.AppendLine($"            if (!existingThing.{propDef.Property}.SequenceEqual(updatedThing.{propDef.Property}))");
+                }
+                else
+                {
+                    stringBuilder.AppendLine($"            if (existingThing.{propDef.Property} != updatedThing.{propDef.Property})");
+                }
+
+                stringBuilder.AppendLine("            {");
+                var propGuardExpr = EmitPermissionGuard(propDef.RequiredPermission);
+                stringBuilder.AppendLine($"                var guard = {propGuardExpr};");
+                stringBuilder.AppendLine();
+                stringBuilder.AppendLine("                if (guard.IsError)");
+                stringBuilder.AppendLine("                {");
+                stringBuilder.AppendLine($"                    {PermissionStatementHelper.GetReturnStatement("guard", isAsync)}");
+                stringBuilder.AppendLine("                }");
+                stringBuilder.AppendLine("            }");
+                stringBuilder.AppendLine();
+            }
+        }
+
+        /// <summary>
+        /// Emits a check verifying whether the user's account matches the specified property on the entity.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="propertyName">The property name to inspect on the entity.</param>
+        /// <param name="targetEntityName">The parameter name of the target entity instance.</param>
+        /// <param name="isAsync">Whether the enclosing method is asynchronous.</param>
+        /// <param name="checkAccountIdHasValue">
+        /// Whether to emit a <c>userContext.AccountId.HasValue</c> guard instead of
+        /// referencing a pre-resolved <c>accountId</c> local.
+        /// </param>
+        public static void WritePropertyOwnershipCheck(StringBuilder stringBuilder, IClass @class, string propertyName, string targetEntityName, bool isAsync = false, bool checkAccountIdHasValue = true)
+        {
+            if (string.IsNullOrWhiteSpace(propertyName))
+            {
+                return;
+            }
+
+            var allProperties = @class.QueryDtoClassProperties();
+            var property = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
+
+            var isEnumerable = property != null && property.QueryIsEnumerable();
+
+            var okReturn = PermissionStatementHelper.GetOkReturn(isAsync);
+            var accountIdExpr = checkAccountIdHasValue ? "userContext.AccountId.Value" : "accountId";
+            var guardPrefix = checkAccountIdHasValue ? "userContext.AccountId.HasValue && " : string.Empty;
+
+            var condition = isEnumerable
+                ? $"{guardPrefix}{targetEntityName}.{propertyName}.Contains({accountIdExpr})"
+                : $"{guardPrefix}{targetEntityName}.{propertyName} == {accountIdExpr}";
+
+            stringBuilder.AppendLine($$"""
+                                                   if ({{condition}})
+                                                   {
+                                                       {{okReturn}}
+                                                   }
+
+                                       """);
+        }
+
+        /// <summary>
+        /// Appends a permission guard statement or Result.Success to the string builder.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="permission">The required permission expression.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        public static void AppendPermissionGuardOrOk(StringBuilder stringBuilder, string permission, bool isAsync)
+        {
+            if (!string.IsNullOrWhiteSpace(permission))
+            {
+                var guardExpr = EmitPermissionGuard(permission);
+                stringBuilder.Append($"            {PermissionStatementHelper.GetReturnStatement(guardExpr, isAsync)}");
+            }
+            else
+            {
+                stringBuilder.Append($"            {PermissionStatementHelper.GetOkReturn(isAsync)}");
+            }
+        }
+
+        /// <summary>
         /// Determines whether the specified class and operation require an asynchronous implementation hook.
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> being generated.</param>
@@ -162,6 +376,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             if (definition == null)
             {
+                WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, isAsync, true, "userContext.AccountId.Value");
                 stringBuilder.Append($"            {PermissionStatementHelper.GetOkReturn(isAsync)}");
                 return;
             }
@@ -172,6 +387,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var createGuardExpr = EmitPermissionGuard(definition.CreatePermission);
                 var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
                 var overrideStatement = !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot create {entityLower} for another owner.\"", isAsync);
+
+                var managedChecksBuilder = new StringBuilder();
+                var hasManagedChecks = WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, isAsync, false, "userContext.AccountId.Value", definition.OwnerProperty);
 
                 stringBuilder.Append($$"""
                                                    if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
@@ -185,7 +403,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                                                    {
                                                        {{PermissionStatementHelper.GetReturnStatement("guard", isAsync)}}
                                                    }
+                                       """);
 
+                if (hasManagedChecks)
+                {
+                    stringBuilder.Append(ModelConstants.DoubleNewLine);
+                    stringBuilder.Append(managedChecksBuilder.ToString().TrimEnd('\r', '\n'));
+                }
+
+                stringBuilder.Append(ModelConstants.DoubleNewLine);
+
+                stringBuilder.Append($$"""
                                                    if (toCreate.{{definition.OwnerProperty}} != userContext.AccountId.Value)
                                                    {
                                                        {{overrideStatement}}
@@ -197,6 +425,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
+            WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, isAsync, true, "userContext.AccountId.Value");
             AppendPermissionGuardOrOk(stringBuilder, definition.CreatePermission, isAsync);
         }
 
@@ -281,7 +510,29 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
         private static void WriteDefaultAllowedToUpdate(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, bool isAsync)
         {
-            WriteManagedImmutableValueChecks(stringBuilder, @class, isAsync);
+            propertyPermissions.TryGetValue(@class.Name, out var propertyDefs);
+
+            var handlesOwnerSeparately = definition != null && HasMutableScalarOwnerProperty(@class, definition) && (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase)));
+            var immutableChecksBuilder = new StringBuilder();
+            var hasImmutableChecks = WriteManagedImmutablePropertyChecks(immutableChecksBuilder, @class, isAsync, handlesOwnerSeparately ? [definition.OwnerProperty] : []);
+
+            if (definition != null && (hasImmutableChecks || handlesOwnerSeparately))
+            {
+                var entityLower = @class.Name.ToLowerInvariant();
+
+                stringBuilder.AppendLine($$"""
+                                                       if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
+                                                       {
+                                                           {{PermissionStatementHelper.GetUnauthorizedReturn($"\"Unauthenticated user cannot update {entityLower}.\"", isAsync)}}
+                                                       }
+
+                                           """);
+            }
+
+            if (hasImmutableChecks)
+            {
+                stringBuilder.Append(immutableChecksBuilder);
+            }
 
             if (definition == null)
             {
@@ -289,9 +540,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
-            propertyPermissions.TryGetValue(@class.Name, out var propertyDefs);
-
-            if (HasMutableScalarOwnerProperty(@class, definition) && (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase))))
+            if (handlesOwnerSeparately)
             {
                 var entityLower = @class.Name.ToLowerInvariant();
                 var ownerProperty = QueryMatchingProperty(@class, definition.OwnerProperty);
@@ -319,50 +568,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Writes immutability guard checks for managed data-type properties that must not change during an update.
-        /// </summary>
-        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
-        /// <param name="class">The <see cref="IClass" /> being generated.</param>
-        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        private static void WriteManagedImmutableValueChecks(StringBuilder stringBuilder, IClass @class, bool isAsync)
-        {
-            var immutableProperties = @class.QueryManagedImmutableValuesOnUpdate();
-
-            if (immutableProperties.Count == 0)
-            {
-                return;
-            }
-
-            var entityLower = @class.Name.ToLowerInvariant();
-
-            foreach (var property in immutableProperties)
-            {
-                var propertyName = property.Name.CapitalizeFirstLetter();
-                var condition = property.QueryIsEnumerable() ? $"!(existingThing.{propertyName} ?? []).SequenceEqual(updatedThing.{propertyName} ?? [])" : $"existingThing.{propertyName} != updatedThing.{propertyName}";
-                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot modify immutable managed property '{propertyName}' on {entityLower}.\"", isAsync);
-
-                stringBuilder.AppendLine($$"""
-                                                       if ({{condition}})
-                                                       {
-                                                           {{failReturn}}
-                                                       }
-
-                                           """);
-            }
-        }
-
-        /// <summary>
-        /// Finds the non-redefined DTO class property matching the specified property name.
-        /// </summary>
-        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
-        /// <param name="propertyName">The property name to resolve.</param>
-        /// <returns>The matching <see cref="IProperty" />, or <see langword="null" /> if not found.</returns>
-        private static IProperty QueryMatchingProperty(IClass @class, string propertyName)
-        {
-            return @class.QueryDtoClassProperties().FirstOrDefault(property => !property.TryQueryRedefinedByProperty(@class, out _) && property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
-        }
-
-        /// <summary>
         /// Determines whether the entity defines a mutable scalar owner property (excluding <c>Id</c> and collection properties).
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> being inspected.</param>
@@ -377,44 +582,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             var property = QueryMatchingProperty(@class, definition.OwnerProperty);
             return property == null || !property.QueryIsEnumerable();
-        }
-
-        /// <summary>
-        /// Writes property change guard checks for updated properties requiring specific permissions.
-        /// </summary>
-        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
-        /// <param name="class">The <see cref="IClass" /> being generated.</param>
-        /// <param name="propertyDefs">The list of property permission definitions.</param>
-        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        public static void WritePropertyChangePermissionChecks(StringBuilder stringBuilder, IClass @class, List<PropertyPermissionDefinition> propertyDefs, bool isAsync)
-        {
-            var allProperties = @class.QueryDtoClassProperties().ToList();
-
-            foreach (var propDef in propertyDefs)
-            {
-                var matchingProp = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propDef.Property, StringComparison.OrdinalIgnoreCase));
-                var isEnum = matchingProp != null && matchingProp.QueryIsEnumerable();
-
-                if (isEnum)
-                {
-                    stringBuilder.AppendLine($"            if (!existingThing.{propDef.Property}.SequenceEqual(updatedThing.{propDef.Property}))");
-                }
-                else
-                {
-                    stringBuilder.AppendLine($"            if (existingThing.{propDef.Property} != updatedThing.{propDef.Property})");
-                }
-
-                stringBuilder.AppendLine("            {");
-                var propGuardExpr = EmitPermissionGuard(propDef.RequiredPermission);
-                stringBuilder.AppendLine($"                var guard = {propGuardExpr};");
-                stringBuilder.AppendLine();
-                stringBuilder.AppendLine("                if (guard.IsError)");
-                stringBuilder.AppendLine("                {");
-                stringBuilder.AppendLine($"                    {PermissionStatementHelper.GetReturnStatement("guard", isAsync)}");
-                stringBuilder.AppendLine("                }");
-                stringBuilder.AppendLine("            }");
-                stringBuilder.AppendLine();
-            }
         }
 
         /// <summary>
@@ -479,44 +646,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Emits a check verifying whether the user's account matches the specified property on the entity.
-        /// </summary>
-        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
-        /// <param name="class">The <see cref="IClass" /> being generated.</param>
-        /// <param name="propertyName">The property name to inspect on the entity.</param>
-        /// <param name="targetEntityName">The parameter name of the target entity instance.</param>
-        /// <param name="isAsync">Whether the enclosing method is asynchronous.</param>
-        /// <param name="checkAccountIdHasValue">Whether to emit a <c>userContext.AccountId.HasValue</c> guard instead of referencing a pre-resolved <c>accountId</c> local.</param>
-        public static void WritePropertyOwnershipCheck(StringBuilder stringBuilder, IClass @class, string propertyName, string targetEntityName, bool isAsync = false, bool checkAccountIdHasValue = true)
-        {
-            if (string.IsNullOrWhiteSpace(propertyName))
-            {
-                return;
-            }
-
-            var allProperties = @class.QueryDtoClassProperties();
-            var property = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
-
-            var isEnumerable = property != null && property.QueryIsEnumerable();
-
-            var okReturn = PermissionStatementHelper.GetOkReturn(isAsync);
-            var accountIdExpr = checkAccountIdHasValue ? "userContext.AccountId.Value" : "accountId";
-            var guardPrefix = checkAccountIdHasValue ? "userContext.AccountId.HasValue && " : string.Empty;
-
-            var condition = isEnumerable
-                ? $"{guardPrefix}{targetEntityName}.{propertyName}.Contains({accountIdExpr})"
-                : $"{guardPrefix}{targetEntityName}.{propertyName} == {accountIdExpr}";
-
-            stringBuilder.AppendLine($$"""
-                                                   if ({{condition}})
-                                                   {
-                                                       {{okReturn}}
-                                                   }
-
-                                       """);
-        }
-
-        /// <summary>
         /// Registers a Handlebars helper for a CRUD permission operation, handling the common setup boilerplate
         /// of resolving the entity class, permission definition, behavior, and async flag.
         /// </summary>
@@ -574,25 +703,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                     writer.WriteSafeString("async ");
                 }
             });
-        }
-
-        /// <summary>
-        /// Appends a permission guard statement or Result.Success to the string builder.
-        /// </summary>
-        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
-        /// <param name="permission">The required permission expression.</param>
-        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        public static void AppendPermissionGuardOrOk(StringBuilder stringBuilder, string permission, bool isAsync)
-        {
-            if (!string.IsNullOrWhiteSpace(permission))
-            {
-                var guardExpr = EmitPermissionGuard(permission);
-                stringBuilder.Append($"            {PermissionStatementHelper.GetReturnStatement(guardExpr, isAsync)}");
-            }
-            else
-            {
-                stringBuilder.Append($"            {PermissionStatementHelper.GetOkReturn(isAsync)}");
-            }
         }
     }
 }

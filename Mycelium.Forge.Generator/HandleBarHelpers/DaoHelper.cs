@@ -35,10 +35,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             ArgumentNullException.ThrowIfNull(handlebars);
 
             handlebars.RegisterHelper("Dao.CreateAsyncWriteValueTypeAndSingleReferenceProperties", CreateAsyncWriteValueTypeAndSingleReferenceProperties);
-            handlebars.RegisterHelper("Dao.CreateAsyncWriteCommandParameters", CreateAsyncWriteCommandParameters);
+            handlebars.RegisterHelper("Dao.CreateAndUpdateAsyncWriteCommandParameters", CreateAndUpdateAsyncWriteCommandParameters);
             handlebars.RegisterHelper("Dao.CreateAsyncAppendMultiReferencePropertiesToSqlBuilder", CreateAsyncAppendMultiReferencePropertiesToSqlBuilder);
             handlebars.RegisterHelper("Dao.UpdateAsyncWriteValueTypeAndSingleReferenceProperties", UpdateAsyncWriteValueTypeAndSingleReferenceProperties);
-            handlebars.RegisterHelper("Dao.UpdateAsyncWriteCommandParameters", UpdateAsyncWriteCommandParameters);
             handlebars.RegisterHelper("Dao.UpdateAsyncAppendMultiReferencePropertiesToSqlBuilder", UpdateAsyncAppendMultiReferencePropertiesToSqlBuilder);
             handlebars.RegisterHelper("Dao.ReadAsyncWriteReadSQL", ReadAsyncWriteReadSql);
             handlebars.RegisterHelper("Dao.WriteMapToDto", WriteMapToDto);
@@ -100,45 +99,25 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Writes NpgsqlCommand parameter bindings for single reference properties during <c>CreateAsync</c>.
+        /// Writes NpgsqlCommand parameter bindings for all single reference properties.
         /// </summary>
         /// <param name="writer">The <see cref="EncodedTextWriter" />.</param>
         /// <param name="context">The Handlebars <see cref="Context" />.</param>
         /// <param name="arguments">The Handlebars <see cref="Arguments" />.</param>
-        private static void CreateAsyncWriteCommandParameters(EncodedTextWriter writer, Context context, Arguments arguments)
+        private static void CreateAndUpdateAsyncWriteCommandParameters(EncodedTextWriter writer, Context context, Arguments arguments)
         {
-            var @class = arguments.QuerySingle<IClass>("Dao.CreateAsyncWriteCommandParameters");
-            WriteCommandParameters(writer, @class, false);
-        }
+            var @class = arguments.QuerySingle<IClass>("Dao.CreateAndUpdateAsyncWriteCommandParameters");
 
-        /// <summary>
-        /// Writes NpgsqlCommand parameter bindings for mutable single reference properties during <c>UpdateAsync</c>.
-        /// </summary>
-        /// <param name="writer">The <see cref="EncodedTextWriter" />.</param>
-        /// <param name="context">The Handlebars <see cref="Context" />.</param>
-        /// <param name="arguments">The Handlebars <see cref="Arguments" />.</param>
-        private static void UpdateAsyncWriteCommandParameters(EncodedTextWriter writer, Context context, Arguments arguments)
-        {
-            var @class = arguments.QuerySingle<IClass>("Dao.UpdateAsyncWriteCommandParameters");
-            WriteCommandParameters(writer, @class, true);
-        }
-
-        /// <summary>
-        /// Writes NpgsqlCommand parameter bindings for single reference properties, optionally omitting <c>OnCreate</c>-only
-        /// properties.
-        /// </summary>
-        /// <param name="writer">The <see cref="EncodedTextWriter" />.</param>
-        /// <param name="class">The concrete UML <see cref="IClass" /> being persisted.</param>
-        /// <param name="excludeOnCreateOnly">Whether to exclude <c>OnCreate</c>-only managed foreign-key properties.</param>
-        private static void WriteCommandParameters(EncodedTextWriter writer, IClass @class, bool excludeOnCreateOnly)
-        {
             var allSuperClassesThatDeriveFromThing = @class.QuerySuperClassesDerivingFromThing();
             var commandParametersToWrite = new StringBuilder();
             var dtoName = @class.Name.LowerCaseFirstLetter();
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                var singleReferenceProperties = thingDerivedClass.QuerySqlSingleReferenceProperties().Where(property => !excludeOnCreateOnly || !property.QueryIsManagedOnCreateOnly()).Distinct().ToList();
+                var singleReferenceProperties = thingDerivedClass
+                    .QuerySqlSingleReferenceProperties()
+                    .Distinct()
+                    .ToList();
 
                 foreach (var singleReferenceProperty in singleReferenceProperties)
                 {
@@ -237,8 +216,10 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             foreach (var thingDerivedClass in allSuperClassesThatDeriveFromThing)
             {
-                // OnCreate-only foreign key columns (APIKey.owner, OrganizationInvitation.owner, PackageInvitation.owner) are intentionally omitted on UPDATE to preserve creation-time ownership.
-                var singleReferenceProperties = thingDerivedClass.QuerySqlSingleReferenceProperties().Where(property => !property.QueryIsManagedOnCreateOnly()).Distinct().ToList();
+                var singleReferenceProperties = thingDerivedClass
+                    .QuerySqlSingleReferenceProperties()
+                    .Distinct()
+                    .ToList();
 
                 var sqlSetters = singleReferenceProperties
                     .Select(property => $"{property.QuerySqlAttributeName()} = @{QuerySqlParameterName(thingDerivedClass, property, @class)}")
@@ -671,7 +652,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 .OrderBy(x => x, StringComparer.Ordinal)
                 .ToList();
 
-            return $"@data - ARRAY[{string.Join(", ", referencePropertyNames)}]";
+            return referencePropertyNames.Count == 0 ? "@data" : $"@data - ARRAY[{string.Join(", ", referencePropertyNames)}]";
         }
 
         /// <summary>

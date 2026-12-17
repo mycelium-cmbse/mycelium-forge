@@ -94,7 +94,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             var maintainerId = Guid.NewGuid();
             var maintainerUserContext = CreateAccountUserContext(maintainerId, "maintainerUser");
             var package = this.CreatePackage([this.userId], [maintainerId]);
-            var invitation = this.CreateInvitation(this.packageId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
+            var invitation = this.CreateInvitation(this.userId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
 
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(package));
 
@@ -126,16 +126,39 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             var orgMemberId = Guid.NewGuid();
             var orgPackage = new Package { Id = this.packageId, Owner = orgId, PackageOwner = [this.userId], PackageMaintainer = [] };
             var organization = new Organization { Id = orgId, Administrator = [orgAdminId], Member = [orgAdminId, orgMemberId] };
+            var orgAdminInvitation = this.CreateInvitation(orgAdminId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(orgPackage));
             this.organizationServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ((IEnumerable<Guid>)ids).Contains(orgId)))).ReturnsAsync(ImmutableList.Create<IOrganization>(organization));
 
-            var orgAdminResult = await this.permissionService.IsAllowedToCreate(CreateAccountUserContext(orgAdminId, "orgAdmin"), invitation, this.transaction);
-            var orgMemberResult = await this.permissionService.IsAllowedToCreate(CreateAccountUserContext(orgMemberId, "orgMember"), invitation, this.transaction);
+            var orgAdminContext = CreateAccountUserContext(orgAdminId, "orgAdmin");
+            var orgAdminResult = await this.permissionService.IsAllowedToCreate(orgAdminContext, orgAdminInvitation, this.transaction);
+            var orgMemberResult = await this.permissionService.IsAllowedToCreate(CreateAccountUserContext(orgMemberId, "orgMember"), orgAdminInvitation, this.transaction);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(orgAdminResult.IsError, Is.False);
                 Assert.That(orgMemberResult.IsError, Is.True);
+            }
+
+            // Case 6: Package owner and organization administrator creating with mismatched Owner are denied; installation administrator is still allowed
+            var mismatchedOwnerInvitation = this.CreateInvitation(this.otherUserId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
+            var orgAdminMismatchedOwnerResult = await this.permissionService.IsAllowedToCreate(orgAdminContext, mismatchedOwnerInvitation, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(orgAdminMismatchedOwnerResult.IsError, Is.True);
+                Assert.That(orgAdminMismatchedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+            }
+
+            this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(package));
+            var ownerMismatchedOwnerResult = await this.permissionService.IsAllowedToCreate(this.packageOwnerUserContext, mismatchedOwnerInvitation, this.transaction);
+            var adminMismatchedOwnerResult = await this.permissionService.IsAllowedToCreate(this.adminUserContext, mismatchedOwnerInvitation, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ownerMismatchedOwnerResult.IsError, Is.True);
+                Assert.That(ownerMismatchedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(adminMismatchedOwnerResult.IsError, Is.False);
             }
         }
 

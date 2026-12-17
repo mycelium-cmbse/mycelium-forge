@@ -488,6 +488,17 @@ namespace Mycelium.Forge.Generator.Extensions
             }
 
             /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is a single-valued or multi-valued non-data-type reference that is immutable on update.
+            /// </summary>
+            /// <returns>True if the property is an <c>OnCreate</c>-only reference, false otherwise.</returns>
+            public bool QueryIsManagedImmutableReferenceOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryIsManagedOnCreateOnly() && !property.QueryIsDataType();
+            }
+
+            /// <summary>
             /// Resolves the declaring <see cref="IClass" /> for the <see cref="IProperty" />.
             /// </summary>
             /// <returns>The declaring <see cref="IClass" />.</returns>

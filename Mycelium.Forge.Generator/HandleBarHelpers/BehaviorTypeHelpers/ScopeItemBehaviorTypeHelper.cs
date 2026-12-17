@@ -55,6 +55,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         {
             var config = this.GetConfiguration(definition, behavior);
             var (personalArg, platformArg) = FormatManageArguments(config);
+            PermissionHelper.WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, true, true, "userContext.AccountId.Value", config.OwnerProperty);
             stringBuilder.Append($"            return await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, toCreate.{config.OwnerProperty}, this.{config.ScopeServiceField}, \"{@class.Name.ToLowerInvariant()}\", transaction, {personalArg}, {platformArg});");
         }
 
@@ -89,15 +90,46 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             var config = this.GetConfiguration(definition, behavior);
             var (personalArg, platformArg) = FormatManageArguments(config);
             var entityLower = @class.Name.ToLowerInvariant();
+            var ownerProperty = PermissionHelper.QueryMatchingProperty(@class, config.OwnerProperty);
+            var isOwnerManagedOnCreateOnly = ownerProperty != null && ownerProperty.QueryIsManagedOnCreateOnly();
 
-            var ownerChangeStatement = !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
+            var ownerChangeStatement = !isOwnerManagedOnCreateOnly && !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
                 ? $"PermissionGuard.GuardPermission(userContext, PermissionKind.{config.PlatformManagePermission})"
                 : $"Error.Forbidden(description: \"Access denied: cannot reassign {entityLower} owner.\")";
 
-            stringBuilder.Append($$"""
-                                               var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+            var immutableChecksBuilder = new StringBuilder();
+            var hasImmutableChecks = PermissionHelper.WriteManagedImmutablePropertyChecks(immutableChecksBuilder, @class, true, config.OwnerProperty);
 
-                                               if (existingResult.IsError || existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
+            if (!hasImmutableChecks)
+            {
+                stringBuilder.Append($$"""
+                                                   var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+
+                                                   if (existingResult.IsError || existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
+                                                   {
+                                                       return existingResult;
+                                                   }
+
+                                                   return {{ownerChangeStatement}};
+                                       """);
+
+                return;
+            }
+
+            stringBuilder.AppendLine($$"""
+                                                   var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+
+                                                   if (existingResult.IsError)
+                                                   {
+                                                       return existingResult;
+                                                   }
+
+                                       """);
+
+            stringBuilder.Append(immutableChecksBuilder);
+
+            stringBuilder.Append($$"""
+                                               if (existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
                                                {
                                                    return existingResult;
                                                }

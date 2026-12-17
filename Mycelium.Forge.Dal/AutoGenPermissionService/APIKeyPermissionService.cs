@@ -93,6 +93,11 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether updating is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToUpdateImplementation(IUserContext userContext, IAPIKey existingThing, IAPIKey updatedThing, NpgsqlTransaction transaction)
         {
+            if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
+            {
+                return ErrorOrFactory.FromAsync<Success>(Error.Unauthorized(description: "Unauthenticated user cannot update apikey."));
+            }
+
             if (!(existingThing.SecretHash ?? []).SequenceEqual(updatedThing.SecretHash ?? []))
             {
                 return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable managed property 'SecretHash' on apikey."));
