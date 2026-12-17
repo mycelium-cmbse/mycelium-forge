@@ -18,6 +18,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
     using Mycelium.Forge.Generator.Extensions;
     using Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers;
 
+    using uml4net.Classification;
     using uml4net.Extensions;
     using uml4net.StructuredClassifiers;
 
@@ -280,6 +281,8 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
         private static void WriteDefaultAllowedToUpdate(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, bool isAsync)
         {
+            WriteManagedImmutableValueChecks(stringBuilder, @class, isAsync);
+
             if (definition == null)
             {
                 stringBuilder.Append($"            {PermissionStatementHelper.GetOkReturn(isAsync)}");
@@ -291,8 +294,10 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             if (HasMutableScalarOwnerProperty(@class, definition) && (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase))))
             {
                 var entityLower = @class.Name.ToLowerInvariant();
+                var ownerProperty = QueryMatchingProperty(@class, definition.OwnerProperty);
+                var isManagedOnCreateOnly = ownerProperty != null && ownerProperty.QueryIsManagedOnCreateOnly();
                 var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
-                var overrideStatement = !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
+                var overrideStatement = !isManagedOnCreateOnly && !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
 
                 stringBuilder.AppendLine($$"""
                                                        if (existingThing.{{definition.OwnerProperty}} != updatedThing.{{definition.OwnerProperty}})
@@ -314,6 +319,50 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Writes immutability guard checks for managed data-type properties that must not change during an update.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        private static void WriteManagedImmutableValueChecks(StringBuilder stringBuilder, IClass @class, bool isAsync)
+        {
+            var immutableProperties = @class.QueryManagedImmutableValuesOnUpdate();
+
+            if (immutableProperties.Count == 0)
+            {
+                return;
+            }
+
+            var entityLower = @class.Name.ToLowerInvariant();
+
+            foreach (var property in immutableProperties)
+            {
+                var propertyName = property.Name.CapitalizeFirstLetter();
+                var condition = property.QueryIsEnumerable() ? $"!(existingThing.{propertyName} ?? []).SequenceEqual(updatedThing.{propertyName} ?? [])" : $"existingThing.{propertyName} != updatedThing.{propertyName}";
+                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot modify immutable managed property '{propertyName}' on {entityLower}.\"", isAsync);
+
+                stringBuilder.AppendLine($$"""
+                                                       if ({{condition}})
+                                                       {
+                                                           {{failReturn}}
+                                                       }
+
+                                           """);
+            }
+        }
+
+        /// <summary>
+        /// Finds the non-redefined DTO class property matching the specified property name.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> to inspect.</param>
+        /// <param name="propertyName">The property name to resolve.</param>
+        /// <returns>The matching <see cref="IProperty" />, or <see langword="null" /> if not found.</returns>
+        private static IProperty QueryMatchingProperty(IClass @class, string propertyName)
+        {
+            return @class.QueryDtoClassProperties().FirstOrDefault(property => !property.TryQueryRedefinedByProperty(@class, out _) && property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Determines whether the entity defines a mutable scalar owner property (excluding <c>Id</c> and collection properties).
         /// </summary>
         /// <param name="class">The <see cref="IClass" /> being inspected.</param>
@@ -326,7 +375,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return false;
             }
 
-            var property = @class.QueryDtoClassProperties().FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase));
+            var property = QueryMatchingProperty(@class, definition.OwnerProperty);
             return property == null || !property.QueryIsEnumerable();
         }
 

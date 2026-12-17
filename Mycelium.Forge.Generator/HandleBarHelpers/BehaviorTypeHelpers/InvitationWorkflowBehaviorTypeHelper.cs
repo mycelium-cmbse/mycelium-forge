@@ -115,6 +115,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             var createPermCheck = PermissionStatementHelper.FormatHasPermissionCheck(config.AdminPermission, config.CreatePermission);
             var scopeCheckBlock = BuildScopeAccessBlock(config, $"toCreate.{config.ScopeProperty}", ScopeResultVariableName);
 
+            var ownerCheckBlock = string.IsNullOrWhiteSpace(config.OwnerProperty)
+                ? string.Empty
+                : $$"""
+
+
+                                if (toCreate.{{config.OwnerProperty}} != accountId)
+                                {
+                                    return Error.Forbidden(description: "Access denied: cannot create an invitation for another owner.");
+                                }
+                    """;
+
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
                                                {
@@ -126,7 +137,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                if ({{createPermCheck}})
                                                {
                                                    return Result.Success;
-                                               }
+                                               }{{ownerCheckBlock}}
 
                                    {{scopeCheckBlock}}
 

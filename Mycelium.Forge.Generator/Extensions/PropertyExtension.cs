@@ -17,6 +17,10 @@ namespace Mycelium.Forge.Generator.Extensions
     using uml4net.StructuredClassifiers;
     using uml4net.Values;
 
+    using EnterpriseArchitectAttribute = uml4net.xmi.Extensions.EnterpriseArchitect.Structure.IAttribute;
+    using EnterpriseArchitectConnector = uml4net.xmi.Extensions.EnterpriseArchitect.Structure.IConnector;
+    using EnterpriseArchitectTag = uml4net.xmi.Extensions.EnterpriseArchitect.Structure.ITag;
+
     /// <summary>
     /// Extension class for the <see cref="IProperty" /> interface for SQL schema generation.
     /// </summary>
@@ -369,7 +373,118 @@ namespace Mycelium.Forge.Generator.Extensions
             {
                 ArgumentNullException.ThrowIfNull(property);
 
-                return QueryIsIndexable(property, []);
+                return QueryHasMyceliumStereotype(property, ModelConstants.IndexStereotypeName, []);
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> carries the Mycelium profile <c>&lt;&lt;managed&gt;&gt;</c> stereotype,
+            /// including transitive inheritance along <see cref="IProperty.RedefinedProperty" />.
+            /// </summary>
+            /// <returns>True if the property or any property it redefines has the <c>Mycelium:managed</c> stereotype, false otherwise.</returns>
+            public bool QueryIsManaged()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return QueryHasMyceliumStereotype(property, ModelConstants.ManagedStereotypeName, []);
+            }
+
+            /// <summary>
+            /// Queries the Enterprise Architect <c>onAction</c> tokens declared on a <c>&lt;&lt;managed&gt;&gt;</c> property,
+            /// including transitive inheritance along <see cref="IProperty.RedefinedProperty" />.
+            /// </summary>
+            /// <returns>A deduplicated list of supported <c>onAction</c> tokens, or an empty list if not managed.</returns>
+            /// <exception cref="InvalidOperationException">Thrown when an unsupported <c>onAction</c> token is encountered.</exception>
+            public IReadOnlyList<string> QueryManagedOnActions()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                if (!property.QueryIsManaged())
+                {
+                    return [];
+                }
+
+                List<string> actions = [];
+                CollectManagedOnActions(property, [], actions);
+
+                return actions.Distinct(StringComparer.Ordinal).ToArray();
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is managed with the <c>OnCreate</c> action.
+            /// </summary>
+            /// <returns>True if the property is managed on creation, false otherwise.</returns>
+            public bool QueryIsManagedOnCreate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryManagedOnActions().Contains(ModelConstants.OnCreateAction, StringComparer.Ordinal);
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is managed with the <c>OnUpdate</c> action.
+            /// </summary>
+            /// <returns>True if the property is managed on update, false otherwise.</returns>
+            public bool QueryIsManagedOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryManagedOnActions().Contains(ModelConstants.OnUpdateAction, StringComparer.Ordinal);
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is managed exclusively on creation and not on update.
+            /// </summary>
+            /// <returns>True if the property is managed on creation only, false otherwise.</returns>
+            public bool QueryIsManagedOnCreateOnly()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryIsManagedOnCreate() && !property.QueryIsManagedOnUpdate();
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is a database-managed timestamp declared on <c>Thing</c>.
+            /// </summary>
+            /// <returns>True if the property is a managed <see cref="DateTime" /> timestamp owned by <c>Thing</c>, false otherwise.</returns>
+            public bool QueryIsDatabaseManagedTimestamp()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryIsManaged() && (property.QueryIsManagedOnCreate() || property.QueryIsManagedOnUpdate()) && property.QueryIsDataType() && string.Equals(property.Type?.Name, nameof(DateTime), StringComparison.Ordinal) && (property.Class != null || property.Owner is IClass || property.Opposite?.Type is IClass) && property.QueryDeclaringClass().IsThingClass();
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is a single-valued <c>Account</c> reference assigned on creation.
+            /// </summary>
+            /// <returns>True if the property is managed on creation and references a single <c>Account</c>, false otherwise.</returns>
+            public bool QueryIsManagedAccountReferenceOnCreate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryIsManagedOnCreate() && QueryIsSingleAccountReference(property);
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is a single-valued <c>Account</c> reference assigned on update.
+            /// </summary>
+            /// <returns>True if the property is managed on update and references a single <c>Account</c>, false otherwise.</returns>
+            public bool QueryIsManagedAccountReferenceOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                return property.QueryIsManagedOnUpdate() && QueryIsSingleAccountReference(property);
+            }
+
+            /// <summary>
+            /// Queries whether the <see cref="IProperty" /> is a non-timestamp data-type value that is immutable on update.
+            /// </summary>
+            /// <returns>True if the property is an <c>OnCreate</c>-only non-<see cref="DateTime" /> data type, false otherwise.</returns>
+            public bool QueryIsManagedImmutableValueOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(property);
+
+                // TODO (#271): DateTime properties are excluded from OnCreate-only update immutability because Invitation.experiesAt (renamed expiresAt in 0.7.0) is legitimately updated on resend. Once #271 removes onAction="OnCreate" from it, replace the DateTime exclusion with !property.QueryIsDatabaseManagedTimestamp().
+                return property.QueryIsManagedOnCreateOnly() && property.QueryIsDataType() && !string.Equals(property.Type?.Name, nameof(DateTime), StringComparison.Ordinal);
             }
 
             /// <summary>
@@ -386,72 +501,114 @@ namespace Mycelium.Forge.Generator.Extensions
                        ?? property.Opposite?.Type as IClass
                        ?? throw new InvalidOperationException($"Cannot resolve declaring class for property '{property.Name}' (XmiId: '{property.XmiId}').");
             }
+        }
 
-            /*
-             * To be done in #227 (Mycelium profile <<managed>> & onAction follow-up):
-             *
-             * Forge model 0.6 introduces the <<managed>> stereotype (ProfileName: "Mycelium", StereoTypeName: "managed")
-             * and an accompanying Enterprise Architect tagged value `onAction` to mark system/server-managed properties
-             * that clients must not freely supply or overwrite.
-             *
-             * 1. How uml4net exposes them at generation time:
-             *    - <<managed>> is exposed directly on IProperty via `property.QueryStereoTypeApplications()`
-             *      (uml4net.Profiling.StereoTypeApplicationExtensions), where ProfileName == "Mycelium" and
-             *      StereoTypeName == "managed". Note: this works for both OwnedAttribute properties AND reverse
-             *      composite `owner` association ends (e.g. APIKey.owner, OrganizationInvitation.owner,
-             *      PackageInvitation.owner).
-             *    - `onAction` is NOT currently populated on `StereoTypeApplication.TaggedValues` by uml4net 9.1.0;
-             *      instead it lives in the EA XMI extension (`xmiReaderResult.XmiRoot.Extensions`) on:
-             *        * `Element.Attributes[].Tags` (for class-owned attributes), matched by `ea_guid` / XMI id
-             *        * `Connector.SourceEnd.Tags` (for association ends like `owner`)
-             *      Values observed in 0.6.0:
-             *        * `onAction="OnCreate"` (11 properties):
-             *            Thing.createdAt, APIKey.secretHash, APIKey.owner, Invitation.experiesAt,
-             *            OrganizationInvitation.owner, PackageInvitation.owner, PackageVersion.checkSum,
-             *            PackageVersion.fileExtension, PackageVersion.publicationDate, PackageVersion.sizeInBytes,
-             *            Scope.origin
-             *        * `onAction="OnCreate,OnUpdate"` (1 property):
-             *            Thing.modifiedAt
-             *        * No `onAction` tag (7 <<managed>> properties mutated by dedicated workflows/endpoints):
-             *            Account.avatarBlobReference, APIKey.lastUsedAt, APIKey.revokedAt,
-             *            Invitation.status, Organization.LogoBlobReference, PackageVersion.downloadCount,
-             *            ProfileType.LogoBlobReference
-             *
-             * 2. Potential codegen / runtime touchpoints to evaluate:
-             *    - DtoValidatorHelper: currently hardcodes skipping `CreatedAt` and `ModifiedAt` (ShouldSkipProperty).
-             *      We could skip validation for `<<managed>>` properties populated server-side (especially `OnCreate`
-             *      when creating DTOs before persistence, or conditionally based on `onAction`), while checking
-             *      existing rules like `SecretHash`, `CheckSum`, `DownloadCount`, etc.
-             *    - DTOs (`Property.WriteForDTOClass` / `Property.WriteForDTOInterface`): decide whether `<<managed>>`
-             *      properties should remain `{ get; set; }` (needed when services/mappers/seeders construct or
-             *      clone DTOs, e.g. `AcceptInvitationAsync` mutating `Status` or DB-read mapping) or use restricted
-             *      setters / separate server-mutation helpers.
-             *    - PermissionService / ServiceBase (`BeforeCreate` / `BeforeUpdate`): enforce immutability or reject
-             *      client-supplied changes on `<<managed>>` properties (e.g. preventing callers from modifying
-             *      `OnCreate`-only properties during `UpdateAsync`, or restoring server-managed fields from `existing`).
-             */
+        /// <summary>
+        /// Determines whether <paramref name="property" /> is a single-valued reference to the <c>Account</c> class.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <returns>True if the property is non-enumerable and typed as <c>Account</c>, false otherwise.</returns>
+        private static bool QueryIsSingleAccountReference(IProperty property)
+        {
+            return !property.QueryIsEnumerable() && property.Type is IClass targetClass && string.Equals(targetClass.Name, ModelConstants.AccountName, StringComparison.Ordinal);
         }
 
         /// <summary>
         /// Recursively determines whether <paramref name="property" /> or any property along its
-        /// <see cref="IProperty.RedefinedProperty" /> chain has the <c>Mycelium:index</c> stereotype.
+        /// <see cref="IProperty.RedefinedProperty" /> chain carries the specified stereotype from the Mycelium profile.
         /// </summary>
         /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <param name="stereotypeName">The Mycelium stereotype name to match.</param>
         /// <param name="visited">The set of already visited <see cref="IProperty" /> instances to guard against cycles.</param>
-        /// <returns>True if an index stereotype is found, false otherwise.</returns>
-        private static bool QueryIsIndexable(IProperty property, HashSet<IProperty> visited)
+        /// <returns>True if the matching stereotype is found, false otherwise.</returns>
+        private static bool QueryHasMyceliumStereotype(IProperty property, string stereotypeName, HashSet<IProperty> visited)
         {
             if (!visited.Add(property))
             {
                 return false;
             }
 
-            if (property.QueryStereoTypeApplication("index") != null)
+            if (property.QueryStereoTypeApplication(stereotypeName) is { ProfileName: ModelConstants.MyceliumProfileName })
             {
                 return true;
             }
 
-            return property.RedefinedProperty.Any(redefined => QueryIsIndexable(redefined, visited));
+            return property.RedefinedProperty.Any(redefined => QueryHasMyceliumStereotype(redefined, stereotypeName, visited));
+        }
+
+        /// <summary>
+        /// Recursively collects validated <c>onAction</c> tokens from Enterprise Architect attribute and connector extenders
+        /// across <paramref name="property" /> and its <see cref="IProperty.RedefinedProperty" /> chain.
+        /// </summary>
+        /// <param name="property">The <see cref="IProperty" /> to inspect.</param>
+        /// <param name="visited">The set of already visited <see cref="IProperty" /> instances to guard against cycles.</param>
+        /// <param name="actions">The list accumulating parsed action tokens.</param>
+        /// <exception cref="InvalidOperationException">Thrown when an unsupported <c>onAction</c> token is encountered.</exception>
+        private static void CollectManagedOnActions(IProperty property, HashSet<IProperty> visited, List<string> actions)
+        {
+            if (!visited.Add(property))
+            {
+                return;
+            }
+
+            if (property.Cache?.TryGetExtenders(property, out var attributeExtenders) == true && attributeExtenders != null)
+            {
+                foreach (var attribute in attributeExtenders.OfType<EnterpriseArchitectAttribute>())
+                {
+                    AddOnActionTags(attribute.Tags, property, actions);
+                }
+            }
+
+            if (property.Association is { } association && association.Cache?.TryGetExtenders(association, out var connectorExtenders) == true && connectorExtenders != null)
+            {
+                var isSourceEnd = property.XmiId != null && property.XmiId.Contains("src", StringComparison.Ordinal);
+
+                foreach (var connector in connectorExtenders.OfType<EnterpriseArchitectConnector>())
+                {
+                    var connectorEnd = isSourceEnd ? connector.Source : connector.Target;
+                    AddOnActionTags(connectorEnd?.Tags, property, actions);
+                }
+            }
+
+            foreach (var redefined in property.RedefinedProperty)
+            {
+                CollectManagedOnActions(redefined, visited, actions);
+            }
+        }
+
+        /// <summary>
+        /// Parses and validates <c>onAction</c> tag values from the supplied Enterprise Architect tags.
+        /// </summary>
+        /// <param name="tags">The Enterprise Architect tags to inspect.</param>
+        /// <param name="property">The <see cref="IProperty" /> used in exception messages for invalid tokens.</param>
+        /// <param name="actions">The list accumulating parsed action tokens.</param>
+        /// <exception cref="InvalidOperationException">Thrown when an unsupported <c>onAction</c> token is encountered.</exception>
+        private static void AddOnActionTags(IEnumerable<EnterpriseArchitectTag> tags, IProperty property, List<string> actions)
+        {
+            if (tags == null)
+            {
+                return;
+            }
+
+            foreach (var tag in tags)
+            {
+                if (!string.Equals(tag.Name, ModelConstants.OnActionTaggedValueName, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(tag.Value))
+                {
+                    continue;
+                }
+
+                var tokens = tag.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                foreach (var token in tokens)
+                {
+                    if (!string.Equals(token, ModelConstants.OnCreateAction, StringComparison.Ordinal) && !string.Equals(token, ModelConstants.OnUpdateAction, StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException($"Unsupported {ModelConstants.OnActionTaggedValueName} value '{token}' on property '{property.Name}' (XmiId: '{property.XmiId}').");
+                    }
+
+                    actions.Add(token);
+                }
+            }
         }
     }
 }

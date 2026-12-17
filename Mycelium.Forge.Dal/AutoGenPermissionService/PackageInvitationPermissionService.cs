@@ -79,6 +79,11 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
                 return Result.Success;
             }
 
+            if (toCreate.Owner != accountId)
+            {
+                return Error.Forbidden(description: "Access denied: cannot create an invitation for another owner.");
+            }
+
             var scopeResult = await this.packageService.ReadAsync(userContext, transaction, CancellationToken.None, [toCreate.Package]);
 
             if (!scopeResult.IsError && scopeResult.Value.Count > 0)

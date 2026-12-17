@@ -71,6 +71,11 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether updating is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToUpdateImplementation(IUserContext userContext, IAccount existingThing, IAccount updatedThing, NpgsqlTransaction transaction)
         {
+            if (existingThing.Origin != updatedThing.Origin)
+            {
+                return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable managed property 'Origin' on account."));
+            }
+
             if (userContext.AccountId.HasValue && existingThing.Id == userContext.AccountId.Value)
             {
                 return ErrorOrFactory.FromAsync(Result.Success);

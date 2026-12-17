@@ -202,9 +202,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         {
             var config = this.GetConfiguration(definition, behavior);
 
-            var immutableProperties = @class.QueryDtoClassProperties()
-                .Where(p => !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.CreatedAt, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.ModifiedAt, StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+            var immutableProperties = @class.QueryDtoClassProperties().Where(p => !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.QueryIsDatabaseManagedTimestamp() && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase))).ToList();
 
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)

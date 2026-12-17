@@ -48,7 +48,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         {
             if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
             {
-                return Task.FromResult<ErrorOr<Success>>(Error.Unauthorized(description: "Unauthenticated user cannot create a apikey."));
+                return ErrorOrFactory.FromAsync<Success>(Error.Unauthorized(description: "Unauthenticated user cannot create a apikey."));
             }
 
             var guard = PermissionGuard.GuardPermission(userContext, PermissionKind.IssueApiKey);
@@ -93,9 +93,14 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether updating is permitted.</returns>
         protected override Task<ErrorOr<Success>> IsAllowedToUpdateImplementation(IUserContext userContext, IAPIKey existingThing, IAPIKey updatedThing, NpgsqlTransaction transaction)
         {
+            if (!(existingThing.SecretHash ?? []).SequenceEqual(updatedThing.SecretHash ?? []))
+            {
+                return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable managed property 'SecretHash' on apikey."));
+            }
+
             if (existingThing.Owner != updatedThing.Owner)
             {
-                return Task.FromResult(PermissionGuard.GuardPermission(userContext, PermissionKind.RevokeAnyApiKey));
+                return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot reassign apikey owner."));
             }
 
             if (userContext.AccountId.HasValue && existingThing.Owner == userContext.AccountId.Value)

@@ -120,6 +120,16 @@ namespace Mycelium.Forge.Dal.Services
                 this.Logger.LogDebug("Starting CreateAsync for {Count} {ClassKind} instances within transaction", dtoList.Count, ClassKind);
             }
 
+            foreach (var dto in dtoList)
+            {
+                var assignResult = await this.AssignManagedValuesOnCreateAsync(userContext, transaction, dto, token);
+
+                if (assignResult.IsError)
+                {
+                    return assignResult.Errors;
+                }
+            }
+
             var validationResult = await this.AreValid(dtoList);
 
             if (validationResult.IsError)
@@ -303,6 +313,16 @@ namespace Mycelium.Forge.Dal.Services
             if (this.Logger.IsEnabled(LogLevel.Debug))
             {
                 this.Logger.LogDebug("Starting UpdateAsync for {Count} {ClassKind} instances within transaction", dtoList.Count, ClassKind);
+            }
+
+            foreach (var dto in dtoList)
+            {
+                var assignResult = await this.AssignManagedValuesOnUpdateAsync(userContext, transaction, dto, token);
+
+                if (assignResult.IsError)
+                {
+                    return assignResult.Errors;
+                }
             }
 
             var validationResult = await this.AreValid(dtoList);
@@ -615,6 +635,32 @@ namespace Mycelium.Forge.Dal.Services
 
                 return Error.Failure(description: exception.Message);
             }
+        }
+
+        /// <summary>
+        /// Hook invoked within the create transaction for each instance before DTO validation to assign server-managed values.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="dto">The <typeparamref name="T" /> instance about to be validated and created.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether assignment succeeded.</returns>
+        protected virtual Task<ErrorOr<Success>> AssignManagedValuesOnCreateAsync(IUserContext userContext, NpgsqlTransaction transaction, T dto, CancellationToken token)
+        {
+            return ErrorOrFactory.FromAsync(Result.Success);
+        }
+
+        /// <summary>
+        /// Hook invoked within the update transaction for each instance before DTO validation to assign server-managed values.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="dto">The <typeparamref name="T" /> instance about to be validated and updated.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether assignment succeeded.</returns>
+        protected virtual Task<ErrorOr<Success>> AssignManagedValuesOnUpdateAsync(IUserContext userContext, NpgsqlTransaction transaction, T dto, CancellationToken token)
+        {
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>

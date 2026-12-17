@@ -407,6 +407,62 @@ namespace Mycelium.Forge.Generator.Extensions
 
                 return compositeProperties.SelectMany(compositeProperty => QueryRulesForComposite(compositeProperty, candidateProperties, sqlTableName)).DistinctBy(rule => (rule.OwnerProperty.Name, rule.UniqueProperty.Name)).OrderBy(rule => rule.OwnerProperty.Name, StringComparer.Ordinal).ThenBy(rule => rule.UniqueProperty.Name, StringComparer.Ordinal).ToList();
             }
+
+            /// <summary>
+            /// Queries the database-managed timestamp properties on this class.
+            /// </summary>
+            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing database-managed timestamps.</returns>
+            public IReadOnlyList<IProperty> QueryDatabaseManagedTimestampProperties()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsDatabaseManagedTimestamp());
+            }
+
+            /// <summary>
+            /// Queries the single-valued <c>Account</c> reference properties assigned on creation for this class.
+            /// </summary>
+            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing managed account references assigned on create.</returns>
+            public IReadOnlyList<IProperty> QueryManagedAccountReferencesAssignedOnCreate()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedAccountReferenceOnCreate());
+            }
+
+            /// <summary>
+            /// Queries the single-valued <c>Account</c> reference properties assigned on update for this class.
+            /// </summary>
+            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing managed account references assigned on update.</returns>
+            public IReadOnlyList<IProperty> QueryManagedAccountReferencesAssignedOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedAccountReferenceOnUpdate());
+            }
+
+            /// <summary>
+            /// Queries the managed data-type properties that are immutable on update for this class.
+            /// </summary>
+            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing managed values immutable on update.</returns>
+            public IReadOnlyList<IProperty> QueryManagedImmutableValuesOnUpdate()
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+
+                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedImmutableValueOnUpdate());
+            }
+        }
+
+        /// <summary>
+        /// Queries non-derived, non-redefined DTO class properties on <paramref name="class" /> matching <paramref name="predicate" />,
+        /// deduplicated and ordered by property name.
+        /// </summary>
+        /// <param name="class">The subject <see cref="IClass" /> to inspect.</param>
+        /// <param name="predicate">The predicate used to filter candidate properties.</param>
+        /// <returns>The ordered, deduplicated list of matching <see cref="IProperty" /> instances.</returns>
+        private static IReadOnlyList<IProperty> QueryFilteredDtoClassProperties(IClass @class, Func<IProperty, bool> predicate)
+        {
+            return @class.QueryDtoClassProperties().Where(property => !property.IsDerived && !property.IsDerivedUnion && !property.TryQueryRedefinedByProperty(@class, out _) && predicate(property)).DistinctBy(property => property.Name, StringComparer.Ordinal).OrderBy(property => property.Name, StringComparer.Ordinal).ToList();
         }
 
         /// <summary>
