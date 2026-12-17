@@ -90,72 +90,22 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Writes create guard checks for managed <c>Account</c> reference properties assigned on creation.
+        /// Writes immutability guard checks for configured immutable properties that must not change during an update.
         /// </summary>
         /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
         /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="definition">The entity permission definition.</param>
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        /// <param name="emitUnauthenticatedCheck">Whether to emit an unauthenticated user guard before the property checks.</param>
-        /// <param name="accountIdExpression">The C# expression yielding the current user's account identifier.</param>
         /// <param name="excludedPropertyNames">Optional property names already guarded by the caller.</param>
         /// <returns><c>true</c> if any checks were emitted; otherwise <c>false</c>.</returns>
-        public static bool WriteManagedAccountReferenceCreateChecks(StringBuilder stringBuilder, IClass @class, bool isAsync, bool emitUnauthenticatedCheck, string accountIdExpression, params string[] excludedPropertyNames)
+        public static bool WriteConfiguredImmutablePropertyChecks(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, bool isAsync, params string[] excludedPropertyNames)
         {
-            var managedAccountProperties = @class.QueryManagedAccountReferencesAssignedOnCreate()
-                .Where(property => excludedPropertyNames == null || !excludedPropertyNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase))
-                .ToList();
-
-            if (managedAccountProperties.Count == 0)
+            if (definition?.ImmutableProperties is not { Length: > 0 })
             {
                 return false;
             }
 
-            var entityLower = @class.Name.ToLowerInvariant();
-
-            if (emitUnauthenticatedCheck)
-            {
-                stringBuilder.AppendLine($$"""
-                                                       if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
-                                                       {
-                                                           {{PermissionStatementHelper.GetUnauthorizedReturn($"\"Unauthenticated user cannot create a {entityLower}.\"", isAsync)}}
-                                                       }
-
-                                           """);
-            }
-
-            foreach (var property in managedAccountProperties)
-            {
-                var propertyName = property.Name.CapitalizeFirstLetter();
-                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot set managed account property '{propertyName}' on {entityLower} to another account.\"", isAsync);
-
-                stringBuilder.AppendLine($$"""
-                                                       if (toCreate.{{propertyName}} != {{accountIdExpression}})
-                                                       {
-                                                           {{failReturn}}
-                                                       }
-
-                                           """);
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// Writes immutability guard checks for managed data-type and reference properties that must not change during an update.
-        /// </summary>
-        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
-        /// <param name="class">The <see cref="IClass" /> being generated.</param>
-        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
-        /// <param name="excludedPropertyNames">Optional property names already guarded by the caller.</param>
-        /// <returns><c>true</c> if any checks were emitted; otherwise <c>false</c>.</returns>
-        public static bool WriteManagedImmutablePropertyChecks(StringBuilder stringBuilder, IClass @class, bool isAsync, params string[] excludedPropertyNames)
-        {
-            var immutableProperties = @class.QueryManagedImmutableValuesOnUpdate()
-                .Concat(@class.QueryManagedImmutableReferencesOnUpdate())
-                .Where(property => excludedPropertyNames == null || !excludedPropertyNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase))
-                .DistinctBy(property => property.Name, StringComparer.Ordinal)
-                .OrderBy(property => property.Name, StringComparer.Ordinal)
-                .ToList();
+            var immutableProperties = definition.ImmutableProperties.Where(name => excludedPropertyNames == null || !excludedPropertyNames.Contains(name, StringComparer.OrdinalIgnoreCase)).Select(name => QueryMatchingProperty(@class, name)).Where(property => property != null).DistinctBy(property => property.Name, StringComparer.Ordinal).OrderBy(property => property.Name, StringComparer.Ordinal).ToList();
 
             if (immutableProperties.Count == 0)
             {
@@ -171,16 +121,14 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
                 if (property.QueryIsEnumerable())
                 {
-                    condition = property.QueryIsDataType()
-                        ? $"!(existingThing.{propertyName} ?? []).SequenceEqual(updatedThing.{propertyName} ?? [])"
-                        : $"!(existingThing.{propertyName} ?? []).Order().SequenceEqual((updatedThing.{propertyName} ?? []).Order())";
+                    condition = property.QueryIsDataType() ? $"!(existingThing.{propertyName} ?? []).SequenceEqual(updatedThing.{propertyName} ?? [])" : $"!(existingThing.{propertyName} ?? []).Order().SequenceEqual((updatedThing.{propertyName} ?? []).Order())";
                 }
                 else
                 {
                     condition = $"existingThing.{propertyName} != updatedThing.{propertyName}";
                 }
 
-                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot modify immutable managed property '{propertyName}' on {entityLower}.\"", isAsync);
+                var failReturn = PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot modify immutable property '{propertyName}' on {entityLower}.\"", isAsync);
 
                 stringBuilder.AppendLine($$"""
                                                        if ({{condition}})
@@ -376,7 +324,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             if (definition == null)
             {
-                WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, isAsync, true, "userContext.AccountId.Value");
                 stringBuilder.Append($"            {PermissionStatementHelper.GetOkReturn(isAsync)}");
                 return;
             }
@@ -387,9 +334,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 var createGuardExpr = EmitPermissionGuard(definition.CreatePermission);
                 var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
                 var overrideStatement = !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot create {entityLower} for another owner.\"", isAsync);
-
-                var managedChecksBuilder = new StringBuilder();
-                var hasManagedChecks = WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, isAsync, false, "userContext.AccountId.Value", definition.OwnerProperty);
 
                 stringBuilder.Append($$"""
                                                    if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
@@ -403,17 +347,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                                                    {
                                                        {{PermissionStatementHelper.GetReturnStatement("guard", isAsync)}}
                                                    }
-                                       """);
 
-                if (hasManagedChecks)
-                {
-                    stringBuilder.Append(ModelConstants.DoubleNewLine);
-                    stringBuilder.Append(managedChecksBuilder.ToString().TrimEnd('\r', '\n'));
-                }
-
-                stringBuilder.Append(ModelConstants.DoubleNewLine);
-
-                stringBuilder.Append($$"""
                                                    if (toCreate.{{definition.OwnerProperty}} != userContext.AccountId.Value)
                                                    {
                                                        {{overrideStatement}}
@@ -425,7 +359,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return;
             }
 
-            WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, isAsync, true, "userContext.AccountId.Value");
             AppendPermissionGuardOrOk(stringBuilder, definition.CreatePermission, isAsync);
         }
 
@@ -514,7 +447,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             var handlesOwnerSeparately = definition != null && HasMutableScalarOwnerProperty(@class, definition) && (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase)));
             var immutableChecksBuilder = new StringBuilder();
-            var hasImmutableChecks = WriteManagedImmutablePropertyChecks(immutableChecksBuilder, @class, isAsync, handlesOwnerSeparately ? [definition.OwnerProperty] : []);
+            var hasImmutableChecks = WriteConfiguredImmutablePropertyChecks(immutableChecksBuilder, @class, definition, isAsync, handlesOwnerSeparately ? [definition.OwnerProperty] : []);
 
             if (definition != null && (hasImmutableChecks || handlesOwnerSeparately))
             {
@@ -543,10 +476,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             if (handlesOwnerSeparately)
             {
                 var entityLower = @class.Name.ToLowerInvariant();
-                var ownerProperty = QueryMatchingProperty(@class, definition.OwnerProperty);
-                var isManagedOnCreateOnly = ownerProperty != null && ownerProperty.QueryIsManagedOnCreateOnly();
+                var isOwnerImmutable = !string.IsNullOrWhiteSpace(definition.OwnerProperty) && definition.ImmutableProperties.Contains(definition.OwnerProperty, StringComparer.OrdinalIgnoreCase);
                 var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
-                var overrideStatement = !isManagedOnCreateOnly && !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
+                var overrideStatement = !isOwnerImmutable && !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
 
                 stringBuilder.AppendLine($$"""
                                                        if (existingThing.{{definition.OwnerProperty}} != updatedThing.{{definition.OwnerProperty}})

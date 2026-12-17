@@ -55,7 +55,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         {
             var config = this.GetConfiguration(definition, behavior);
             var (personalArg, platformArg) = FormatManageArguments(config);
-            PermissionHelper.WriteManagedAccountReferenceCreateChecks(stringBuilder, @class, true, true, "userContext.AccountId.Value", config.OwnerProperty);
             stringBuilder.Append($"            return await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, toCreate.{config.OwnerProperty}, this.{config.ScopeServiceField}, \"{@class.Name.ToLowerInvariant()}\", transaction, {personalArg}, {platformArg});");
         }
 
@@ -90,15 +89,14 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             var config = this.GetConfiguration(definition, behavior);
             var (personalArg, platformArg) = FormatManageArguments(config);
             var entityLower = @class.Name.ToLowerInvariant();
-            var ownerProperty = PermissionHelper.QueryMatchingProperty(@class, config.OwnerProperty);
-            var isOwnerManagedOnCreateOnly = ownerProperty != null && ownerProperty.QueryIsManagedOnCreateOnly();
+            var isOwnerImmutable = definition != null && !string.IsNullOrWhiteSpace(config.OwnerProperty) && definition.ImmutableProperties.Contains(config.OwnerProperty, StringComparer.OrdinalIgnoreCase);
 
-            var ownerChangeStatement = !isOwnerManagedOnCreateOnly && !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
+            var ownerChangeStatement = !isOwnerImmutable && !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
                 ? $"PermissionGuard.GuardPermission(userContext, PermissionKind.{config.PlatformManagePermission})"
                 : $"Error.Forbidden(description: \"Access denied: cannot reassign {entityLower} owner.\")";
 
             var immutableChecksBuilder = new StringBuilder();
-            var hasImmutableChecks = PermissionHelper.WriteManagedImmutablePropertyChecks(immutableChecksBuilder, @class, true, config.OwnerProperty);
+            var hasImmutableChecks = PermissionHelper.WriteConfiguredImmutablePropertyChecks(immutableChecksBuilder, @class, definition, true, config.OwnerProperty);
 
             if (!hasImmutableChecks)
             {

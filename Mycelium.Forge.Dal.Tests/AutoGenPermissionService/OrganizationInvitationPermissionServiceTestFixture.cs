@@ -128,6 +128,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(orgAdminMismatchedOwnerResult.IsError, Is.True);
                 Assert.That(orgAdminMismatchedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(orgAdminMismatchedOwnerResult.FirstError.Description, Is.EqualTo("Access denied: cannot create an invitation for another owner."));
                 Assert.That(adminMismatchedOwnerResult.IsError, Is.False);
             }
         }
@@ -383,12 +384,16 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(changedOrganizationResult.IsError, Is.True);
                 Assert.That(changedOrganizationResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedOrganizationResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedTargetResult.IsError, Is.True);
                 Assert.That(changedTargetResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedTargetResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedOwnerResult.IsError, Is.True);
                 Assert.That(changedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedOwnerResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedKindResult.IsError, Is.True);
                 Assert.That(changedKindResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedKindResult.FirstError.Description, Is.EqualTo("Cannot change invitation role kind when updating an invitation."));
                 Assert.That(validResendResult.IsError, Is.False);
             }
 

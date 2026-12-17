@@ -13,8 +13,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
     using Mycelium.Forge.Generator.Extensions;
 
-    using uml4net.Classification;
-    using uml4net.Extensions;
     using uml4net.StructuredClassifiers;
 
     /// <summary>
@@ -79,16 +77,11 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 return @class.QueryManagedAccountReferencesAssignedOnUpdate().Count > 0;
             });
 
-            handlebars.RegisterHelper("Service.WriteUnsetGuidCondition", (writer, _, arguments) =>
+            handlebars.RegisterHelper("String.ToLowerInvariant", (_, arguments) =>
             {
-                var property = arguments.QuerySingle<IProperty>("Service.WriteUnsetGuidCondition");
-                var propertyName = property.Name.CapitalizeFirstLetter();
-                
-                var condition = property.QueryIsNullable()
-                    ? $"(!dto.{propertyName}.HasValue || dto.{propertyName} == Guid.Empty)"
-                    : $"dto.{propertyName} == Guid.Empty";
+                var value = arguments.QuerySingle<string>("String.ToLowerInvariant");
 
-                writer.WriteSafeString(condition);
+                return value.ToLowerInvariant();
             });
         }
     }

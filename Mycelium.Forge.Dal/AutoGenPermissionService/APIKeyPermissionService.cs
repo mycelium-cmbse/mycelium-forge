@@ -100,7 +100,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
 
             if (!(existingThing.SecretHash ?? []).SequenceEqual(updatedThing.SecretHash ?? []))
             {
-                return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable managed property 'SecretHash' on apikey."));
+                return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable property 'SecretHash' on apikey."));
             }
 
             if (existingThing.Owner != updatedThing.Owner)

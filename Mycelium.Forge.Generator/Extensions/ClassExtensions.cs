@@ -440,28 +440,6 @@ namespace Mycelium.Forge.Generator.Extensions
 
                 return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedAccountReferenceOnUpdate());
             }
-
-            /// <summary>
-            /// Queries the managed data-type properties that are immutable on update for this class.
-            /// </summary>
-            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing managed values immutable on update.</returns>
-            public IReadOnlyList<IProperty> QueryManagedImmutableValuesOnUpdate()
-            {
-                ArgumentNullException.ThrowIfNull(@class);
-
-                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedImmutableValueOnUpdate());
-            }
-
-            /// <summary>
-            /// Queries the managed single-valued reference properties that are immutable on update for this class.
-            /// </summary>
-            /// <returns>The ordered, deduplicated <see cref="IProperty" /> instances representing managed single references immutable on update.</returns>
-            public IReadOnlyList<IProperty> QueryManagedImmutableReferencesOnUpdate()
-            {
-                ArgumentNullException.ThrowIfNull(@class);
-
-                return QueryFilteredDtoClassProperties(@class, property => property.QueryIsManagedImmutableReferenceOnUpdate());
-            }
         }
 
         /// <summary>

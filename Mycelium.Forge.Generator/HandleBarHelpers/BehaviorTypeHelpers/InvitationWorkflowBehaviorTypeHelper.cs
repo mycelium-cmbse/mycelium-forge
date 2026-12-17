@@ -126,19 +126,13 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                 }
                     """;
 
-            var managedChecksBuilder = new StringBuilder();
-
-            var managedChecksBlock = PermissionHelper.WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, true, false, "accountId", config.OwnerProperty)
-                ? $"{ModelConstants.DoubleNewLine}{managedChecksBuilder.ToString().TrimEnd('\r', '\n')}"
-                : string.Empty;
-
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
                                                {
                                                    return Error.Unauthorized(description: "Unauthenticated user cannot create an invitation.");
                                                }
 
-                                               var accountId = userContext.AccountId.Value;{{managedChecksBlock}}
+                                               var accountId = userContext.AccountId.Value;
 
                                                if ({{createPermCheck}})
                                                {
@@ -220,12 +214,12 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                var accountId = userContext.AccountId.Value;
                                    """);
 
-            var managedImmutableBuilder = new StringBuilder();
+            var configuredImmutableBuilder = new StringBuilder();
 
-            if (PermissionHelper.WriteManagedImmutablePropertyChecks(managedImmutableBuilder, @class, isAsync, config.OwnerProperty, config.ScopeProperty, config.InviteeProperty))
+            if (PermissionHelper.WriteConfiguredImmutablePropertyChecks(configuredImmutableBuilder, @class, definition, isAsync, config.OwnerProperty, config.ScopeProperty, config.InviteeProperty))
             {
                 stringBuilder.Append(ModelConstants.DoubleNewLine);
-                stringBuilder.Append(managedImmutableBuilder.ToString().TrimEnd('\r', '\n'));
+                stringBuilder.Append(configuredImmutableBuilder.ToString().TrimEnd('\r', '\n'));
             }
 
             stringBuilder.Append(ModelConstants.DoubleNewLine);

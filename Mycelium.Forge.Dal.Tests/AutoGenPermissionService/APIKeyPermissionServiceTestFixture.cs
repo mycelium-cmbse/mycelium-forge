@@ -170,9 +170,14 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             var modifiedSecretHashApiKey = new APIKey { Id = existingApiKey.Id, Owner = this.userId, Name = "CI Token", SecretHash = [5, 6, 7, 8] };
             var nonOwnerAdminContext = new UserContext { AccountId = Guid.NewGuid(), Username = "nonOwnerAdmin", CurrentRoles = [RoleKind.Account, RoleKind.InstallationAdministrator] };
 
-            // Case 1: Anonymous user is denied
+            // Case 1: Anonymous user is unauthorized
             var unauthResult = await this.permissionService.IsAllowedToUpdate(this.anonymousUserContext, existingApiKey, updatedApiKey, this.transaction);
-            Assert.That(unauthResult.IsError, Is.True);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unauthResult.IsError, Is.True);
+                Assert.That(unauthResult.FirstError.Type, Is.EqualTo(ErrorType.Unauthorized));
+            }
 
             // Case 2: Owner updating allowed properties is allowed
             var ownerResult = await this.permissionService.IsAllowedToUpdate(this.ownerUserContext, existingApiKey, updatedApiKey, this.transaction);
@@ -185,6 +190,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(ownerReassignResult.IsError, Is.True);
                 Assert.That(ownerReassignResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(ownerReassignResult.FirstError.Description, Is.EqualTo("Access denied: cannot reassign apikey owner."));
             }
 
             // Case 4: Other user is denied
@@ -202,6 +208,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(adminReassignResult.IsError, Is.True);
                 Assert.That(adminReassignResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(adminReassignResult.FirstError.Description, Is.EqualTo("Access denied: cannot reassign apikey owner."));
             }
 
             // Case 7: Owner modifying SecretHash is forbidden
@@ -211,6 +218,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(ownerModifySecretHashResult.IsError, Is.True);
                 Assert.That(ownerModifySecretHashResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(ownerModifySecretHashResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'SecretHash' on apikey."));
             }
 
             // Case 8: Non-owner installation administrator modifying SecretHash is forbidden
@@ -220,6 +228,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(adminModifySecretHashResult.IsError, Is.True);
                 Assert.That(adminModifySecretHashResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(adminModifySecretHashResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'SecretHash' on apikey."));
             }
         }
     }

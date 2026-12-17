@@ -150,14 +150,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                }
                                    """);
 
-            var managedChecksBuilder = new StringBuilder();
-
-            if (PermissionHelper.WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, true, false, "userContext.AccountId.Value"))
-            {
-                stringBuilder.Append(ModelConstants.DoubleNewLine);
-                stringBuilder.Append(managedChecksBuilder.ToString().TrimEnd('\r', '\n'));
-            }
-
             if (!string.IsNullOrWhiteSpace(config.CreatePermission))
             {
                 stringBuilder.Append(ModelConstants.DoubleNewLine);
@@ -210,7 +202,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         {
             var config = this.GetConfiguration(definition, behavior);
 
-            var immutableProperties = @class.QueryDtoClassProperties().Where(p => !p.IsDerived && !p.IsDerivedUnion && !p.TryQueryRedefinedByProperty(@class, out _) && !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.QueryIsDatabaseManagedTimestamp() && !p.QueryIsManagedOnUpdate() && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase))).DistinctBy(p => p.Name, StringComparer.Ordinal).ToList();
+            var immutableProperties = @class.QueryDtoClassProperties().Where(p => !p.IsDerived && !p.IsDerivedUnion && !p.TryQueryRedefinedByProperty(@class, out _) && !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.CreatedAt, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.ModifiedAt, StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase))).DistinctBy(p => p.Name, StringComparer.Ordinal).ToList();
 
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
@@ -221,12 +213,12 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
 
             if (string.IsNullOrWhiteSpace(config.StateProperty))
             {
-                var managedImmutableBuilder = new StringBuilder();
+                var configuredImmutableBuilder = new StringBuilder();
 
-                if (PermissionHelper.WriteManagedImmutablePropertyChecks(managedImmutableBuilder, @class, true))
+                if (PermissionHelper.WriteConfiguredImmutablePropertyChecks(configuredImmutableBuilder, @class, definition, true))
                 {
                     stringBuilder.Append(ModelConstants.DoubleNewLine);
-                    stringBuilder.Append(managedImmutableBuilder.ToString().TrimEnd('\r', '\n'));
+                    stringBuilder.Append(configuredImmutableBuilder.ToString().TrimEnd('\r', '\n'));
                 }
             }
 

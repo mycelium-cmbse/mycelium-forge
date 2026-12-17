@@ -110,9 +110,14 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 Origin = "https://evil.example.com"
             };
 
-            // Case 1: Anonymous user is denied
+            // Case 1: Anonymous user is unauthorized
             var unauthenticatedResult = await this.permissionService.IsAllowedToUpdate(this.anonymousUserContext, existingAccount, updatedAccount, this.transaction);
-            Assert.That(unauthenticatedResult.IsError, Is.True);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unauthenticatedResult.IsError, Is.True);
+                Assert.That(unauthenticatedResult.FirstError.Type, Is.EqualTo(ErrorType.Unauthorized));
+            }
 
             // Case 2: Owner updating allowed properties is allowed
             var ownerResult = await this.permissionService.IsAllowedToUpdate(this.ownerUserContext, existingAccount, updatedAccount, this.transaction);
@@ -133,6 +138,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(ownerModifyOriginResult.IsError, Is.True);
                 Assert.That(ownerModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(ownerModifyOriginResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'Origin' on account."));
             }
 
             // Case 6: Installation administrator modifying Origin is forbidden
@@ -142,6 +148,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(adminModifyOriginResult.IsError, Is.True);
                 Assert.That(adminModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(adminModifyOriginResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'Origin' on account."));
             }
         }
     }

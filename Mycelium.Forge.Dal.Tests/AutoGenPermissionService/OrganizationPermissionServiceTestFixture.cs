@@ -341,6 +341,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(orgAdminModifyOriginResult.IsError, Is.True);
                 Assert.That(orgAdminModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(orgAdminModifyOriginResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'Origin' on organization."));
             }
 
             // Case 5: Non-member installation administrator modifying Origin is forbidden
@@ -350,6 +351,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(installationAdminModifyOriginResult.IsError, Is.True);
                 Assert.That(installationAdminModifyOriginResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(installationAdminModifyOriginResult.FirstError.Description, Is.EqualTo("Access denied: cannot modify immutable property 'Origin' on organization."));
             }
         }
     }

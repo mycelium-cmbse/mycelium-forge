@@ -432,17 +432,6 @@ namespace Mycelium.Forge.Generator.Extensions
             }
 
             /// <summary>
-            /// Queries whether the <see cref="IProperty" /> is managed exclusively on creation and not on update.
-            /// </summary>
-            /// <returns>True if the property is managed on creation only, false otherwise.</returns>
-            public bool QueryIsManagedOnCreateOnly()
-            {
-                ArgumentNullException.ThrowIfNull(property);
-
-                return property.QueryIsManagedOnCreate() && !property.QueryIsManagedOnUpdate();
-            }
-
-            /// <summary>
             /// Queries whether the <see cref="IProperty" /> is a database-managed timestamp declared on <c>Thing</c>.
             /// </summary>
             /// <returns>True if the property is a managed <see cref="DateTime" /> timestamp owned by <c>Thing</c>, false otherwise.</returns>
@@ -473,29 +462,6 @@ namespace Mycelium.Forge.Generator.Extensions
                 ArgumentNullException.ThrowIfNull(property);
 
                 return property.QueryIsManagedOnUpdate() && QueryIsSingleAccountReference(property);
-            }
-
-            /// <summary>
-            /// Queries whether the <see cref="IProperty" /> is a non-timestamp data-type value that is immutable on update.
-            /// </summary>
-            /// <returns>True if the property is an <c>OnCreate</c>-only non-<see cref="DateTime" /> data type, false otherwise.</returns>
-            public bool QueryIsManagedImmutableValueOnUpdate()
-            {
-                ArgumentNullException.ThrowIfNull(property);
-
-                // TODO (#271): DateTime properties are excluded from OnCreate-only update immutability because Invitation.experiesAt (renamed expiresAt in 0.7.0) is legitimately updated on resend. Once #271 removes onAction="OnCreate" from it, replace the DateTime exclusion with !property.QueryIsDatabaseManagedTimestamp().
-                return property.QueryIsManagedOnCreateOnly() && property.QueryIsDataType() && !string.Equals(property.Type?.Name, nameof(DateTime), StringComparison.Ordinal);
-            }
-
-            /// <summary>
-            /// Queries whether the <see cref="IProperty" /> is a single-valued or multi-valued non-data-type reference that is immutable on update.
-            /// </summary>
-            /// <returns>True if the property is an <c>OnCreate</c>-only reference, false otherwise.</returns>
-            public bool QueryIsManagedImmutableReferenceOnUpdate()
-            {
-                ArgumentNullException.ThrowIfNull(property);
-
-                return property.QueryIsManagedOnCreateOnly() && !property.QueryIsDataType();
             }
 
             /// <summary>

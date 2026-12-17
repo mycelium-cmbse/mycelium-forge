@@ -62,19 +62,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                {
                                                    return Error.Unauthorized(description: "Unauthenticated user cannot create a {{entityLower}}.");
                                                }
-                                   """);
 
-            var managedChecksBuilder = new StringBuilder();
-
-            if (PermissionHelper.WriteManagedAccountReferenceCreateChecks(managedChecksBuilder, @class, true, false, "userContext.AccountId.Value", PropertyNames.Owner))
-            {
-                stringBuilder.Append(ModelConstants.DoubleNewLine);
-                stringBuilder.Append(managedChecksBuilder.ToString().TrimEnd('\r', '\n'));
-            }
-
-            stringBuilder.Append(ModelConstants.DoubleNewLine);
-
-            stringBuilder.Append($$"""
                                                if (toCreate.Owner == userContext.AccountId.Value)
                                                {
                                                    return PermissionGuard.GuardPermission(userContext, PermissionKind.{{config.CreatePermission}});
@@ -275,7 +263,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
 
                                        """);
 
-            PermissionHelper.WriteManagedImmutablePropertyChecks(stringBuilder, @class, true);
+            PermissionHelper.WriteConfiguredImmutablePropertyChecks(stringBuilder, @class, definition, true);
 
             if (definition != null)
             {

@@ -53,5 +53,10 @@ namespace Mycelium.Forge.Generator.DataLoaders.PermissionModels
         /// Gets or sets the property name on the entity representing visibility.
         /// </summary>
         public string VisibilityProperty { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the property names on the entity that are immutable during updates.
+        /// </summary>
+        public string[] ImmutableProperties { get; set; } = [];
     }
 }

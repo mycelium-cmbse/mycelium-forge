@@ -205,6 +205,11 @@ namespace Mycelium.Forge.Generator.Generators
                 CheckPropertyExists(allProperties, definition.OwnerProperty, entityName, nameof(definition.OwnerProperty), errors);
                 CheckPropertyExists(allProperties, definition.MaintainerProperty, entityName, nameof(definition.MaintainerProperty), errors);
                 CheckPropertyExists(allProperties, definition.VisibilityProperty, entityName, nameof(definition.VisibilityProperty), errors);
+
+                foreach (var immutableProperty in definition.ImmutableProperties)
+                {
+                    CheckPropertyExists(allProperties, immutableProperty, entityName, nameof(definition.ImmutableProperties), errors);
+                }
             }
 
             foreach (var keyValuePair in this.PropertyPermissions)
