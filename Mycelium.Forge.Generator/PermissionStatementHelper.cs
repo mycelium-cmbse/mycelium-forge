@@ -43,11 +43,11 @@ namespace Mycelium.Forge.Generator
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
         /// <returns>
         /// A string representing either <c>return Error.Forbidden(description: {messageExpression});</c> or
-        /// <c>return Task.FromResult&lt;ErrorOr&lt;Success&gt;&gt;(Error.Forbidden(description: {messageExpression}));</c>.
+        /// <c>return ErrorOrFactory.FromAsync&lt;Success&gt;(Error.Forbidden(description: {messageExpression}));</c>.
         /// </returns>
         public static string GetFailReturn(string messageExpression, bool isAsync)
         {
-            return isAsync ? $"return Error.Forbidden(description: {messageExpression});" : $"return Task.FromResult<ErrorOr<Success>>(Error.Forbidden(description: {messageExpression}));";
+            return isAsync ? $"return Error.Forbidden(description: {messageExpression});" : $"return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: {messageExpression}));";
         }
 
         /// <summary>
@@ -58,11 +58,11 @@ namespace Mycelium.Forge.Generator
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
         /// <returns>
         /// A string representing either <c>return Error.Unauthorized(description: {messageExpression});</c> or
-        /// <c>return Task.FromResult&lt;ErrorOr&lt;Success&gt;&gt;(Error.Unauthorized(description: {messageExpression}));</c>.
+        /// <c>return ErrorOrFactory.FromAsync&lt;Success&gt;(Error.Unauthorized(description: {messageExpression}));</c>.
         /// </returns>
         public static string GetUnauthorizedReturn(string messageExpression, bool isAsync)
         {
-            return isAsync ? $"return Error.Unauthorized(description: {messageExpression});" : $"return Task.FromResult<ErrorOr<Success>>(Error.Unauthorized(description: {messageExpression}));";
+            return isAsync ? $"return Error.Unauthorized(description: {messageExpression});" : $"return ErrorOrFactory.FromAsync<Success>(Error.Unauthorized(description: {messageExpression}));";
         }
 
         /// <summary>

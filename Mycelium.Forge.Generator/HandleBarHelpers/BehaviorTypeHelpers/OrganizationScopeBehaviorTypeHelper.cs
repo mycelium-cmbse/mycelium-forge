@@ -263,9 +263,11 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
 
                                        """);
 
+            PermissionHelper.WriteConfiguredImmutablePropertyChecks(stringBuilder, @class, definition, true);
+
             if (definition != null)
             {
-                PermissionHelper.WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "existingThing", true, false);
+                PermissionHelper.WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "existingThing", true, false, true);
             }
 
             if (!string.IsNullOrWhiteSpace(config.AdminPermission))
@@ -313,7 +315,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
 
             if (definition != null)
             {
-                PermissionHelper.WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "thing", true, false);
+                PermissionHelper.WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "thing", true, false, true);
             }
 
             if (!string.IsNullOrWhiteSpace(definition?.DeletePermission))

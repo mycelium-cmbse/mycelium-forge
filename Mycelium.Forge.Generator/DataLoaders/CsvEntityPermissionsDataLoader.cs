@@ -87,7 +87,8 @@ namespace Mycelium.Forge.Generator.DataLoaders
                 DeletePermission = GetField(fields, 4),
                 OwnerProperty = GetField(fields, 5),
                 MaintainerProperty = GetField(fields, 6),
-                VisibilityProperty = GetField(fields, 7)
+                VisibilityProperty = GetField(fields, 7),
+                ImmutableProperties = GetField(fields, 8).Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             };
 
             return true;

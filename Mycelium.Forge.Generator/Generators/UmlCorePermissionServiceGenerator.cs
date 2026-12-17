@@ -140,6 +140,7 @@ namespace Mycelium.Forge.Generator.Generators
             List<string> errors = [];
 
             this.ValidatePermissions(validPermissions, errors);
+            this.ValidateImmutablePropertyOverlap(errors);
 
             if (xmiReaderResult != null)
             {
@@ -182,6 +183,24 @@ namespace Mycelium.Forge.Generator.Generators
         }
 
         /// <summary>
+        /// Validates that no property is configured as both immutable and having property-level update permissions.
+        /// </summary>
+        /// <param name="errors">The list of error messages to collect.</param>
+        private void ValidateImmutablePropertyOverlap(List<string> errors)
+        {
+            foreach (var (entityName, definition) in this.EntityPermissions)
+            {
+                if (definition.ImmutableProperties.Length == 0 || !this.PropertyPermissions.TryGetValue(entityName, out var propertyDefinitions))
+                {
+                    continue;
+                }
+
+                var propertyNames = propertyDefinitions.Select(propertyDefinition => propertyDefinition.Property).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                errors.AddRange(definition.ImmutableProperties.Where(propertyNames.Contains).Select(immutableProperty => $"Entity '{entityName}' configures property '{immutableProperty}' as both immutable and having a property-level permission."));
+            }
+        }
+
+        /// <summary>
         /// Validates that referenced entity and property permissions match existing UML class properties.
         /// </summary>
         /// <param name="xmiReaderResult">The parsed UML model.</param>
@@ -205,6 +224,11 @@ namespace Mycelium.Forge.Generator.Generators
                 CheckPropertyExists(allProperties, definition.OwnerProperty, entityName, nameof(definition.OwnerProperty), errors);
                 CheckPropertyExists(allProperties, definition.MaintainerProperty, entityName, nameof(definition.MaintainerProperty), errors);
                 CheckPropertyExists(allProperties, definition.VisibilityProperty, entityName, nameof(definition.VisibilityProperty), errors);
+
+                foreach (var immutableProperty in definition.ImmutableProperties)
+                {
+                    CheckPropertyExists(allProperties, immutableProperty, entityName, nameof(definition.ImmutableProperties), errors);
+                }
             }
 
             foreach (var keyValuePair in this.PropertyPermissions)

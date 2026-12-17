@@ -115,6 +115,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             var createPermCheck = PermissionStatementHelper.FormatHasPermissionCheck(config.AdminPermission, config.CreatePermission);
             var scopeCheckBlock = BuildScopeAccessBlock(config, $"toCreate.{config.ScopeProperty}", ScopeResultVariableName);
 
+            var ownerCheckBlock = string.IsNullOrWhiteSpace(config.OwnerProperty)
+                ? string.Empty
+                : $$"""
+
+
+                                if (toCreate.{{config.OwnerProperty}} != accountId)
+                                {
+                                    return Error.Forbidden(description: "Access denied: cannot create an invitation for another owner.");
+                                }
+                    """;
+
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
                                                {
@@ -126,7 +137,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                if ({{createPermCheck}})
                                                {
                                                    return Result.Success;
-                                               }
+                                               }{{ownerCheckBlock}}
 
                                    {{scopeCheckBlock}}
 
@@ -201,7 +212,19 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                }
 
                                                var accountId = userContext.AccountId.Value;
+                                   """);
 
+            var configuredImmutableBuilder = new StringBuilder();
+
+            if (PermissionHelper.WriteConfiguredImmutablePropertyChecks(configuredImmutableBuilder, @class, definition, isAsync, config.OwnerProperty, config.ScopeProperty, config.InviteeProperty))
+            {
+                stringBuilder.Append(ModelConstants.DoubleNewLine);
+                stringBuilder.Append(configuredImmutableBuilder.ToString().TrimEnd('\r', '\n'));
+            }
+
+            stringBuilder.Append(ModelConstants.DoubleNewLine);
+
+            stringBuilder.Append($$"""
                                                if (existingThing.Status != InvitationStatusKind.PENDING)
                                                {
                                                    {{failAlready}}
@@ -355,6 +378,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         }
 
         /// <summary>
+        /// Factory method to create a new <see cref="InvitationWorkflowConfiguration" /> instance.
+        /// </summary>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="behavior">The entity behavior definition.</param>
+        /// <returns>A new <see cref="InvitationWorkflowConfiguration" /> instance.</returns>
+        protected override InvitationWorkflowConfiguration CreateConfiguration(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
+        {
+            return new InvitationWorkflowConfiguration(definition, behavior);
+        }
+
+        /// <summary>
         /// Builds the asynchronous scope lookup and role/owner-scope verification block.
         /// </summary>
         /// <param name="config">The invitation workflow configuration.</param>
@@ -415,17 +449,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             }
 
             return $"administrators or {config.ScopeRoleDescription}s";
-        }
-
-        /// <summary>
-        /// Factory method to create a new <see cref="InvitationWorkflowConfiguration" /> instance.
-        /// </summary>
-        /// <param name="definition">The entity permission definition.</param>
-        /// <param name="behavior">The entity behavior definition.</param>
-        /// <returns>A new <see cref="InvitationWorkflowConfiguration" /> instance.</returns>
-        protected override InvitationWorkflowConfiguration CreateConfiguration(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
-        {
-            return new InvitationWorkflowConfiguration(definition, behavior);
         }
     }
 }

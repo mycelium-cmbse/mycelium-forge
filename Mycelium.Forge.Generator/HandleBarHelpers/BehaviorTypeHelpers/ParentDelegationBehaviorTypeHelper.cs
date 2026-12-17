@@ -202,9 +202,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         {
             var config = this.GetConfiguration(definition, behavior);
 
-            var immutableProperties = @class.QueryDtoClassProperties()
-                .Where(p => !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.CreatedAt, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.ModifiedAt, StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+            var immutableProperties = @class.QueryDtoClassProperties().Where(p => !p.IsDerived && !p.IsDerivedUnion && !p.TryQueryRedefinedByProperty(@class, out _) && !p.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.CreatedAt, StringComparison.OrdinalIgnoreCase) && !p.Name.Equals(PropertyNames.ModifiedAt, StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(config.StateProperty) || !p.Name.Equals(config.StateProperty, StringComparison.OrdinalIgnoreCase))).DistinctBy(p => p.Name, StringComparer.Ordinal).ToList();
 
             stringBuilder.Append($$"""
                                                if (!userContext.IsAuthenticated || !userContext.AccountId.HasValue)
@@ -212,6 +210,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                                                    return Error.Unauthorized(description: "Unauthenticated user cannot update {{@class.Name.ToLowerInvariant()}}.");
                                                }
                                    """);
+
+            if (string.IsNullOrWhiteSpace(config.StateProperty))
+            {
+                var configuredImmutableBuilder = new StringBuilder();
+
+                if (PermissionHelper.WriteConfiguredImmutablePropertyChecks(configuredImmutableBuilder, @class, definition, true))
+                {
+                    stringBuilder.Append(ModelConstants.DoubleNewLine);
+                    stringBuilder.Append(configuredImmutableBuilder.ToString().TrimEnd('\r', '\n'));
+                }
+            }
 
             if (immutableProperties.Count > 0 && !string.IsNullOrWhiteSpace(config.StateProperty))
             {

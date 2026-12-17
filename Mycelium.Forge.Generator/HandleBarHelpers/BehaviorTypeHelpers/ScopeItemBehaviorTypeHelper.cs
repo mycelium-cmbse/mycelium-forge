@@ -89,15 +89,45 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
             var config = this.GetConfiguration(definition, behavior);
             var (personalArg, platformArg) = FormatManageArguments(config);
             var entityLower = @class.Name.ToLowerInvariant();
+            var isOwnerImmutable = definition != null && !string.IsNullOrWhiteSpace(config.OwnerProperty) && definition.ImmutableProperties.Contains(config.OwnerProperty, StringComparer.OrdinalIgnoreCase);
 
-            var ownerChangeStatement = !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
+            var ownerChangeStatement = !isOwnerImmutable && !string.IsNullOrWhiteSpace(config.PlatformManagePermission)
                 ? $"PermissionGuard.GuardPermission(userContext, PermissionKind.{config.PlatformManagePermission})"
                 : $"Error.Forbidden(description: \"Access denied: cannot reassign {entityLower} owner.\")";
 
-            stringBuilder.Append($$"""
-                                               var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+            var immutableChecksBuilder = new StringBuilder();
+            var hasImmutableChecks = PermissionHelper.WriteConfiguredImmutablePropertyChecks(immutableChecksBuilder, @class, definition, true, config.OwnerProperty);
 
-                                               if (existingResult.IsError || existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
+            if (!hasImmutableChecks)
+            {
+                stringBuilder.Append($$"""
+                                                   var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+
+                                                   if (existingResult.IsError || existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
+                                                   {
+                                                       return existingResult;
+                                                   }
+
+                                                   return {{ownerChangeStatement}};
+                                       """);
+
+                return;
+            }
+
+            stringBuilder.AppendLine($$"""
+                                                   var existingResult = await ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, existingThing.{{config.OwnerProperty}}, this.{{config.ScopeServiceField}}, "{{entityLower}}", transaction, {{personalArg}}, {{platformArg}});
+
+                                                   if (existingResult.IsError)
+                                                   {
+                                                       return existingResult;
+                                                   }
+
+                                       """);
+
+            stringBuilder.Append(immutableChecksBuilder);
+
+            stringBuilder.Append($$"""
+                                               if (existingThing.{{config.OwnerProperty}} == updatedThing.{{config.OwnerProperty}})
                                                {
                                                    return existingResult;
                                                }

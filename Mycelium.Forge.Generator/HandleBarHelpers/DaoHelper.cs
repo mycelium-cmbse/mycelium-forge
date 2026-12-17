@@ -639,21 +639,25 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <returns>The SQL expression for the <c>data</c> column.</returns>
         private static string BuildDataJsonbExpression(IClass @class)
         {
-            // The timestamps are owned by the thing timestamp triggers, so they are never written from the DTO.
+            // Database-managed timestamps are owned by the thing timestamp triggers, so they are never written from the DTO.
             var referencePropertyNames = @class.QueryDtoClassProperties()
-                .Where(x => !x.IsDerived && !x.IsDerivedUnion && !x.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) && !x.TryQueryRedefinedByProperty(@class, out _) && !x.QueryIsDataType())
-                .Select(x => x.Name)
-                .Concat([PropertyNames.CreatedAt, PropertyNames.ModifiedAt])
+                .Where(x => !x.IsDerived &&
+                            !x.IsDerivedUnion &&
+                            !x.Name.Equals(PropertyNames.Id, StringComparison.OrdinalIgnoreCase) &&
+                            !x.TryQueryRedefinedByProperty(@class, out _) &&
+                            !x.QueryIsDataType()).Select(x => x.Name)
+                .Concat(@class.QueryDatabaseManagedTimestampProperties().Select(x => x.Name))
                 .Select(x => $"'{x.LowerCaseFirstLetter()}'")
                 .Distinct()
                 .OrderBy(x => x, StringComparer.Ordinal)
                 .ToList();
 
-            return $"@data - ARRAY[{string.Join(", ", referencePropertyNames)}]";
+            return referencePropertyNames.Count == 0 ? "@data" : $"@data - ARRAY[{string.Join(", ", referencePropertyNames)}]";
         }
 
         /// <summary>
-        /// Computes the SQL parameter name for a single-reference property, qualifying with the table name when the property is redefined on <paramref name="targetClass" />.
+        /// Computes the SQL parameter name for a single-reference property, qualifying with the table name when the property is
+        /// redefined on <paramref name="targetClass" />.
         /// </summary>
         /// <param name="tableClass">The superclass owning the SQL table.</param>
         /// <param name="property">The single-reference <see cref="IProperty" />.</param>
@@ -667,7 +671,8 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Computes the camelCase variable and SQL parameter prefix for a multi-reference property, qualifying with the table class name when the property is redefined on <paramref name="targetClass" />.
+        /// Computes the camelCase variable and SQL parameter prefix for a multi-reference property, qualifying with the table
+        /// class name when the property is redefined on <paramref name="targetClass" />.
         /// </summary>
         /// <param name="tableClass">The superclass owning the many-to-many relationship.</param>
         /// <param name="property">The multi-reference <see cref="IProperty" />.</param>
@@ -679,7 +684,8 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         }
 
         /// <summary>
-        /// Builds the C# property access expression on the DTO parameter, casting to the declaring interface when the property is redefined on <paramref name="targetClass" />.
+        /// Builds the C# property access expression on the DTO parameter, casting to the declaring interface when the property is
+        /// redefined on <paramref name="targetClass" />.
         /// </summary>
         /// <param name="dtoName">The DTO variable name.</param>
         /// <param name="property">The <see cref="IProperty" /> to access.</param>

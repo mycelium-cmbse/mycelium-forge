@@ -53,56 +53,7 @@ ALTER TABLE forge.thing SET (autovacuum_analyze_threshold = 2500);
 {{#Forge.SQL.WriteIndexableValuePropertyIndexes class}}
 {{/each}}
 
--- Timestamp Trigger Functions for Thing Table
-CREATE OR REPLACE FUNCTION forge.thing_timestamps_insert()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-    DECLARE
-        ts text := to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
-    BEGIN
-
-        NEW.data = COALESCE(NEW.data, '{}'::jsonb)
-                || jsonb_build_object('createdAt', ts, 'modifiedAt', ts);
-
-        RETURN NEW;
-    END;
-$$;
-
-CREATE OR REPLACE FUNCTION forge.thing_timestamps_update()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-    DECLARE
-        ts text := to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
-    BEGIN
-
-        -- The timestamps are never taken from the payload: both are restored from the existing row (fallback: now)
-        NEW.data = COALESCE(NEW.data, '{}'::jsonb)
-                || jsonb_build_object(
-                       'createdAt',  COALESCE(OLD.data ->> 'createdAt', ts),
-                       'modifiedAt', COALESCE(OLD.data ->> 'modifiedAt', ts)
-                   );
-
-        -- modifiedAt is bumped only when the row actually changed (no-op updates keep it)
-        IF NEW IS DISTINCT FROM OLD THEN
-            NEW.data = NEW.data || jsonb_build_object('modifiedAt', ts);
-        END IF;
-
-        RETURN NEW;
-    END;
-$$;
-
--- Timestamp Triggers for Thing Table
-CREATE OR REPLACE TRIGGER trg_thing_timestamps_insert
-    BEFORE INSERT ON forge.thing
-    FOR EACH ROW
-        EXECUTE FUNCTION forge.thing_timestamps_insert();
-
-CREATE OR REPLACE TRIGGER trg_thing_timestamps_update
-    BEFORE UPDATE ON forge.thing
-    FOR EACH ROW
-        EXECUTE FUNCTION forge.thing_timestamps_update();
+{{#Forge.SQL.WriteThingTimestampTriggers this}}
 
 CREATE OR REPLACE FUNCTION forge.thing_delete()
 RETURNS trigger

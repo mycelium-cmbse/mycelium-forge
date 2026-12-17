@@ -11,6 +11,8 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 {
     using System.Collections.Immutable;
 
+    using ErrorOr;
+
     using Moq;
 
     using Mycelium.Forge.Common;
@@ -89,16 +91,24 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             var orgMemberId = Guid.NewGuid();
             var orgMemberContext = CreateOrganizationAdminContext(orgMemberId);
             var organization = new Organization { Id = this.organizationId, Administrator = [this.userId], Member = [this.userId, orgMemberId] };
-            var invitation = this.CreateInvitation(this.organizationId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
+            var invitation = this.CreateInvitation(this.userId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
+            var mismatchedOwnerInvitation = this.CreateInvitation(this.otherUserId, InvitationStatusKind.PENDING, DateTime.UtcNow.AddDays(5));
 
             this.organizationServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IOrganization>(organization));
 
             // Case 1: Anonymous user is denied
             var unauthResult = await this.permissionService.IsAllowedToCreate(this.anonymousUserContext, invitation, this.transaction);
+            Assert.That(unauthResult.IsError, Is.True);
 
             // Case 2: Non-administrator target user and non-admin organization member are denied
             var targetResult = await this.permissionService.IsAllowedToCreate(this.targetUserContext, invitation, this.transaction);
             var orgMemberResult = await this.permissionService.IsAllowedToCreate(orgMemberContext, invitation, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(targetResult.IsError, Is.True);
+                Assert.That(orgMemberResult.IsError, Is.True);
+            }
 
             // Case 3: Organization administrator and installation administrator are allowed
             var orgAdminResult = await this.permissionService.IsAllowedToCreate(this.orgAdminUserContext, invitation, this.transaction);
@@ -106,11 +116,20 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(unauthResult.IsError, Is.True);
-                Assert.That(targetResult.IsError, Is.True);
-                Assert.That(orgMemberResult.IsError, Is.True);
                 Assert.That(orgAdminResult.IsError, Is.False);
                 Assert.That(adminResult.IsError, Is.False);
+            }
+
+            // Case 4: Organization administrator creating with mismatched Owner is denied; installation administrator is still allowed
+            var orgAdminMismatchedOwnerResult = await this.permissionService.IsAllowedToCreate(this.orgAdminUserContext, mismatchedOwnerInvitation, this.transaction);
+            var adminMismatchedOwnerResult = await this.permissionService.IsAllowedToCreate(this.adminUserContext, mismatchedOwnerInvitation, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(orgAdminMismatchedOwnerResult.IsError, Is.True);
+                Assert.That(orgAdminMismatchedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(orgAdminMismatchedOwnerResult.FirstError.Description, Is.EqualTo("Access denied: cannot create an invitation for another owner."));
+                Assert.That(adminMismatchedOwnerResult.IsError, Is.False);
             }
         }
 
@@ -172,34 +191,34 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 
             // Case 1: Anonymous user is denied
             var unauthResult = await this.permissionService.IsAllowedToRead(this.anonymousUserContext, invitation, this.transaction);
+            Assert.That(unauthResult.IsError, Is.True);
 
             // Case 2: Current organization administrator is allowed
             var ownerResult = await this.permissionService.IsAllowedToRead(this.orgAdminUserContext, invitation, this.transaction);
+            Assert.That(ownerResult.IsError, Is.False);
 
             // Case 3: Target user is allowed
             var targetResult = await this.permissionService.IsAllowedToRead(this.targetUserContext, invitation, this.transaction);
+            Assert.That(targetResult.IsError, Is.False);
 
             // Case 4: Installation administrator is allowed
             var adminResult = await this.permissionService.IsAllowedToRead(this.adminUserContext, invitation, this.transaction);
+            Assert.That(adminResult.IsError, Is.False);
 
             // Case 5: Removed/non-admin creator and non-admin organization member are denied
             var removedCreatorResult = await this.permissionService.IsAllowedToRead(this.thirdPartyUserContext, nonAdminCreatorInvitation, this.transaction);
             var orgMemberResult = await this.permissionService.IsAllowedToRead(orgMemberContext, invitation, this.transaction);
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(removedCreatorResult.IsError, Is.True);
+                Assert.That(orgMemberResult.IsError, Is.True);
+            }
+
             // Case 6: Third party user is denied when organization cannot be resolved
             this.organizationServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList<IOrganization>.Empty);
             var thirdPartyResult = await this.permissionService.IsAllowedToRead(this.thirdPartyUserContext, invitation, this.transaction);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(unauthResult.IsError, Is.True);
-                Assert.That(ownerResult.IsError, Is.False);
-                Assert.That(targetResult.IsError, Is.False);
-                Assert.That(adminResult.IsError, Is.False);
-                Assert.That(removedCreatorResult.IsError, Is.True);
-                Assert.That(orgMemberResult.IsError, Is.True);
-                Assert.That(thirdPartyResult.IsError, Is.True);
-            }
+            Assert.That(thirdPartyResult.IsError, Is.True);
         }
 
         [Test]
@@ -364,13 +383,17 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(changedOrganizationResult.IsError, Is.True);
-                Assert.That(changedOrganizationResult.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Forbidden));
+                Assert.That(changedOrganizationResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedOrganizationResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedTargetResult.IsError, Is.True);
-                Assert.That(changedTargetResult.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Forbidden));
+                Assert.That(changedTargetResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedTargetResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedOwnerResult.IsError, Is.True);
-                Assert.That(changedOwnerResult.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Forbidden));
+                Assert.That(changedOwnerResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedOwnerResult.FirstError.Description, Is.EqualTo("Cannot modify invitation scope, target, or owner."));
                 Assert.That(changedKindResult.IsError, Is.True);
-                Assert.That(changedKindResult.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Forbidden));
+                Assert.That(changedKindResult.FirstError.Type, Is.EqualTo(ErrorType.Forbidden));
+                Assert.That(changedKindResult.FirstError.Description, Is.EqualTo("Cannot change invitation role kind when updating an invitation."));
                 Assert.That(validResendResult.IsError, Is.False);
             }
 

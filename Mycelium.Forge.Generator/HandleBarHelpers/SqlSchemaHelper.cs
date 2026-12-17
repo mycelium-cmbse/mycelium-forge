@@ -38,6 +38,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             handlebars.RegisterHelper("Forge.SQL.WriteManyToManyTableDefinitionsAndConstraints", WriteManyToManyTableDefinitionsAndConstraints);
             handlebars.RegisterHelper("Forge.SQL.WriteNormalReferenceConstraints", WriteNormalReferenceConstraints);
             handlebars.RegisterHelper("Forge.SQL.WriteIndexableValuePropertyIndexes", WriteIndexableValuePropertyIndexes);
+            handlebars.RegisterHelper("Forge.SQL.WriteThingTimestampTriggers", WriteThingTimestampTriggers);
             handlebars.RegisterHelper("Forge.SQL.DeleteBaseTableTriggerFunctions", DeleteBaseTableTriggerFunctions);
             handlebars.RegisterHelper("Forge.SQL.WriteBasicTableThingDeleteTriggers", WriteBasicTableThingDeleteTriggers);
             handlebars.RegisterHelper("Forge.SQL.WriteBaseTableDeleteTriggers", WriteBaseTableDeleteTriggers);
@@ -269,6 +270,113 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             var candidates = subclass.QueryAllGeneralClassifiers().OfType<IClass>().Where(candidate => candidate != baseClass && candidate.QueryDerivesFrom(baseClass.Name)).Append(subclass).Distinct();
 
             return candidates.Any(candidate => candidate.QueryUniquelyIndexedProperties().Contains(property));
+        }
+
+        /// <summary>
+        /// Writes the timestamp trigger functions and triggers for the Thing table based on its database-managed timestamp properties.
+        /// </summary>
+        /// <param name="writer">The <see cref="EncodedTextWriter" />.</param>
+        /// <param name="context">The Handlebars <see cref="Context" />.</param>
+        /// <param name="arguments">The Handlebars <see cref="Arguments" />.</param>
+        private static void WriteThingTimestampTriggers(EncodedTextWriter writer, Context context, Arguments arguments)
+        {
+            var classes = arguments.QuerySingle<IEnumerable<IClass>>("Forge.SQL.WriteThingTimestampTriggers");
+            var thingClass = classes.FirstOrDefault(x => x.IsThingClass());
+            var timestampProperties = thingClass?.QueryDatabaseManagedTimestampProperties() ?? [];
+
+            if (timestampProperties.Count == 0)
+            {
+                return;
+            }
+
+            var insertProperties = timestampProperties.Where(property => property.QueryIsManagedOnCreate()).ToList();
+            var updateProperties = timestampProperties.Where(property => property.QueryIsManagedOnUpdate()).ToList();
+
+            var stringBuilder = new StringBuilder();
+            stringBuilder.AppendLine("-- Timestamp Trigger Functions for Thing Table");
+
+            if (insertProperties.Count > 0)
+            {
+                var insertPairs = string.Join(", ", insertProperties.Select(property => $"'{property.Name.LowerCaseFirstLetter()}', ts"));
+
+                stringBuilder.AppendLine("CREATE OR REPLACE FUNCTION forge.thing_timestamps_insert()");
+                stringBuilder.AppendLine("RETURNS trigger");
+                stringBuilder.AppendLine("LANGUAGE plpgsql");
+                stringBuilder.AppendLine("AS $$");
+                stringBuilder.AppendLine("    DECLARE");
+                stringBuilder.AppendLine("        ts text := to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"');");
+                stringBuilder.AppendLine("    BEGIN");
+                stringBuilder.AppendLine();
+                stringBuilder.AppendLine("        NEW.data = COALESCE(NEW.data, '{}'::jsonb)");
+                stringBuilder.AppendLine($"                || jsonb_build_object({insertPairs});");
+                stringBuilder.AppendLine();
+                stringBuilder.AppendLine("        RETURN NEW;");
+                stringBuilder.AppendLine("    END;");
+                stringBuilder.AppendLine("$$;");
+                stringBuilder.AppendLine();
+            }
+
+            var maxKeyLength = timestampProperties.Max(property => property.Name.LowerCaseFirstLetter().Length);
+
+            var countWord = timestampProperties.Count == 2 ? "both" : "all";
+
+            stringBuilder.AppendLine("CREATE OR REPLACE FUNCTION forge.thing_timestamps_update()");
+            stringBuilder.AppendLine("RETURNS trigger");
+            stringBuilder.AppendLine("LANGUAGE plpgsql");
+            stringBuilder.AppendLine("AS $$");
+            stringBuilder.AppendLine("    DECLARE");
+            stringBuilder.AppendLine("        ts text := to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"');");
+            stringBuilder.AppendLine("    BEGIN");
+            stringBuilder.AppendLine();
+            stringBuilder.AppendLine($"        -- The timestamps are never taken from the payload: {countWord} are restored from the existing row (fallback: now)");
+            stringBuilder.AppendLine("        NEW.data = COALESCE(NEW.data, '{}'::jsonb)");
+            stringBuilder.AppendLine("                || jsonb_build_object(");
+
+            for (var index = 0; index < timestampProperties.Count; index++)
+            {
+                var key = timestampProperties[index].Name.LowerCaseFirstLetter();
+                var padding = new string(' ', maxKeyLength - key.Length + 1);
+                var trailingComma = index < timestampProperties.Count - 1 ? "," : string.Empty;
+
+                stringBuilder.AppendLine($"                       '{key}',{padding}COALESCE(OLD.data ->> '{key}', ts){trailingComma}");
+            }
+
+            stringBuilder.AppendLine("                   );");
+
+            if (updateProperties.Count > 0)
+            {
+                var updateKeyNames = string.Join(", ", updateProperties.Select(property => property.Name.LowerCaseFirstLetter()));
+                var updatePairs = string.Join(", ", updateProperties.Select(property => $"'{property.Name.LowerCaseFirstLetter()}', ts"));
+
+                stringBuilder.AppendLine();
+                stringBuilder.AppendLine($"        -- {updateKeyNames} is bumped only when the row actually changed (no-op updates keep it)");
+                stringBuilder.AppendLine("        IF NEW IS DISTINCT FROM OLD THEN");
+                stringBuilder.AppendLine($"            NEW.data = NEW.data || jsonb_build_object({updatePairs});");
+                stringBuilder.AppendLine("        END IF;");
+            }
+
+            stringBuilder.AppendLine();
+            stringBuilder.AppendLine("        RETURN NEW;");
+            stringBuilder.AppendLine("    END;");
+            stringBuilder.AppendLine("$$;");
+            stringBuilder.AppendLine();
+            stringBuilder.AppendLine("-- Timestamp Triggers for Thing Table");
+
+            if (insertProperties.Count > 0)
+            {
+                stringBuilder.AppendLine("CREATE OR REPLACE TRIGGER trg_thing_timestamps_insert");
+                stringBuilder.AppendLine("    BEFORE INSERT ON forge.thing");
+                stringBuilder.AppendLine("    FOR EACH ROW");
+                stringBuilder.AppendLine("        EXECUTE FUNCTION forge.thing_timestamps_insert();");
+                stringBuilder.AppendLine();
+            }
+
+            stringBuilder.AppendLine("CREATE OR REPLACE TRIGGER trg_thing_timestamps_update");
+            stringBuilder.AppendLine("    BEFORE UPDATE ON forge.thing");
+            stringBuilder.AppendLine("    FOR EACH ROW");
+            stringBuilder.AppendLine("        EXECUTE FUNCTION forge.thing_timestamps_update();");
+
+            writer.WriteSafeString(stringBuilder);
         }
 
         /// <summary>

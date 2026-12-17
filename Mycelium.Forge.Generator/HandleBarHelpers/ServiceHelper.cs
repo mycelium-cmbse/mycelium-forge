@@ -46,7 +46,42 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             {
                 var @class = arguments.QuerySingle<IClass>("Class.NeedsServiceTransactionImports");
 
-                return @class.QueryIndexableProperties().Any() || @class.QueryOwnerScopedUniquenessRules().Count > 0;
+                return @class.QueryIndexableProperties().Any() || @class.QueryOwnerScopedUniquenessRules().Count > 0 || @class.QueryManagedAccountReferencesAssignedOnCreate().Count > 0 || @class.QueryManagedAccountReferencesAssignedOnUpdate().Count > 0;
+            });
+
+            handlebars.RegisterHelper("Class.QueryManagedAccountReferencesAssignedOnCreate", (_, arguments) =>
+            {
+                var @class = arguments.QuerySingle<IClass>("Class.QueryManagedAccountReferencesAssignedOnCreate");
+
+                return @class.QueryManagedAccountReferencesAssignedOnCreate();
+            });
+
+            handlebars.RegisterHelper("Class.HasManagedAccountReferencesAssignedOnCreate", (_, arguments) =>
+            {
+                var @class = arguments.QuerySingle<IClass>("Class.HasManagedAccountReferencesAssignedOnCreate");
+
+                return @class.QueryManagedAccountReferencesAssignedOnCreate().Count > 0;
+            });
+
+            handlebars.RegisterHelper("Class.QueryManagedAccountReferencesAssignedOnUpdate", (_, arguments) =>
+            {
+                var @class = arguments.QuerySingle<IClass>("Class.QueryManagedAccountReferencesAssignedOnUpdate");
+
+                return @class.QueryManagedAccountReferencesAssignedOnUpdate();
+            });
+
+            handlebars.RegisterHelper("Class.HasManagedAccountReferencesAssignedOnUpdate", (_, arguments) =>
+            {
+                var @class = arguments.QuerySingle<IClass>("Class.HasManagedAccountReferencesAssignedOnUpdate");
+
+                return @class.QueryManagedAccountReferencesAssignedOnUpdate().Count > 0;
+            });
+
+            handlebars.RegisterHelper("String.ToLowerInvariant", (_, arguments) =>
+            {
+                var value = arguments.QuerySingle<string>("String.ToLowerInvariant");
+
+                return value.ToLowerInvariant();
             });
         }
     }
