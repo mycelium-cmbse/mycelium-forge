@@ -445,7 +445,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             propertyPermissions.TryGetValue(@class.Name, out var propertyDefs);
 
-            var handlesOwnerSeparately = definition != null && HasMutableScalarOwnerProperty(@class, definition) && (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase)));
+            var handlesOwnerSeparately = ShouldHandleOwnerSeparately(@class, definition, propertyDefs);
             var immutableChecksBuilder = new StringBuilder();
             var hasImmutableChecks = WriteConfiguredImmutablePropertyChecks(immutableChecksBuilder, @class, definition, isAsync, handlesOwnerSeparately ? [definition.OwnerProperty] : []);
 
@@ -475,18 +475,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             if (handlesOwnerSeparately)
             {
-                var entityLower = @class.Name.ToLowerInvariant();
-                var isOwnerImmutable = !string.IsNullOrWhiteSpace(definition.OwnerProperty) && definition.ImmutableProperties.Contains(definition.OwnerProperty, StringComparer.OrdinalIgnoreCase);
-                var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
-                var overrideStatement = !isOwnerImmutable && !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
-
-                stringBuilder.AppendLine($$"""
-                                                       if (existingThing.{{definition.OwnerProperty}} != updatedThing.{{definition.OwnerProperty}})
-                                                       {
-                                                           {{overrideStatement}}
-                                                       }
-
-                                           """);
+                WriteOwnerReassignmentCheck(stringBuilder, @class, definition, isAsync);
             }
 
             WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "existingThing", isAsync);
@@ -497,6 +486,43 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             }
 
             AppendPermissionGuardOrOk(stringBuilder, definition.UpdatePermission, isAsync);
+        }
+
+        /// <summary>
+        /// Determines whether the update check should evaluate owner reassignment separately from property-level permissions.
+        /// </summary>
+        /// <param name="class">The <see cref="IClass" /> being inspected.</param>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="propertyDefs">The list of property-level permission definitions for the entity.</param>
+        /// <returns><c>true</c> if owner reassignment should be handled separately; otherwise <c>false</c>.</returns>
+        private static bool ShouldHandleOwnerSeparately(IClass @class, EntityPermissionDefinition definition, List<PropertyPermissionDefinition> propertyDefs)
+        {
+            return definition != null && 
+                   HasMutableScalarOwnerProperty(@class, definition) && 
+                   (propertyDefs == null || !propertyDefs.Any(p => p.Property.Equals(definition.OwnerProperty, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        /// <summary>
+        /// Writes the owner reassignment guard check for default update permission evaluation.
+        /// </summary>
+        /// <param name="stringBuilder">The <see cref="StringBuilder" /> to append to.</param>
+        /// <param name="class">The <see cref="IClass" /> being generated.</param>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
+        private static void WriteOwnerReassignmentCheck(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, bool isAsync)
+        {
+            var entityLower = @class.Name.ToLowerInvariant();
+            var isOwnerImmutable = !string.IsNullOrWhiteSpace(definition.OwnerProperty) && definition.ImmutableProperties.Contains(definition.OwnerProperty, StringComparer.OrdinalIgnoreCase);
+            var overridePermission = !string.IsNullOrWhiteSpace(definition.UpdatePermission) ? definition.UpdatePermission : definition.DeletePermission;
+            var overrideStatement = !isOwnerImmutable && !string.IsNullOrWhiteSpace(overridePermission) ? PermissionStatementHelper.GetReturnStatement(EmitPermissionGuard(overridePermission), isAsync) : PermissionStatementHelper.GetFailReturn($"\"Access denied: cannot reassign {entityLower} owner.\"", isAsync);
+
+            stringBuilder.AppendLine($$"""
+                                                   if (existingThing.{{definition.OwnerProperty}} != updatedThing.{{definition.OwnerProperty}})
+                                                   {
+                                                       {{overrideStatement}}
+                                                   }
+
+                                       """);
         }
 
         /// <summary>

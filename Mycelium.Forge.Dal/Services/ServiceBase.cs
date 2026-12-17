@@ -120,14 +120,11 @@ namespace Mycelium.Forge.Dal.Services
                 this.Logger.LogDebug("Starting CreateAsync for {Count} {ClassKind} instances within transaction", dtoList.Count, ClassKind);
             }
 
-            foreach (var dto in dtoList)
-            {
-                var assignResult = await this.AssignManagedValuesOnCreateAsync(userContext, transaction, dto, token);
+            var assignResult = await AssignManagedValuesBatchAsync(userContext, transaction, dtoList, this.AssignManagedValuesOnCreateAsync, token);
 
-                if (assignResult.IsError)
-                {
-                    return assignResult.Errors;
-                }
+            if (assignResult.IsError)
+            {
+                return assignResult.Errors;
             }
 
             var validationResult = await this.AreValid(dtoList);
@@ -137,21 +134,11 @@ namespace Mycelium.Forge.Dal.Services
                 return validationResult.Errors;
             }
 
-            foreach (var dto in dtoList)
+            var prepareResult = await this.AuthorizeAndPrepareCreateAsync(userContext, transaction, dtoList, token);
+
+            if (prepareResult.IsError)
             {
-                var permissionResult = await this.PermissionService.IsAllowedToCreate(userContext, dto, transaction);
-
-                if (permissionResult.IsError)
-                {
-                    return permissionResult.Errors;
-                }
-
-                var beforeCreateResult = await this.BeforeCreate(userContext, transaction, dto, token);
-
-                if (beforeCreateResult.IsError)
-                {
-                    return beforeCreateResult.Errors;
-                }
+                return prepareResult.Errors;
             }
 
             var uniquenessResult = await this.ValidateUniquenessAsync(transaction, dtoList.Select(dto => ((T)null, dto)).ToList(), token);
@@ -315,14 +302,11 @@ namespace Mycelium.Forge.Dal.Services
                 this.Logger.LogDebug("Starting UpdateAsync for {Count} {ClassKind} instances within transaction", dtoList.Count, ClassKind);
             }
 
-            foreach (var dto in dtoList)
-            {
-                var assignResult = await this.AssignManagedValuesOnUpdateAsync(userContext, transaction, dto, token);
+            var assignResult = await AssignManagedValuesBatchAsync(userContext, transaction, dtoList, this.AssignManagedValuesOnUpdateAsync, token);
 
-                if (assignResult.IsError)
-                {
-                    return assignResult.Errors;
-                }
+            if (assignResult.IsError)
+            {
+                return assignResult.Errors;
             }
 
             var validationResult = await this.AreValid(dtoList);
@@ -340,34 +324,14 @@ namespace Mycelium.Forge.Dal.Services
                 return existingDtosResult.Errors;
             }
 
-            var existingDtos = existingDtosResult.Value;
-            List<(T Existing, T Dto)> updates = [];
+            var prepareResult = await this.AuthorizeAndPrepareUpdateAsync(userContext, transaction, existingDtosResult.Value, dtoList, token);
 
-            foreach (var dto in dtoList)
+            if (prepareResult.IsError)
             {
-                var existing = existingDtos.Find(x => x.Id == dto.Id);
-
-                if (existing == null)
-                {
-                    return Error.NotFound(description: $"The {typeof(T).Name} with ID '{dto.Id}' was not found for update.");
-                }
-
-                var permissionResult = await this.PermissionService.IsAllowedToUpdate(userContext, existing, dto, transaction);
-
-                if (permissionResult.IsError)
-                {
-                    return permissionResult.Errors;
-                }
-
-                var beforeUpdateResult = await this.BeforeUpdate(userContext, transaction, existing, dto, token);
-
-                if (beforeUpdateResult.IsError)
-                {
-                    return beforeUpdateResult.Errors;
-                }
-
-                updates.Add((existing, dto));
+                return prepareResult.Errors;
             }
+
+            var updates = prepareResult.Value;
 
             var uniquenessResult = await this.ValidateUniquenessAsync(transaction, updates, token);
 
@@ -727,6 +691,30 @@ namespace Mycelium.Forge.Dal.Services
         }
 
         /// <summary>
+        /// Asynchronously executes a managed-value assignment hook for each <typeparamref name="T" /> instance in the batch.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="dtos">The collection of <typeparamref name="T" /> instances to populate.</param>
+        /// <param name="assignAction">The assignment hook to execute for each instance.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether all assignments succeeded.</returns>
+        private static async Task<ErrorOr<Success>> AssignManagedValuesBatchAsync(IUserContext userContext, NpgsqlTransaction transaction, List<T> dtos, Func<IUserContext, NpgsqlTransaction, T, CancellationToken, Task<ErrorOr<Success>>> assignAction, CancellationToken token)
+        {
+            foreach (var dto in dtos)
+            {
+                var assignResult = await assignAction(userContext, transaction, dto, token);
+
+                if (assignResult.IsError)
+                {
+                    return assignResult.Errors;
+                }
+            }
+
+            return Result.Success;
+        }
+
+        /// <summary>
         /// Converts an array of typed index values into an array of string values matching their JSON database representation.
         /// </summary>
         /// <typeparam name="TValue">The type of the index values.</typeparam>
@@ -740,6 +728,83 @@ namespace Mycelium.Forge.Dal.Services
             }
 
             return values.Select(ServiceHelper.ConvertToJsonString).ToArray();
+        }
+
+        /// <summary>
+        /// Asynchronously verifies create permissions and runs the <see cref="BeforeCreate" /> hook for each
+        /// <typeparamref name="T" /> instance in the batch.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="dtos">The collection of <typeparamref name="T" /> instances being created.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{Success}" /> indicating whether authorization and preparation succeeded for all
+        /// instances.
+        /// </returns>
+        private async Task<ErrorOr<Success>> AuthorizeAndPrepareCreateAsync(IUserContext userContext, NpgsqlTransaction transaction, List<T> dtos, CancellationToken token)
+        {
+            foreach (var dto in dtos)
+            {
+                var permissionResult = await this.PermissionService.IsAllowedToCreate(userContext, dto, transaction);
+
+                if (permissionResult.IsError)
+                {
+                    return permissionResult.Errors;
+                }
+
+                var beforeCreateResult = await this.BeforeCreate(userContext, transaction, dto, token);
+
+                if (beforeCreateResult.IsError)
+                {
+                    return beforeCreateResult.Errors;
+                }
+            }
+
+            return Result.Success;
+        }
+
+        /// <summary>
+        /// Asynchronously resolves existing persisted records, verifies update permissions, and runs the
+        /// <see cref="BeforeUpdate" /> hook for each <typeparamref name="T" /> instance in the batch.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="transaction">The current <see cref="NpgsqlTransaction" /> to the database.</param>
+        /// <param name="existingDtos">The existing persisted <typeparamref name="T" /> instances read from the database.</param>
+        /// <param name="dtos">The collection of updated <typeparamref name="T" /> instances.</param>
+        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the paired existing and target instances to update.</returns>
+        private async Task<ErrorOr<List<(T Existing, T Dto)>>> AuthorizeAndPrepareUpdateAsync(IUserContext userContext, NpgsqlTransaction transaction, ImmutableList<T> existingDtos, List<T> dtos, CancellationToken token)
+        {
+            List<(T Existing, T Dto)> updates = [];
+
+            foreach (var dto in dtos)
+            {
+                var existing = existingDtos.Find(x => x.Id == dto.Id);
+
+                if (existing == null)
+                {
+                    return Error.NotFound(description: $"The {typeof(T).Name} with ID '{dto.Id}' was not found for update.");
+                }
+
+                var permissionResult = await this.PermissionService.IsAllowedToUpdate(userContext, existing, dto, transaction);
+
+                if (permissionResult.IsError)
+                {
+                    return permissionResult.Errors;
+                }
+
+                var beforeUpdateResult = await this.BeforeUpdate(userContext, transaction, existing, dto, token);
+
+                if (beforeUpdateResult.IsError)
+                {
+                    return beforeUpdateResult.Errors;
+                }
+
+                updates.Add((existing, dto));
+            }
+
+            return updates;
         }
     }
 }

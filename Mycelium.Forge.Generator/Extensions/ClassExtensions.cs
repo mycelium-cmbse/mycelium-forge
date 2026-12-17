@@ -449,7 +449,7 @@ namespace Mycelium.Forge.Generator.Extensions
         /// <param name="class">The subject <see cref="IClass" /> to inspect.</param>
         /// <param name="predicate">The predicate used to filter candidate properties.</param>
         /// <returns>The ordered, deduplicated list of matching <see cref="IProperty" /> instances.</returns>
-        private static IReadOnlyList<IProperty> QueryFilteredDtoClassProperties(IClass @class, Func<IProperty, bool> predicate)
+        private static List<IProperty> QueryFilteredDtoClassProperties(IClass @class, Func<IProperty, bool> predicate)
         {
             return @class.QueryDtoClassProperties().Where(property => !property.IsDerived && !property.IsDerivedUnion && !property.TryQueryRedefinedByProperty(@class, out _) && predicate(property)).DistinctBy(property => property.Name, StringComparer.Ordinal).OrderBy(property => property.Name, StringComparer.Ordinal).ToList();
         }
