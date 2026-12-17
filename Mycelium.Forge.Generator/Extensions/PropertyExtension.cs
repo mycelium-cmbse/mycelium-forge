@@ -439,7 +439,7 @@ namespace Mycelium.Forge.Generator.Extensions
             {
                 ArgumentNullException.ThrowIfNull(property);
 
-                return property.QueryIsManaged() && (property.QueryIsManagedOnCreate() || property.QueryIsManagedOnUpdate()) && property.QueryIsDataType() && string.Equals(property.Type?.Name, nameof(DateTime), StringComparison.Ordinal) && (property.Class != null || property.Owner is IClass || property.Opposite?.Type is IClass) && property.QueryDeclaringClass().IsThingClass();
+                return property.QueryIsDataType() && !property.QueryIsEnumerable() && string.Equals(property.Type?.Name, nameof(DateTime), StringComparison.Ordinal) && (property.Class != null || property.Owner is IClass || property.Opposite?.Type is IClass) && property.QueryDeclaringClass().IsThingClass() && property.QueryManagedOnActions().Count > 0;
             }
 
             /// <summary>
@@ -538,7 +538,7 @@ namespace Mycelium.Forge.Generator.Extensions
 
             if (property.Association is { } association && association.Cache?.TryGetExtenders(association, out var connectorExtenders) == true && connectorExtenders != null)
             {
-                var isSourceEnd = property.XmiId != null && property.XmiId.Contains("src", StringComparison.Ordinal);
+                var isSourceEnd = property.XmiId != null && property.XmiId.StartsWith("EAID_src", StringComparison.Ordinal);
 
                 foreach (var connector in connectorExtenders.OfType<EnterpriseArchitectConnector>())
                 {

@@ -81,7 +81,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
                 return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot modify immutable property 'Origin' on organization."));
             }
 
-            if (userContext.AccountId.HasValue && existingThing.Administrator.Contains(userContext.AccountId.Value))
+            if (existingThing.Administrator.Contains(userContext.AccountId.Value))
             {
                 return ErrorOrFactory.FromAsync(Result.Success);
             }

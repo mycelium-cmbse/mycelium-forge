@@ -162,11 +162,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="isAsync">A value indicating whether the enclosing method is asynchronous.</param>
         public static void WritePropertyChangePermissionChecks(StringBuilder stringBuilder, IClass @class, List<PropertyPermissionDefinition> propertyDefs, bool isAsync)
         {
-            var allProperties = @class.QueryDtoClassProperties().ToList();
-
             foreach (var propDef in propertyDefs)
             {
-                var matchingProp = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propDef.Property, StringComparison.OrdinalIgnoreCase));
+                var matchingProp = QueryMatchingProperty(@class, propDef.Property);
                 var isEnum = matchingProp != null && matchingProp.QueryIsEnumerable();
 
                 if (isEnum)
@@ -200,24 +198,25 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="targetEntityName">The parameter name of the target entity instance.</param>
         /// <param name="isAsync">Whether the enclosing method is asynchronous.</param>
         /// <param name="checkAccountIdHasValue">
-        /// Whether to emit a <c>userContext.AccountId.HasValue</c> guard instead of
-        /// referencing a pre-resolved <c>accountId</c> local.
+        /// Whether to emit a <c>userContext.AccountId.HasValue</c> guard before dereferencing <c>userContext.AccountId.Value</c>.
+        /// Ignored when <paramref name="useLocalAccountId" /> is <see langword="true" />.
         /// </param>
-        public static void WritePropertyOwnershipCheck(StringBuilder stringBuilder, IClass @class, string propertyName, string targetEntityName, bool isAsync = false, bool checkAccountIdHasValue = true)
+        /// <param name="useLocalAccountId">
+        /// Whether to reference a pre-resolved <c>accountId</c> local variable instead of <c>userContext.AccountId.Value</c>.
+        /// </param>
+        public static void WritePropertyOwnershipCheck(StringBuilder stringBuilder, IClass @class, string propertyName, string targetEntityName, bool isAsync = false, bool checkAccountIdHasValue = true, bool useLocalAccountId = false)
         {
             if (string.IsNullOrWhiteSpace(propertyName))
             {
                 return;
             }
 
-            var allProperties = @class.QueryDtoClassProperties();
-            var property = allProperties.FirstOrDefault(p => !p.TryQueryRedefinedByProperty(@class, out _) && p.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase));
-
+            var property = QueryMatchingProperty(@class, propertyName);
             var isEnumerable = property != null && property.QueryIsEnumerable();
 
             var okReturn = PermissionStatementHelper.GetOkReturn(isAsync);
-            var accountIdExpr = checkAccountIdHasValue ? "userContext.AccountId.Value" : "accountId";
-            var guardPrefix = checkAccountIdHasValue ? "userContext.AccountId.HasValue && " : string.Empty;
+            var accountIdExpr = useLocalAccountId ? "accountId" : "userContext.AccountId.Value";
+            var guardPrefix = !useLocalAccountId && checkAccountIdHasValue ? "userContext.AccountId.HasValue && " : string.Empty;
 
             var condition = isEnumerable
                 ? $"{guardPrefix}{targetEntityName}.{propertyName}.Contains({accountIdExpr})"
@@ -448,8 +447,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             var handlesOwnerSeparately = ShouldHandleOwnerSeparately(@class, definition, propertyDefs);
             var immutableChecksBuilder = new StringBuilder();
             var hasImmutableChecks = WriteConfiguredImmutablePropertyChecks(immutableChecksBuilder, @class, definition, isAsync, handlesOwnerSeparately ? [definition.OwnerProperty] : []);
+            var hasAuthGuard = definition != null && (hasImmutableChecks || handlesOwnerSeparately);
 
-            if (definition != null && (hasImmutableChecks || handlesOwnerSeparately))
+            if (hasAuthGuard)
             {
                 var entityLower = @class.Name.ToLowerInvariant();
 
@@ -478,7 +478,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
                 WriteOwnerReassignmentCheck(stringBuilder, @class, definition, isAsync);
             }
 
-            WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "existingThing", isAsync);
+            WritePropertyOwnershipCheck(stringBuilder, @class, definition.OwnerProperty, "existingThing", isAsync, !hasAuthGuard);
 
             if (propertyDefs != null)
             {

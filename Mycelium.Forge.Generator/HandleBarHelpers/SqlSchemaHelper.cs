@@ -318,6 +318,8 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
 
             var maxKeyLength = timestampProperties.Max(property => property.Name.LowerCaseFirstLetter().Length);
 
+            var countWord = timestampProperties.Count == 2 ? "both" : "all";
+
             stringBuilder.AppendLine("CREATE OR REPLACE FUNCTION forge.thing_timestamps_update()");
             stringBuilder.AppendLine("RETURNS trigger");
             stringBuilder.AppendLine("LANGUAGE plpgsql");
@@ -326,7 +328,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             stringBuilder.AppendLine("        ts text := to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"');");
             stringBuilder.AppendLine("    BEGIN");
             stringBuilder.AppendLine();
-            stringBuilder.AppendLine("        -- The timestamps are never taken from the payload: both are restored from the existing row (fallback: now)");
+            stringBuilder.AppendLine($"        -- The timestamps are never taken from the payload: {countWord} are restored from the existing row (fallback: now)");
             stringBuilder.AppendLine("        NEW.data = COALESCE(NEW.data, '{}'::jsonb)");
             stringBuilder.AppendLine("                || jsonb_build_object(");
 

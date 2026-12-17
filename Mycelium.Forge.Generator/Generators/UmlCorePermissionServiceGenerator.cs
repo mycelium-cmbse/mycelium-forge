@@ -140,6 +140,7 @@ namespace Mycelium.Forge.Generator.Generators
             List<string> errors = [];
 
             this.ValidatePermissions(validPermissions, errors);
+            this.ValidateImmutablePropertyOverlap(errors);
 
             if (xmiReaderResult != null)
             {
@@ -178,6 +179,24 @@ namespace Mycelium.Forge.Generator.Generators
                 {
                     CheckPermissionExists(validPermissions, propDef.RequiredPermission, entityName, $"Property '{propDef.Property}'", errors);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Validates that no property is configured as both immutable and having property-level update permissions.
+        /// </summary>
+        /// <param name="errors">The list of error messages to collect.</param>
+        private void ValidateImmutablePropertyOverlap(List<string> errors)
+        {
+            foreach (var (entityName, definition) in this.EntityPermissions)
+            {
+                if (definition.ImmutableProperties.Length == 0 || !this.PropertyPermissions.TryGetValue(entityName, out var propertyDefinitions))
+                {
+                    continue;
+                }
+
+                var propertyNames = propertyDefinitions.Select(propertyDefinition => propertyDefinition.Property).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                errors.AddRange(definition.ImmutableProperties.Where(propertyNames.Contains).Select(immutableProperty => $"Entity '{entityName}' configures property '{immutableProperty}' as both immutable and having a property-level permission."));
             }
         }
 

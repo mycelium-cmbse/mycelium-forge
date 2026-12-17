@@ -108,7 +108,7 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
                 return ErrorOrFactory.FromAsync<Success>(Error.Forbidden(description: "Access denied: cannot reassign apikey owner."));
             }
 
-            if (userContext.AccountId.HasValue && existingThing.Owner == userContext.AccountId.Value)
+            if (existingThing.Owner == userContext.AccountId.Value)
             {
                 return ErrorOrFactory.FromAsync(Result.Success);
             }

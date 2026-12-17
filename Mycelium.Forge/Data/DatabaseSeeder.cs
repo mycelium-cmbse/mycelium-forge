@@ -357,11 +357,53 @@ namespace Mycelium.Forge.Data
                    await this.SeedThing(userContext, transaction, this.licenseService, seedData.Licenses, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.accountService, seedData.Accounts, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationService, seedData.Organizations, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.organizationInvitationService, seedData.OrganizationInvitations, cancellationToken) &&
+                   await this.SeedByOwnerAsync(seedData, transaction, this.organizationInvitationService, seedData.OrganizationInvitations, invitation => invitation.Owner, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageService, seedData.Packages, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageVersionService, seedData.PackageVersions, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.packageInvitationService, seedData.PackageInvitations, cancellationToken) &&
-                   await this.SeedThing(userContext, transaction, this.apiKeyService, seedData.ApiKeys, cancellationToken);
+                   await this.SeedByOwnerAsync(seedData, transaction, this.packageInvitationService, seedData.PackageInvitations, invitation => invitation.Owner, cancellationToken) &&
+                   await this.SeedByOwnerAsync(seedData, transaction, this.apiKeyService, seedData.ApiKeys, apiKey => apiKey.Owner, cancellationToken);
+        }
+
+        /// <summary>
+        /// Seeds a collection of domain entities grouped by their owning account so each group is created under a
+        /// <see cref="UserContext" /> matching the entity owner.
+        /// </summary>
+        /// <typeparam name="T">The domain entity type implementing <see cref="IThing" />.</typeparam>
+        /// <param name="seedData">The loaded development seed dataset containing accounts.</param>
+        /// <param name="transaction">The active database transaction.</param>
+        /// <param name="service">The domain service for <typeparamref name="T" /> entities.</param>
+        /// <param name="things">The collection of <typeparamref name="T" /> instances to seed.</param>
+        /// <param name="ownerSelector">The selector extracting the owning account identifier from each entity.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>
+        /// A task resolving to <see langword="true" /> if all groups were seeded successfully; otherwise
+        /// <see langword="false" />.
+        /// </returns>
+        private async Task<bool> SeedByOwnerAsync<T>(SeedData seedData, NpgsqlTransaction transaction, IService<T> service, IEnumerable<T> things, 
+            Func<T, Guid> ownerSelector, CancellationToken cancellationToken) where T : IThing
+        {
+            var accountsById = seedData.Accounts.ToDictionary(account => account.Id);
+
+            foreach (var group in things.GroupBy(ownerSelector))
+            {
+                var hasOwner = accountsById.TryGetValue(group.Key, out var account);
+
+                var ownerContext = !hasOwner
+                    ? GenerateDevSeederUserContext(seedData)
+                    : new UserContext
+                    {
+                        AccountId = account.Id,
+                        Username = account.ShortName,
+                        CurrentRoles = [RoleKind.InstallationAdministrator, RoleKind.Account]
+                    };
+
+                if (!await this.SeedThing(ownerContext, transaction, service, group, cancellationToken))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
