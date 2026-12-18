@@ -9,15 +9,13 @@
 
 namespace Mycelium.Forge.ViewModels.Publish
 {
-    using ErrorOr;
-
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Extractors.Models;
 
     /// <summary>
     /// Defines the view model contract for managing package metadata, licenses, scopes, and tags during package publishing.
     /// </summary>
-    public interface IPublishMetadataViewModel
+    public interface IPublishMetadataViewModel : IDisposable
     {
         /// <summary>
         /// Gets the scopes the current account can publish to.
@@ -94,10 +92,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         Task<IEnumerable<string>> SearchTagSuggestionsAsync(string query, CancellationToken token);
 
         /// <summary>
-        /// Updates <see cref="SelectedTags" /> from a sequence of normalized tag names, matching selected or curated tags or staging unsaved tags for creation on publish.
+        /// Normalizes and deduplicates <paramref name="rawTagNames" />, then updates <see cref="SelectedTags" /> by matching
+        /// existing selected or curated tags or staging unsaved tags for creation on publish.
         /// </summary>
-        /// <param name="normalizedTagNames">The deduplicated normalized tag names.</param>
-        void UpdateSelectedTags(IEnumerable<string> normalizedTagNames);
+        /// <param name="rawTagNames">The raw tag names to normalize, deduplicate, and apply.</param>
+        void UpdateSelectedTags(IEnumerable<string> rawTagNames);
 
         /// <summary>
         /// Toggles whether the specified curated tag is currently included in <see cref="SelectedTags" />.
@@ -111,12 +110,5 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <param name="tag">The <see cref="ITag" /> to check.</param>
         /// <returns><see langword="true" /> if the tag is selected; otherwise, <see langword="false" />.</returns>
         bool IsTagSelected(ITag tag);
-
-        /// <summary>
-        /// Ensures all selected tags exist in the registry before publishing, creating any missing tags and synchronizing <see cref="IPackage.AppliedTags" />.
-        /// </summary>
-        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether all selected tags are persisted and synchronized.</returns>
-        Task<ErrorOr<Success>> EnsureTagsPersistedAsync(CancellationToken token);
     }
 }

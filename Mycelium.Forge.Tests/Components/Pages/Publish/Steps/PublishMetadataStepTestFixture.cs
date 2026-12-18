@@ -136,7 +136,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(this.package.HomepageUrl, Is.EqualTo("https://example.com"));
                 Assert.That(this.package.DocumentationUrl, Is.EqualTo("https://docs.example.com"));
                 Assert.That(this.package.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
-                string[] expectedTags = ["tag-1", "tag2"];
+                string[] expectedTags = [" Tag_1 ", "tag2", "tag-1"];
                 ILicense[] expectedLicenses = [this.mitLicense, this.apacheLicense];
                 Assert.That(this.metadataViewModelMock.Object.SelectedLicenses, Is.EqualTo(expectedLicenses));
                 Assert.That(this.package.Visibility, Is.EqualTo(VisibilityKind.PUBLIC));

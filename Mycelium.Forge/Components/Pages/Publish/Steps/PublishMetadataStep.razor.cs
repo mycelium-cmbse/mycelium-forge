@@ -311,7 +311,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <param name="tags">The updated list of tags.</param>
         public void OnTagsChanged(IReadOnlyList<string> tags)
         {
-            this.ViewModel.MetadataViewModel.UpdateSelectedTags(TagNormalizer.NormalizeAndDeduplicate(tags));
+            this.ViewModel.MetadataViewModel.UpdateSelectedTags(tags);
         }
 
         /// <summary>

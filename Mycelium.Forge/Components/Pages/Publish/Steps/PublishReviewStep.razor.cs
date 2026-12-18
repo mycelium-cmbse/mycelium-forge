@@ -167,11 +167,16 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
-        /// Gets the comma-separated tags display text or "None" when empty.
+        /// Gets the comma-separated tags display text, an error notice when existing tags failed to load, or "None" when empty.
         /// </summary>
         /// <returns>The tags display string.</returns>
         public string GetTagsText()
         {
+            if (this.ViewModel.MetadataViewModel.HasAppliedTagsLoadFailed)
+            {
+                return "Could not be loaded (existing tags unchanged)";
+            }
+
             return this.ViewModel.MetadataViewModel.SelectedTags is { Count: > 0 } ? string.Join(", ", this.ViewModel.MetadataViewModel.SelectedTags.Select(tag => tag.Name)) : "None";
         }
 

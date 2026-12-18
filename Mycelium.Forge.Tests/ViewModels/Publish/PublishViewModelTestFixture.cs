@@ -83,9 +83,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             this.metadataViewModelMock.SetupProperty(x => x.SelectedScope, this.activeScope);
             this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.HasAppliedTagsLoadFailed).Returns(false);
             this.metadataViewModelMock.Setup(x => x.InitializeNewPackageAsync(It.IsAny<IUserContext>(), It.IsAny<IPackage>(), It.IsAny<IPackageVersion>())).Returns(Task.CompletedTask);
             this.metadataViewModelMock.Setup(x => x.InitializeExistingPackageAsync(It.IsAny<IUserContext>(), It.IsAny<IPackage>(), It.IsAny<IPackageVersion>(), It.IsAny<IReadOnlyList<IPackageVersion>>())).Returns(Task.CompletedTask);
-            this.metadataViewModelMock.Setup(x => x.EnsureTagsPersistedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
 
             this.viewModel = new PublishViewModel(this.userServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.databaseSourceMock.Object, this.fileUploadStagingServiceMock.Object, this.packagePublishServiceMock.Object, this.packageVersionPermissionServiceMock.Object, this.packagePermissionServiceMock.Object, this.memoryCacheMock.Object, this.metadataViewModelMock.Object);
         }
@@ -269,7 +269,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         [Test]
         public async Task VerifyPublish()
         {
-            // Case 1: Successful publication persists tags and delegates to publish service with null initialPackage for new packages
+            // Case 1: Successful publication delegates to publish service with null initialPackage and selected tag names for new packages
             await this.viewModel.InitializeViewModel();
             var artefact = new PublishArtefactModel { StagingToken = "token-pub", Kind = ArtifactKind.Kpar, Format = PackageFormatConstants.SysMlV2, FileName = "publish.kpar" };
             this.fileUploadStagingServiceMock.Setup(x => x.OpenStagedFile(It.IsAny<string>())).Returns(() => new MemoryStream([.. "content"u8]));
@@ -279,7 +279,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             await this.viewModel.ExtractManifest(artefact);
 
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([new Tag { Name = "sysml-v2" }, new Tag { Name = "mbse" }]);
+            IReadOnlyList<string>? capturedNewTagNames = null;
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, IReadOnlyList<string>?, CancellationToken>((_, _, _, _, _, _, _, _, tags, _) => capturedNewTagNames = tags).ReturnsAsync(Result.Success);
 
             var expectedCacheKey = this.memoryCacheMock.Object.BuildPackageDetailsCacheKey(this.userContext, this.activeScope.ShortName, this.viewModel.Package.ShortName);
             var successResult = await this.viewModel.Publish(CancellationToken.None);
@@ -290,28 +292,14 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.Package.Owner, Is.EqualTo(this.activeScope.Id));
                 Assert.That(this.viewModel.IsPublishing, Is.False);
                 Assert.That(this.viewModel.StagedArtefact, Is.Null);
-                this.metadataViewModelMock.Verify(x => x.EnsureTagsPersistedAsync(CancellationToken.None), Times.Once);
+                Assert.That(capturedNewTagNames, Is.EqualTo((string[])["sysml-v2", "mbse"]));
                 this.memoryCacheMock.Verify(x => x.Remove(expectedCacheKey), Times.Once);
-                this.packagePublishServiceMock.Verify(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, this.activeScope, null, It.Is<IReadOnlyList<string>>(v => v.Count == 0), CancellationToken.None), Times.Once);
-            }
-
-            // Case 1b: Tag persistence failure aborts publish before calling PublishReleaseAsync
-            await this.viewModel.ExtractManifest(artefact);
-            this.metadataViewModelMock.Setup(x => x.EnsureTagsPersistedAsync(CancellationToken.None)).ReturnsAsync(Error.Failure(description: "Tag creation failed"));
-
-            var tagFailResult = await this.viewModel.Publish(CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(tagFailResult.IsError, Is.True);
-                Assert.That(tagFailResult.FirstError.Description, Is.EqualTo("Tag creation failed"));
-                Assert.That(this.viewModel.IsPublishing, Is.False);
-                this.packagePublishServiceMock.Verify(x => x.PublishReleaseAsync(It.IsAny<IUserContext>(), It.IsAny<Stream>(), It.IsAny<IPackage>(), It.IsAny<IPackageVersion>(), It.IsAny<bool>(), It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+                this.packagePublishServiceMock.Verify(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, this.activeScope, null, It.Is<IReadOnlyList<string>>(v => v.Count == 0), It.Is<IReadOnlyList<string>>(tags => tags != null && tags.Count == 2), CancellationToken.None), Times.Once);
             }
 
             // Case 2: Publication error returns failure
-            this.metadataViewModelMock.Setup(x => x.EnsureTagsPersistedAsync(CancellationToken.None)).ReturnsAsync(Result.Success);
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Upload failed"));
+            await this.viewModel.ExtractManifest(artefact);
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, false, It.IsAny<IScope>(), It.IsAny<IPackage>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Upload failed"));
 
             var artifactFailResult = await this.viewModel.Publish(CancellationToken.None);
 
@@ -322,7 +310,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 this.memoryCacheMock.Verify(x => x.Remove(expectedCacheKey), Times.Once);
             }
 
-            // Case 3: Existing package with CanUpdateExistingPackage=true persists tags and passes cloned initialPackage snapshot before edits
+            // Case 3: Existing package with CanUpdateExistingPackage=true passes cloned initialPackage snapshot and selected tag names, or null when HasAppliedTagsLoadFailed=true
             this.packagePublishServiceMock.Invocations.Clear();
             this.metadataViewModelMock.Invocations.Clear();
             var existingPackage = new Package { Id = Guid.NewGuid(), Name = "Existing", ShortName = "existing", Description = "Original desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = this.activeScope.Id, PackageType = this.packageType.Id, Visibility = VisibilityKind.PUBLIC, Version = [Guid.NewGuid()] };
@@ -340,24 +328,39 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             this.viewModel.Package.Description = "Updated desc";
             this.viewModel.Package.RepositoryUrl = "https://github.com/org/repo-v2";
 
-            IPackage? capturedInitialPackage = null;
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, CancellationToken>((_, _, _, _, _, _, initial, _, _) => capturedInitialPackage = initial).ReturnsAsync(Result.Success);
+            IPackage? capturedExistingInitialPackage = null;
+            IReadOnlyList<string>? capturedExistingTagNames = null;
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), It.IsAny<IReadOnlyList<string>>(), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, IReadOnlyList<string>?, CancellationToken>((_, _, _, _, _, _, initial, _, tags, _) => { capturedExistingInitialPackage = initial; capturedExistingTagNames = tags; }).ReturnsAsync(Result.Success);
 
             var existingSuccessResult = await this.viewModel.Publish(CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(existingSuccessResult.IsError, Is.False);
-                Assert.That(capturedInitialPackage, Is.Not.Null);
-                Assert.That(capturedInitialPackage, Is.Not.SameAs(this.viewModel.Package));
-                Assert.That(capturedInitialPackage!.Description, Is.EqualTo("Original desc"));
-                Assert.That(capturedInitialPackage.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
-                this.metadataViewModelMock.Verify(x => x.EnsureTagsPersistedAsync(CancellationToken.None), Times.Once);
+                Assert.That(capturedExistingInitialPackage, Is.Not.Null);
+                Assert.That(capturedExistingInitialPackage, Is.Not.SameAs(this.viewModel.Package));
+                Assert.That(capturedExistingInitialPackage!.Description, Is.EqualTo("Original desc"));
+                Assert.That(capturedExistingInitialPackage.RepositoryUrl, Is.EqualTo("https://github.com/org/repo"));
+                Assert.That(capturedExistingTagNames, Is.EqualTo((string[])["sysml-v2", "mbse"]));
             }
 
-            // Case 4: Existing package with CanUpdateExistingPackage=false skips tag persistence and passes null initialPackage
+            await this.viewModel.ExtractManifest(artefact);
+            this.metadataViewModelMock.Setup(x => x.HasAppliedTagsLoadFailed).Returns(true);
+            IReadOnlyList<string>? capturedLoadFailedTagNames = ["sentinel"];
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), It.IsAny<IReadOnlyList<string>>(), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, IReadOnlyList<string>?, CancellationToken>((_, _, _, _, _, _, _, _, tags, _) => capturedLoadFailedTagNames = tags).ReturnsAsync(Result.Success);
+
+            var tagsLoadFailedResult = await this.viewModel.Publish(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(tagsLoadFailedResult.IsError, Is.False);
+                Assert.That(capturedLoadFailedTagNames, Is.Null);
+            }
+
+            // Case 4: Existing package with CanUpdateExistingPackage=false passes null initialPackage and null tagNames
             this.packagePublishServiceMock.Invocations.Clear();
             this.metadataViewModelMock.Invocations.Clear();
+            this.metadataViewModelMock.Setup(x => x.HasAppliedTagsLoadFailed).Returns(false);
             existingPackage.Description = "Original desc";
             existingPackage.RepositoryUrl = "https://github.com/org/repo";
             this.packagePermissionServiceMock.Setup(x => x.IsAllowedToUpdate(this.userContext, existingPackage, existingPackage, It.IsAny<NpgsqlTransaction>())).ReturnsAsync(Error.Unauthorized());
@@ -365,8 +368,9 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             await this.viewModel.ExtractManifest(artefact);
 
             this.viewModel.Package.Description = "Unauthorized edit";
-            capturedInitialPackage = new Package();
-            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, CancellationToken>((_, _, _, _, _, _, initial, _, _) => capturedInitialPackage = initial).ReturnsAsync(Result.Success);
+            IPackage? capturedUnauthorizedInitialPackage = new Package();
+            IReadOnlyList<string>? capturedUnauthorizedTagNames = ["sentinel"];
+            this.packagePublishServiceMock.Setup(x => x.PublishReleaseAsync(this.userContext, It.IsAny<Stream>(), this.viewModel.Package, this.viewModel.PackageVersion, true, this.activeScope, It.IsAny<IPackage>(), It.Is<IReadOnlyList<string>>(v => v.Count == 1 && v[0] == "1.0.0"), It.IsAny<IReadOnlyList<string>>(), CancellationToken.None)).Callback<IUserContext, Stream, IPackage, IPackageVersion, bool, IScope, IPackage?, IReadOnlyList<string>, IReadOnlyList<string>?, CancellationToken>((_, _, _, _, _, _, initial, _, tags, _) => { capturedUnauthorizedInitialPackage = initial; capturedUnauthorizedTagNames = tags; }).ReturnsAsync(Result.Success);
 
             var unauthorizedEditResult = await this.viewModel.Publish(CancellationToken.None);
 
@@ -374,8 +378,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
             {
                 Assert.That(unauthorizedEditResult.IsError, Is.False);
                 Assert.That(this.viewModel.CanUpdateExistingPackage, Is.False);
-                Assert.That(capturedInitialPackage, Is.Null);
-                this.metadataViewModelMock.Verify(x => x.EnsureTagsPersistedAsync(It.IsAny<CancellationToken>()), Times.Never);
+                Assert.That(capturedUnauthorizedInitialPackage, Is.Null);
+                Assert.That(capturedUnauthorizedTagNames, Is.Null);
             }
         }
 
@@ -421,6 +425,13 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 Assert.That(this.viewModel.ValidationChecks, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.ValidationChecks[0].Status, Is.EqualTo(ValidationStatus.Fail));
             }
+        }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            this.viewModel.Dispose();
+            this.metadataViewModelMock.Verify(x => x.Dispose(), Times.Once);
         }
     }
 }

@@ -11,6 +11,8 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
 {
     using BlazorBlueprint.Components;
 
+    using ErrorOr;
+
     using Microsoft.AspNetCore.Components;
 
     using Mycelium.Forge.Common;
@@ -97,21 +99,56 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
         /// Opens the tag dialog in create mode asynchronously.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
-        private async Task OnAddTag()
+        private Task OnAddTag()
         {
-            var onResult = new EventCallbackFactory().Create(this, async (TagDialogResult result) => await this.ViewModel.CreateTag(result.Name, result.Curate));
+            return this.OpenTagDialogAsync("Add tag", this.OnTagCreated);
+        }
 
-            var parameters = new Dictionary<string, object>
+        /// <summary>
+        /// Creates a tag from the submitted dialog result.
+        /// </summary>
+        /// <param name="result">The <see cref="TagDialogResult" /> submitted by the tag dialog.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or the creation errors.</returns>
+        private Task<ErrorOr<Success>> OnTagCreated(TagDialogResult result)
+        {
+            return this.ViewModel.CreateTag(result.Name, result.Curate);
+        }
+
+        /// <summary>
+        /// Renames the specified tag from the submitted dialog result.
+        /// </summary>
+        /// <param name="tag">The tag to rename.</param>
+        /// <param name="result">The <see cref="TagDialogResult" /> submitted by the tag dialog.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or the rename errors.</returns>
+        private Task<ErrorOr<Success>> OnTagRenamed(Tag tag, TagDialogResult result)
+        {
+            return this.ViewModel.RenameTag(tag, result.Name);
+        }
+
+        /// <summary>
+        /// Opens the tag dialog with the specified title and submit handler.
+        /// </summary>
+        /// <param name="title">The dialog title.</param>
+        /// <param name="onSubmit">The handler invoked with the submitted <see cref="TagDialogResult" />.</param>
+        /// <param name="tag">The tag being edited, or <see langword="null" /> when creating a tag.</param>
+        /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
+        private Task OpenTagDialogAsync(string title, Func<TagDialogResult, Task<ErrorOr<Success>>> onSubmit, Tag tag = null)
+        {
+            var parameters = new Dictionary<string, object>();
+
+            if (tag != null)
             {
-                { nameof(TagDialog.OnResult), onResult }
-            };
+                parameters.Add(nameof(TagDialog.Tag), tag);
+            }
+
+            parameters.Add(nameof(TagDialog.OnSubmit), onSubmit);
 
             var options = new DialogOpenOptions
             {
-                Title = "Add tag"
+                Title = title
             };
 
-            await this.DialogService.OpenAsync<TagDialog>(parameters, options);
+            return this.DialogService.OpenAsync<TagDialog>(parameters, options);
         }
 
         /// <summary>
@@ -129,22 +166,9 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
         /// </summary>
         /// <param name="tag">The tag to rename.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
-        private async Task OnRenameTag(Tag tag)
+        private Task OnRenameTag(Tag tag)
         {
-            var onResult = new EventCallbackFactory().Create(this, async (TagDialogResult result) => await this.ViewModel.RenameTag(tag, result.Name));
-
-            var parameters = new Dictionary<string, object>
-            {
-                { nameof(TagDialog.Tag), tag },
-                { nameof(TagDialog.OnResult), onResult }
-            };
-
-            var options = new DialogOpenOptions
-            {
-                Title = "Rename tag"
-            };
-
-            await this.DialogService.OpenAsync<TagDialog>(parameters, options);
+            return this.OpenTagDialogAsync("Rename tag", result => this.OnTagRenamed(tag, result), tag);
         }
 
         /// <summary>

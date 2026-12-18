@@ -145,6 +145,10 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 
             this.validationChecks.Add(new ValidationCheckModel(ValidationTypes.PackageVersion, ValidationStatus.Fail, "Version fail"));
             Assert.That(step.GetValidationStatusText(), Does.Contain("Failed with 2 errors"));
+
+            // Case 5: Failed existing tags load shows an unchanged-tags notice instead of the tag list
+            this.metadataViewModelMock.Setup(x => x.HasAppliedTagsLoadFailed).Returns(true);
+            Assert.That(step.GetTagsText(), Is.EqualTo("Could not be loaded (existing tags unchanged)"));
         }
 
         [Test]

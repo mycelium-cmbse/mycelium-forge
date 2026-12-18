@@ -119,6 +119,7 @@ namespace Mycelium.Forge.ViewModels.Publish
             this.packagePermissionService = packagePermissionService;
             this.memoryCache = memoryCache;
             this.MetadataViewModel = metadataViewModel;
+            this.Disposables.Add(this.MetadataViewModel);
         }
 
         /// <summary>
@@ -336,20 +337,12 @@ namespace Mycelium.Forge.ViewModels.Publish
                     this.Package.Owner = this.MetadataViewModel.SelectedScope.Id;
                 }
 
-                if (!this.IsExistingPackage || this.CanUpdateExistingPackage)
-                {
-                    var persistTagsResult = await this.MetadataViewModel.EnsureTagsPersistedAsync(token);
-
-                    if (persistTagsResult.IsError)
-                    {
-                        return persistTagsResult.Errors;
-                    }
-                }
-
                 await using var stagedStream = this.fileUploadStagingService.OpenStagedFile(this.StagedArtefact.StagingToken);
                 IReadOnlyList<string> existingVersionStrings = [.. this.ExistingVersions.Select(x => x.Version)];
                 var initialSnapshot = this.CanUpdateExistingPackage ? this.initialPackage : null;
-                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.MetadataViewModel.SelectedScope, initialSnapshot, existingVersionStrings, token);
+                var canUpdateTags = (!this.IsExistingPackage || this.CanUpdateExistingPackage) && !this.MetadataViewModel.HasAppliedTagsLoadFailed;
+                IReadOnlyList<string> tagNames = canUpdateTags ? [.. this.MetadataViewModel.SelectedTags.Select(tag => tag.Name)] : null;
+                var result = await this.packagePublishService.PublishReleaseAsync(this.userContext, stagedStream, this.Package, this.PackageVersion, this.IsExistingPackage, this.MetadataViewModel.SelectedScope, initialSnapshot, existingVersionStrings, tagNames, token);
 
                 if (!result.IsError)
                 {

@@ -235,7 +235,7 @@ namespace Mycelium.Forge.ViewModels.Publish
 
             if (!this.isExistingPackage)
             {
-                this.UpdateSelectedTags(TagNormalizer.NormalizeAndDeduplicate(kpar?.Topics));
+                this.UpdateSelectedTags(kpar?.Topics);
             }
         }
 
@@ -261,17 +261,16 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// <returns>A sequence of matching tag names ordered with curated tags first.</returns>
         public async Task<IEnumerable<string>> SearchTagSuggestionsAsync(string query, CancellationToken token)
         {
-            if (token.IsCancellationRequested)
+            if (token.IsCancellationRequested || !TagNormalizer.TryNormalizeQuery(query, out var normalizedQuery))
             {
                 return [];
             }
 
-            var normalizedQuery = TagNormalizer.Normalize(query);
             var selectedNames = this.SelectedTags.Select(tag => tag.Name).ToHashSet(StringComparer.Ordinal);
 
             var matchingCurated = string.IsNullOrEmpty(normalizedQuery)
                 ? this.CuratedTags
-                : this.CuratedTags.Where(tag => tag.Name.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase));
+                : this.CuratedTags.Where(tag => tag.Name.Contains(normalizedQuery, StringComparison.Ordinal));
 
             var searchResult = await this.tagService.SearchByNameAsync(this.userContext, normalizedQuery, MaxTagSuggestions, token);
 
@@ -291,12 +290,13 @@ namespace Mycelium.Forge.ViewModels.Publish
         }
 
         /// <summary>
-        /// Updates <see cref="SelectedTags" /> from a sequence of normalized tag names, matching selected or curated tags or
-        /// staging unsaved tags for creation on publish.
+        /// Normalizes and deduplicates <paramref name="rawTagNames" />, then updates <see cref="SelectedTags" /> by matching
+        /// existing selected or curated tags or staging unsaved tags for creation on publish.
         /// </summary>
-        /// <param name="normalizedTagNames">The deduplicated normalized tag names.</param>
-        public void UpdateSelectedTags(IEnumerable<string> normalizedTagNames)
+        /// <param name="rawTagNames">The raw tag names to normalize, deduplicate, and apply.</param>
+        public void UpdateSelectedTags(IEnumerable<string> rawTagNames)
         {
+            var normalizedTagNames = TagNormalizer.NormalizeAndDeduplicate(rawTagNames);
             var knownByName = this.SelectedTags.Concat(this.CuratedTags).DistinctBy(tag => tag.Name, StringComparer.Ordinal).ToDictionary(tag => tag.Name, StringComparer.Ordinal);
 
             this.SelectedTags = [.. normalizedTagNames.Select(name => knownByName.TryGetValue(name, out var existing) ? existing : new Tag { Id = Guid.Empty, Owner = this.forgeContext.ForgeId, Name = name })];
@@ -325,56 +325,6 @@ namespace Mycelium.Forge.ViewModels.Publish
             }
 
             this.SelectedTags = [.. this.SelectedTags, tag];
-        }
-
-        /// <summary>
-        /// Ensures all selected tags exist in the registry before publishing, creating any missing tags and synchronizing
-        /// <see cref="IPackage.AppliedTags" />.
-        /// </summary>
-        /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether all selected tags are persisted and synchronized.</returns>
-        public async Task<ErrorOr<Success>> EnsureTagsPersistedAsync(CancellationToken token)
-        {
-            if (this.HasAppliedTagsLoadFailed)
-            {
-                return Result.Success;
-            }
-
-            var unsavedTags = this.SelectedTags.Where(tag => tag.Id == Guid.Empty).DistinctBy(tag => tag.Name, StringComparer.Ordinal).ToList();
-
-            if (unsavedTags.Count == 0)
-            {
-                return Result.Success;
-            }
-
-            var existingResult = await this.tagService.ReadByNameAsync(this.userContext, token, [.. unsavedTags.Select(tag => tag.Name)]);
-
-            if (existingResult.IsError)
-            {
-                return existingResult.Errors;
-            }
-
-            var resolvedByName = existingResult.Value.DistinctBy(tag => tag.Name, StringComparer.Ordinal).ToDictionary(tag => tag.Name, StringComparer.Ordinal);
-            var missingTags = unsavedTags.Where(tag => !resolvedByName.ContainsKey(tag.Name)).Select(tag => new Tag { Id = Guid.NewGuid(), Owner = tag.Owner, Name = tag.Name }).ToList();
-
-            if (missingTags.Count > 0)
-            {
-                var createResult = await this.tagService.CreateAsync(this.userContext, missingTags, token);
-
-                if (createResult.IsError)
-                {
-                    return createResult.Errors;
-                }
-
-                foreach (var createdTag in missingTags)
-                {
-                    resolvedByName[createdTag.Name] = createdTag;
-                }
-            }
-
-            this.SelectedTags = [.. this.SelectedTags.Select(tag => tag.Id == Guid.Empty ? resolvedByName[tag.Name] : tag).DistinctBy(tag => tag.Id)];
-
-            return Result.Success;
         }
 
         /// <summary>

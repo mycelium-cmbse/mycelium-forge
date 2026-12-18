@@ -10,7 +10,6 @@
 namespace Mycelium.Forge.Tests.ViewModels.Publish
 {
     using System;
-    using System.Collections.Generic;
     using System.Collections.Immutable;
     using System.Linq;
     using System.Threading;
@@ -182,15 +181,12 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             await this.viewModel.InitializeExistingPackageAsync(this.userContext, this.package, this.packageVersion, [latestVersion]);
             this.viewModel.UpdateSelectedTags(["ignored-while-failed"]);
-            var persistSkippedResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(persistSkippedResult.IsError, Is.False);
                 Assert.That(this.viewModel.HasAppliedTagsLoadFailed, Is.True);
                 Assert.That(this.package.AppliedTags, Is.EqualTo((Guid[])[appliedTag.Id]));
                 this.notificationServiceMock.Verify(x => x.AddNotification("Failed to load existing package tags. Existing tags will be preserved on publish.", "Tag Load Error", NotificationType.Error), Times.Once);
-                this.tagServiceMock.Verify(x => x.ReadByNameAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
             }
         }
 
@@ -319,28 +315,31 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         {
             await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
 
-            // Case 1: Cancelled token returns empty without calling service
+            // Case 1: Cancelled token or separator-only query returns empty without calling service
             using var cancelledTokenSource = new CancellationTokenSource();
             await cancelledTokenSource.CancelAsync();
             var cancelledResult = await this.viewModel.SearchTagSuggestionsAsync("sys", cancelledTokenSource.Token);
+            var separatorOnlyResult = await this.viewModel.SearchTagSuggestionsAsync("---", CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(cancelledResult, Is.Empty);
+                Assert.That(separatorOnlyResult, Is.Empty);
                 this.tagServiceMock.Verify(x => x.SearchByNameAsync(It.IsAny<IUserContext>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
-            // Case 2: Service error falls back to matching curated tags and logs warning
+            // Case 2: Service error falls back to matching curated tags and normalizes query before searching
             this.tagServiceMock.Setup(x => x.SearchByNameAsync(this.userContext, "err", 20, CancellationToken.None)).ReturnsAsync(Error.Failure(description: "Search failed"));
             var errorResult = await this.viewModel.SearchTagSuggestionsAsync("err", CancellationToken.None);
 
-            this.tagServiceMock.Setup(x => x.SearchByNameAsync(this.userContext, "sysml", 20, CancellationToken.None)).ReturnsAsync(Error.Failure(description: "Search failed"));
-            var curatedFallbackResult = (await this.viewModel.SearchTagSuggestionsAsync("  SysML  ", CancellationToken.None)).ToList();
+            this.tagServiceMock.Setup(x => x.SearchByNameAsync(this.userContext, "sysml-v2", 20, CancellationToken.None)).ReturnsAsync(Error.Failure(description: "Search failed"));
+            var curatedFallbackResult = (await this.viewModel.SearchTagSuggestionsAsync("  SysML v2 ", CancellationToken.None)).ToList();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(errorResult, Is.Empty);
                 Assert.That(curatedFallbackResult, Is.EqualTo((string[])["sysml-v2"]));
+                this.tagServiceMock.Verify(x => x.SearchByNameAsync(this.userContext, "sysml-v2", 20, CancellationToken.None), Times.Once);
             }
 
             // Case 3: Returns curated tags first, excludes already selected tags, deduplicates, caps to 20, and does not cache community search hits
@@ -377,7 +376,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
                 this.loggerMock.Verify(x => x.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
             }
 
-            // Community tags from search are staged with Guid.Empty until EnsureTagsPersistedAsync resolves them
+            // Community tags from search are staged with Guid.Empty until resolved on publish
             this.viewModel.UpdateSelectedTags(["community-01"]);
             Assert.That(this.viewModel.SelectedTags[0].Id, Is.EqualTo(Guid.Empty));
         }
@@ -387,8 +386,8 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
         {
             await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
 
-            // Case 1: UpdateSelectedTags resolves curated tags, stages unknown names with Guid.Empty, and only syncs persisted IDs to AppliedTags
-            this.viewModel.UpdateSelectedTags(["sysml-v2", "custom-tag"]);
+            // Case 1: UpdateSelectedTags normalizes/deduplicates raw names, resolves curated tags, stages unknown names with Guid.Empty, and only syncs persisted IDs to AppliedTags
+            this.viewModel.UpdateSelectedTags(["  SysML_v2 ", "Custom Tag", "custom-tag"]);
 
             using (Assert.EnterMultipleScope())
             {
@@ -441,88 +440,6 @@ namespace Mycelium.Forge.Tests.ViewModels.Publish
 
             this.viewModel.ToggleCuratedTag(new Tag { Id = Guid.Empty, Name = "custom-one" });
             Assert.That(this.viewModel.SelectedTags.Select(tag => tag.Name), Is.EqualTo((string[])["custom-two"]));
-        }
-
-        [Test]
-        public async Task VerifyEnsureTagsPersistedAsync()
-        {
-            await this.viewModel.InitializeNewPackageAsync(this.userContext, this.package, this.packageVersion);
-
-            // Case 1: No unsaved tags (empty or only persisted curated tags) succeeds immediately without querying tagService
-            var emptyResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-            this.viewModel.ToggleCuratedTag(this.curatedTagA);
-            var persistedOnlyResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(emptyResult.IsError, Is.False);
-                Assert.That(persistedOnlyResult.IsError, Is.False);
-                this.tagServiceMock.Verify(x => x.ReadByNameAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
-            }
-
-            // Case 2: Mix of existing and missing unsaved tags queries only unsaved names, creates only missing tags, and updates SelectedTags / AppliedTags
-            var existingPersistedTag = new Tag { Id = Guid.NewGuid(), Owner = this.forgeId, Name = "existing-tag" };
-            this.viewModel.UpdateSelectedTags(["aerospace", "existing-tag", "brand-new"]);
-
-            this.tagServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, CancellationToken.None, It.Is<string[]>(names => names.Length == 2 && names.Contains("existing-tag") && names.Contains("brand-new")))).ReturnsAsync(ImmutableList.Create<ITag>(existingPersistedTag));
-            List<ITag>? createdTags = null;
-            this.tagServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<IEnumerable<ITag>>(), CancellationToken.None))
-                .Callback<IUserContext, IEnumerable<ITag>, CancellationToken>((_, tags, _) => createdTags = tags.ToList())
-                .ReturnsAsync(Result.Created);
-
-            var createSuccess = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(createSuccess.IsError, Is.False);
-                Assert.That(createdTags, Is.Not.Null);
-                Assert.That(createdTags, Has.Count.EqualTo(1));
-                Assert.That(createdTags![0].Name, Is.EqualTo("brand-new"));
-                Assert.That(createdTags[0].Id, Is.Not.EqualTo(Guid.Empty));
-                Assert.That(this.viewModel.SelectedTags, Has.Count.EqualTo(3));
-                Assert.That(this.viewModel.SelectedTags[0].Id, Is.EqualTo(this.curatedTagA.Id));
-                Assert.That(this.viewModel.SelectedTags[1].Id, Is.EqualTo(existingPersistedTag.Id));
-                Assert.That(this.viewModel.SelectedTags[2].Id, Is.Not.EqualTo(Guid.Empty));
-                Assert.That(this.package.AppliedTags, Has.Count.EqualTo(3));
-                Assert.That(this.package.AppliedTags, Does.Contain(existingPersistedTag.Id));
-            }
-
-            // Case 3: CreateAsync error returns error directly
-            this.viewModel.UpdateSelectedTags(["error-tag"]);
-            this.tagServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, CancellationToken.None, It.IsAny<string[]>())).ReturnsAsync(ImmutableList<ITag>.Empty);
-            this.tagServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<IEnumerable<ITag>>(), CancellationToken.None)).ReturnsAsync(Error.Forbidden(description: "Forbidden"));
-
-            var createErrorResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(createErrorResult.IsError, Is.True);
-                Assert.That(this.viewModel.SelectedTags, Has.Count.EqualTo(1));
-                Assert.That(this.viewModel.SelectedTags[0].Id, Is.EqualTo(Guid.Empty));
-            }
-
-            // Case 3b: Retry after CreateAsync error retries ReadByNameAsync + CreateAsync and succeeds cleanly
-            this.tagServiceMock.Invocations.Clear();
-            this.tagServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<IEnumerable<ITag>>(), CancellationToken.None)).ReturnsAsync(Result.Created);
-
-            var retryResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(retryResult.IsError, Is.False);
-                Assert.That(this.viewModel.SelectedTags, Has.Count.EqualTo(1));
-                Assert.That(this.viewModel.SelectedTags[0].Id, Is.Not.EqualTo(Guid.Empty));
-                Assert.That(this.package.AppliedTags, Is.EqualTo((Guid[])[this.viewModel.SelectedTags[0].Id]));
-                this.tagServiceMock.Verify(x => x.ReadByNameAsync(this.userContext, CancellationToken.None, It.IsAny<string[]>()), Times.Once);
-                this.tagServiceMock.Verify(x => x.CreateAsync(this.userContext, It.IsAny<IEnumerable<ITag>>(), CancellationToken.None), Times.Once);
-            }
-
-            // Case 4: ReadByNameAsync error returns error
-            this.viewModel.UpdateSelectedTags(["read-error-tag"]);
-            this.tagServiceMock.Setup(x => x.ReadByNameAsync(this.userContext, CancellationToken.None, It.IsAny<string[]>())).ReturnsAsync(Error.Failure(description: "DB failure"));
-
-            var readErrorResult = await this.viewModel.EnsureTagsPersistedAsync(CancellationToken.None);
-            Assert.That(readErrorResult.IsError, Is.True);
         }
     }
 }

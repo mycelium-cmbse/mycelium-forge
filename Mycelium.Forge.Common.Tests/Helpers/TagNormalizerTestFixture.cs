@@ -31,6 +31,22 @@ namespace Mycelium.Forge.Common.Tests.Helpers
         }
 
         [Test]
+        public void VerifyTryNormalizeQuery()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(TagNormalizer.TryNormalizeQuery(null, out var nullQuery), Is.True);
+                Assert.That(nullQuery, Is.EqualTo(string.Empty));
+                Assert.That(TagNormalizer.TryNormalizeQuery("   ", out var whitespaceQuery), Is.True);
+                Assert.That(whitespaceQuery, Is.EqualTo(string.Empty));
+                Assert.That(TagNormalizer.TryNormalizeQuery("  SysML v2 ", out var rawQuery), Is.True);
+                Assert.That(rawQuery, Is.EqualTo("sysml-v2"));
+                Assert.That(TagNormalizer.TryNormalizeQuery("---", out var separatorQuery), Is.False);
+                Assert.That(separatorQuery, Is.EqualTo(string.Empty));
+            }
+        }
+
+        [Test]
         public void VerifyIsValidNormalized()
         {
             var maxLengthTag = new string('a', TagNormalizer.MaxLength);

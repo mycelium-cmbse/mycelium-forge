@@ -54,6 +54,26 @@ namespace Mycelium.Forge.Common.Helpers
         }
 
         /// <summary>
+        /// Normalizes a search query, treating null or whitespace as an unfiltered query.
+        /// </summary>
+        /// <param name="query">The raw search query to normalize.</param>
+        /// <param name="normalized">The normalized query, or <see cref="string.Empty" /> when the query is null or whitespace.</param>
+        /// <returns>
+        /// <see langword="true" /> if the query is null, whitespace, or normalizes to a non-empty value; otherwise, <see langword="false" /> when a non-whitespace query contains only separators.
+        /// </returns>
+        public static bool TryNormalizeQuery(string query, out string normalized)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                normalized = string.Empty;
+                return true;
+            }
+
+            normalized = Normalize(query);
+            return !string.IsNullOrEmpty(normalized);
+        }
+
+        /// <summary>
         /// Determines whether an already normalized tag string satisfies length and format constraints.
         /// </summary>
         /// <param name="tag">The normalized tag string to validate.</param>

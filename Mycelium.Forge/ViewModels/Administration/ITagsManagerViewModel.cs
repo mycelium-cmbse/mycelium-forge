@@ -77,7 +77,7 @@ namespace Mycelium.Forge.ViewModels.Administration
         /// <summary>
         /// Creates a new tag asynchronously, optionally marking it as curated.
         /// </summary>
-        /// <param name="name">The normalized tag name.</param>
+        /// <param name="name">The tag name.</param>
         /// <param name="curate">Whether to also add the newly created tag to the Forge's curated tags.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating the outcome of the operation.</returns>
         Task<ErrorOr<Success>> CreateTag(string name, bool curate = false);
@@ -93,7 +93,7 @@ namespace Mycelium.Forge.ViewModels.Administration
         /// Renames the specified tag asynchronously.
         /// </summary>
         /// <param name="tag">The existing <see cref="Tag" /> to rename.</param>
-        /// <param name="newName">The normalized new tag name.</param>
+        /// <param name="newName">The new tag name.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating the outcome of the operation.</returns>
         Task<ErrorOr<Success>> RenameTag(Tag tag, string newName);
 
