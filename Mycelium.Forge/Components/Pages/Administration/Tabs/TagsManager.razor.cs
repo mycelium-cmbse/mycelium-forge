@@ -132,7 +132,7 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
         /// <param name="onSubmit">The handler invoked with the submitted <see cref="TagDialogResult" />.</param>
         /// <param name="tag">The tag being edited, or <see langword="null" /> when creating a tag.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
-        private Task OpenTagDialogAsync(string title, Func<TagDialogResult, Task<ErrorOr<Success>>> onSubmit, Tag tag = null)
+        private async Task OpenTagDialogAsync(string title, Func<TagDialogResult, Task<ErrorOr<Success>>> onSubmit, Tag tag = null)
         {
             var parameters = new Dictionary<string, object>();
 
@@ -148,7 +148,7 @@ namespace Mycelium.Forge.Components.Pages.Administration.Tabs
                 Title = title
             };
 
-            return this.DialogService.OpenAsync<TagDialog>(parameters, options);
+            await this.DialogService.OpenAsync<TagDialog>(parameters, options);
         }
 
         /// <summary>
