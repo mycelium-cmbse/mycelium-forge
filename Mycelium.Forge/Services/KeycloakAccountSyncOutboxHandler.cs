@@ -13,26 +13,27 @@ namespace Mycelium.Forge.Services
 
     using Mycelium.Forge.Dal.Events;
     using Mycelium.Forge.Outbox;
+    using Mycelium.Forge.Services.Keycloak;
 
     /// <summary>
     /// Outbox event handler that synchronizes Forge account profile updates to Keycloak via
-    /// <see cref="IKeycloakAdminClient" />.
+    /// <see cref="IKeycloakUserSyncClient" />.
     /// </summary>
     public class KeycloakAccountSyncOutboxHandler : OutboxEventHandler<AccountProfileChanged>
     {
         /// <summary>
-        /// The injected <see cref="IKeycloakAdminClient" /> used to update users in Keycloak.
+        /// The injected <see cref="IKeycloakUserSyncClient" /> used to update users in Keycloak.
         /// </summary>
-        private readonly IKeycloakAdminClient keycloakAdminClient;
+        private readonly IKeycloakUserSyncClient keycloakUserSyncClient;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="KeycloakAccountSyncOutboxHandler" /> class.
         /// </summary>
-        /// <param name="keycloakAdminClient">The injected <see cref="IKeycloakAdminClient" />.</param>
+        /// <param name="keycloakUserSyncClient">The injected <see cref="IKeycloakUserSyncClient" />.</param>
         /// <param name="logger">The injected <see cref="ILogger{KeycloakAccountSyncOutboxHandler}" />.</param>
-        public KeycloakAccountSyncOutboxHandler(IKeycloakAdminClient keycloakAdminClient, ILogger<KeycloakAccountSyncOutboxHandler> logger) : base(logger)
+        public KeycloakAccountSyncOutboxHandler(IKeycloakUserSyncClient keycloakUserSyncClient, ILogger<KeycloakAccountSyncOutboxHandler> logger) : base(logger)
         {
-            this.keycloakAdminClient = keycloakAdminClient;
+            this.keycloakUserSyncClient = keycloakUserSyncClient;
         }
 
         /// <summary>
@@ -44,7 +45,7 @@ namespace Mycelium.Forge.Services
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether synchronization succeeded.</returns>
         protected override Task<ErrorOr<Success>> HandleAsync(AccountProfileChanged outboxEvent, CancellationToken token)
         {
-            return this.keycloakAdminClient.UpdateUserAsync(outboxEvent.AccountId, outboxEvent.FirstName, outboxEvent.LastName, token);
+            return this.keycloakUserSyncClient.UpdateUserAsync(outboxEvent.AccountId, outboxEvent.FirstName, outboxEvent.LastName, token);
         }
     }
 }

@@ -166,6 +166,7 @@ Keycloak starts with `--import-realm`, which skips realms that already exist. On
 3. **Email verification**: **Realm settings → Login** → enable **Verify email** (to match `FORGE_KEYCLOAK_VERIFY_EMAIL=true`).
 4. **SMTP settings**: **Realm settings → Email** → configure **Host**, **Port**, **From**, **From display name**, and authentication/SSL/StartTLS fields to match `FORGE_SMTP_*` → **Save** and **Test connection** *(requires an email address set on the logged-in admin account in the `master` realm)*.
 5. **Client Home URL**: **Clients → `forge-web` → Settings → Access settings → Home URL** → set to your `FORGE_PUBLIC_URL` → **Save** *(enables the "Back to Application" link on email verification and email update info screens)*.
+6. **Runtime sync client**: **Clients → Create client** → create confidential client `forge-sync` (**Client authentication** On, **Service accounts roles** On, **Standard flow** Off, **Direct access grants** Off), set its **Credentials → Client secret** to match `FORGE_SYNC_CLIENT_SECRET`, then under **Service accounts roles → Assign role** (filter by clients) assign `realm-management` roles `manage-users` and `view-users`.
 
 For local development, removing the `forge-keycloak-postgres-data` volume (see [Resetting local state](#resetting-local-state)) lets Keycloak re-import `docker/keycloak/forge-realm.json` cleanly.
 

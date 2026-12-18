@@ -43,7 +43,7 @@ The Secrets are created by hand and never committed; see [Secrets](#secrets).
 |---|---|---|
 | `forge-postgres` | `username`, `password`, `runtime-password` | PostgreSQL (first initialisation), the migrator, the seeder and Forge |
 | `keycloak-postgres` | `username`, `password` | Keycloak's PostgreSQL (first initialisation) and Keycloak |
-| `keycloak` | `admin-password`, `client-secret`, `spi-api-key` | Keycloak, the seeder and Forge |
+| `keycloak` | `admin-password`, `client-secret`, `sync-client-secret`, `spi-api-key` | Keycloak, the seeder and Forge |
 | `garage` | `access-key`, `secret-key`, `rpc-secret`, `admin-token`, `metrics-token` | Garage and Forge |
 | `forge` | `bootstrap-admin-password` | The seeder, when it first creates `forge-admin` in Keycloak |
 | `forge-tls` | `tls.crt` (full chain), `tls.key` | nginx, at start-up |
@@ -61,6 +61,7 @@ oc create secret generic keycloak-postgres \
 oc create secret generic keycloak \
   --from-literal=admin-password="$(openssl rand -hex 24)" \
   --from-literal=client-secret="$(openssl rand -hex 32)" \
+  --from-literal=sync-client-secret="$(openssl rand -hex 32)" \
   --from-literal=spi-api-key="$(openssl rand -hex 32)"
 oc create secret generic garage \
   --from-literal=access-key="GK$(openssl rand -hex 12)" \

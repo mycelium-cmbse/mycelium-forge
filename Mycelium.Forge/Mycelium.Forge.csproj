@@ -38,6 +38,7 @@
         <PackageReference Include="BlazorBlueprint.Primitives" Version="4.1.0" />
         <PackageReference Include="BlazorBlueprint.Icons.Lucide" Version="2.0.2" />
         <PackageReference Include="Carter" Version="10.0.0" />
+        <PackageReference Include="Duende.AccessTokenManagement" Version="4.3.0" />
         <PackageReference Include="ErrorOr" Version="2.1.1" />
         <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
         <PackageReference Include="HtmlSanitizer" Version="11.0.74" />

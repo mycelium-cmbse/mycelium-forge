@@ -35,6 +35,7 @@ namespace Mycelium.Forge.Tests.Data
     using Mycelium.Forge.Data;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Orm;
+    using Mycelium.Forge.Services.Keycloak;
     using Mycelium.Forge.Storage.Stores;
 
     using Npgsql;
@@ -206,15 +207,19 @@ namespace Mycelium.Forge.Tests.Data
             using var scope = host.Services.CreateScope();
 
             var artifactStore = scope.ServiceProvider.GetService<IArtifactStore>();
+            var keycloakUserSyncClient = scope.ServiceProvider.GetService<IKeycloakUserSyncClient>();
             var seedDataProvider = scope.ServiceProvider.GetRequiredService<ISeedDataProvider>();
             var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeeder>();
+            var keycloakSeedClient = scope.ServiceProvider.GetRequiredService<IKeycloakSeedClient>();
             var keycloakSeeder = scope.ServiceProvider.GetRequiredService<IKeycloakUserSeeder>();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(artifactStore, Is.Null);
+                Assert.That(keycloakUserSyncClient, Is.Null);
                 Assert.That(seedDataProvider, Is.InstanceOf<SeedDataProvider>());
                 Assert.That(seeder, Is.InstanceOf<DatabaseSeeder>());
+                Assert.That(keycloakSeedClient, Is.InstanceOf<KeycloakSeedClient>());
                 Assert.That(keycloakSeeder, Is.InstanceOf<KeycloakUserSeeder>());
             }
         }

@@ -45,6 +45,7 @@ namespace Mycelium.Forge.AppHost.Extensions
             "KEYCLOAK_PUBLIC_URL",
             "FORGE_PUBLIC_URL",
             "FORGE_CLIENT_SECRET",
+            "FORGE_SYNC_CLIENT_SECRET",
             "KEYCLOAK_SPI_API_KEY",
             "ARTIFACT_STORE_ACCESS_KEY",
             "ARTIFACT_STORE_SECRET_KEY",

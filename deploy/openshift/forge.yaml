@@ -200,13 +200,13 @@ spec:
               value: http://keycloak:8080/auth/
             - name: Keycloak__Realm
               value: forge
-            - name: Keycloak__AdminUsername
-              value: admin
-            - name: Keycloak__AdminPassword
+            - name: Keycloak__ClientId
+              value: forge-sync
+            - name: Keycloak__ClientSecret
               valueFrom:
                 secretKeyRef:
                   name: keycloak
-                  key: admin-password
+                  key: sync-client-secret
             - name: KeycloakSpi__ApiKey
               valueFrom:
                 secretKeyRef:
