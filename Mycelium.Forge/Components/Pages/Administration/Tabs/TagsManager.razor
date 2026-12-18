@@ -1,0 +1,167 @@
+@* ------------------------------------------------------------------------------------------------
+<copyright file="TagsManager.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+
+@inherits DisposableComponent
+
+@if (this.ViewModel.IsLoading)
+{
+    <div class="w-full py-10 flex flex-col items-center justify-center gap-2 text-center">
+        <LucideIcon Name="loader-circle"
+                    Size="22"
+                    Class="text-muted-foreground animate-spin"/>
+        <span class="text-xs text-muted-foreground">
+            Loading tags...
+        </span>
+    </div>
+}
+else if (!this.ViewModel.CanManageTags)
+{
+    <BbEmpty Title="Access denied"
+             Description="Only Installation Administrators can manage registry tags."
+             Size="EmptySize.Small"
+             Class="py-10 text-center"/>
+}
+else
+{
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
+        <SearchInput Value="@(this.ViewModel.SearchQuery)"
+                     ValueChanged="@(this.OnSearchQueryChanged)"
+                     Placeholder="Filter tags…"
+                     IconSize="14"
+                     InputClass="w-full bg-transparent text-sm leading-xs text-foreground placeholder:text-muted-foreground border-0 shadow-none focus-visible:ring-0 focus:outline-none p-0 h-auto"
+                     Class="!w-full sm:!w-[340px] !h-[34px] !px-3 !gap-2 shrink-0"/>
+
+        <ForgeSelect TValue="TagFilterOption"
+                     Value="@(this.ViewModel.SelectedFilter)"
+                     ValueChanged="@(this.OnFilterChanged)"
+                     Items="@(FilterOptions)"
+                     FilterStyle="true"
+                     Label="Filter:"
+                     TriggerClass="text-xs"
+                     ItemClass="!text-xs !leading-2xs"/>
+
+        <div class="hidden sm:flex flex-1"></div>
+
+        <span class="text-xs leading-2xs font-normal text-muted-foreground shrink-0 self-center">
+            @($"{this.ViewModel.CuratedCount} curated · {this.ViewModel.Tags.Count} total")
+        </span>
+
+        <BbButton id="admin-add-tag-button"
+                  Size="ButtonSize.Small"
+                  Type="ButtonType.Button"
+                  Disabled="@(this.ViewModel.IsBusy)"
+                  OnClick="@(this.OnAddTag)"
+                  Class="shrink-0">
+            Add tag
+        </BbButton>
+    </div>
+
+    <BbDataTable TData="Tag"
+                 Data="@(this.ViewModel.FilteredTags)"
+                 ShowToolbar="false"
+                 ShowPagination="true"
+                 InitialPageSize="10"
+                 PageSizes="@(PageSizeOptions)"
+                 AriaLabel="Registry tags">
+        <Columns>
+            <BbDataTableColumn TData="Tag"
+                               TValue="string"
+                               Header="TAG"
+                               Property="@(tag => tag.Name)"
+                               Sortable="true">
+                <CellTemplate Context="tag">
+                    <BbBadge Variant="BadgeVariant.Secondary"
+                             Class="badge-tag">
+                        @(tag.Name)
+                    </BbBadge>
+                </CellTemplate>
+            </BbDataTableColumn>
+
+            <BbDataTableColumn TData="Tag"
+                               TValue="bool"
+                               Header="STATUS"
+                               Property="@(tag => this.ViewModel.IsCurated(tag.Id))"
+                               Width="140px">
+                <CellTemplate Context="tag">
+                    @if (this.ViewModel.IsCurated(tag.Id))
+                    {
+                        <BbBadge Variant="BadgeVariant.Secondary"
+                                 Class="badge-role text-primary">
+                            Curated
+                        </BbBadge>
+                    }
+                    else
+                    {
+                        <BbBadge Variant="BadgeVariant.Outline"
+                                 Class="badge-role text-muted-foreground">
+                            Community
+                        </BbBadge>
+                    }
+                </CellTemplate>
+            </BbDataTableColumn>
+
+            <BbDataTableColumn TData="Tag"
+                               TValue="string"
+                               Id="actions"
+                               Header=""
+                               Width="56px"
+                               HeaderClass="text-right"
+                               CellClass="text-right">
+                <CellTemplate Context="tag">
+                    <div class="flex justify-end">
+                        <BbDropdownMenu>
+                            <BbDropdownMenuTrigger Disabled="@(this.ViewModel.IsBusy)">
+                                <BbButton id="@($"tag-actions-{tag.Id}")"
+                                          Variant="ButtonVariant.Ghost"
+                                          Size="ButtonSize.IconSmall"
+                                          Type="ButtonType.Button"
+                                          Disabled="@(this.ViewModel.IsBusy)"
+                                          AriaLabel="Tag actions"
+                                          Class="shrink-0">
+                                    <LucideIcon Name="ellipsis-vertical"
+                                                Size="18"
+                                                Class="text-muted-foreground shrink-0"/>
+                                </BbButton>
+                            </BbDropdownMenuTrigger>
+                            <BbDropdownMenuContent Side="PopoverSide.Bottom"
+                                                   Align="PopoverAlign.End"
+                                                   Offset="4"
+                                                   Class="w-[210px] p-1.5 bg-card border border-border shadow-menu rounded-lg z-50 flex flex-col gap-0.5">
+                                <BbDropdownMenuItem id="@($"tag-curate-{tag.Id}")"
+                                                    Disabled="@(this.ViewModel.IsBusy)"
+                                                    OnClick="@(() => this.OnToggleCurated(tag))"
+                                                    Class="flex items-center px-3 py-2 h-8.5 rounded-md text-sm leading-xs font-medium text-foreground hover:bg-muted/60 transition-colors w-full cursor-pointer select-none">
+                                    @(this.GetCurateButtonLabel(tag))
+                                </BbDropdownMenuItem>
+                                <BbDropdownMenuItem id="@($"tag-rename-{tag.Id}")"
+                                                    Disabled="@(this.ViewModel.IsBusy)"
+                                                    OnClick="@(() => this.OnRenameTag(tag))"
+                                                    Class="flex items-center px-3 py-2 h-8.5 rounded-md text-sm leading-xs font-medium text-foreground hover:bg-muted/60 transition-colors w-full cursor-pointer select-none">
+                                    Rename
+                                </BbDropdownMenuItem>
+                                <div class="w-full h-px bg-border"></div>
+                                <BbDropdownMenuItem id="@($"tag-delete-{tag.Id}")"
+                                                    Disabled="@(this.ViewModel.IsBusy)"
+                                                    OnClick="@(() => this.OnDeleteTag(tag))"
+                                                    Class="flex items-center px-3 py-2 h-8.5 rounded-md text-sm leading-xs font-medium text-destructive hover:bg-destructive/10 transition-colors w-full cursor-pointer select-none">
+                                    Delete
+                                </BbDropdownMenuItem>
+                            </BbDropdownMenuContent>
+                        </BbDropdownMenu>
+                    </div>
+                </CellTemplate>
+            </BbDataTableColumn>
+        </Columns>
+        <EmptyTemplate>
+            <BbEmpty Title="No tags match the current filter."
+                     Size="EmptySize.Small"
+                     Class="py-10 text-center"/>
+        </EmptyTemplate>
+    </BbDataTable>
+}

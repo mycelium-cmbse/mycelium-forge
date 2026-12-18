@@ -74,5 +74,36 @@ namespace Mycelium.Forge.Common.Tests.Extensions
                 Assert.That(list[0].Name, Is.EqualTo("Updated 1"));
             }
         }
+
+        [Test]
+        public void VerifyRemoveById()
+        {
+            var id1 = Guid.NewGuid();
+            var id2 = Guid.NewGuid();
+
+            var account1 = new Account { Id = id1, Name = "First" };
+            var account2 = new Account { Id = id2, Name = "Second" };
+
+            var list = new List<Account> { account1, account2 };
+
+            // Case 1: Remove existing item
+            var removed = list.RemoveById(id1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(removed, Is.True);
+                Assert.That(list, Has.Count.EqualTo(1));
+                Assert.That(list[0].Id, Is.EqualTo(id2));
+            }
+
+            // Case 2: Remove non-existent item
+            var missingRemoved = list.RemoveById(Guid.NewGuid());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(missingRemoved, Is.False);
+                Assert.That(list, Has.Count.EqualTo(1));
+            }
+        }
     }
 }

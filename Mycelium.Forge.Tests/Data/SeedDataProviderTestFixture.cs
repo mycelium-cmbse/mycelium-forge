@@ -92,7 +92,7 @@ namespace Mycelium.Forge.Tests.Data
             var invalidReferencePath = Path.Combine(this.tempDirectory, "invalid-reference.json");
             File.WriteAllText(invalidReferencePath, "{ invalid");
             var invalidProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = invalidReferencePath }));
-            Assert.That(() => invalidProvider.GetReferenceData(), Throws.InstanceOf<JsonException>());
+            Assert.That(invalidProvider.GetReferenceData, Throws.InstanceOf<JsonException>());
 
             // Case 4: Relative path resolves against current working directory when the file exists there
             var originalCurrentDirectory = Directory.GetCurrentDirectory();
@@ -121,6 +121,7 @@ namespace Mycelium.Forge.Tests.Data
             var countryId = Guid.Parse("44444444-4444-4444-4444-444444444444");
             var packageTypeId = Guid.Parse("55555555-5555-5555-5555-555555555555");
             var licenseId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+            var tagId = Guid.Parse("77777777-7777-7777-7777-777777777777");
 
             List<IThing> referenceThings =
             [
@@ -131,7 +132,8 @@ namespace Mycelium.Forge.Tests.Data
 
             List<IThing> devThings =
             [
-                new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [adminAccountId], Account = [adminAccountId, memberAccountId] },
+                new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [adminAccountId], Account = [adminAccountId, memberAccountId], CuratedTags = [tagId] },
+                new Tag { Id = tagId, Owner = devForgeId, Name = "sysml-v2" },
                 new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE },
                 new Account { Id = memberAccountId, Owner = devForgeId, Name = "Bob Member", ShortName = "bob-member", Email = "bob@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }
             ];
@@ -156,6 +158,9 @@ namespace Mycelium.Forge.Tests.Data
             {
                 Assert.That(firstDevSeedData.Forge.Id, Is.EqualTo(devForgeId));
                 Assert.That(firstDevSeedData.Forge.Name, Is.EqualTo("Custom Forge"));
+                Assert.That(firstDevSeedData.Forge.CuratedTags, Is.EqualTo((Guid[])[tagId]));
+                Assert.That(firstDevSeedData.Tags, Has.Count.EqualTo(1));
+                Assert.That(firstDevSeedData.Tags[0].Name, Is.EqualTo("sysml-v2"));
                 Assert.That(firstDevSeedData.Accounts, Has.Count.EqualTo(2));
                 Assert.That(firstDevSeedData.Accounts[0].ShortName, Is.EqualTo("alice-admin"));
                 Assert.That(firstDevSeedData.Accounts[1].ShortName, Is.EqualTo("bob-member"));
@@ -179,7 +184,7 @@ namespace Mycelium.Forge.Tests.Data
             WriteSeedFile(noRolesDevPath, devThings);
 
             var noRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = noRolesDevPath, RolesFilePath = Path.Combine(noRolesDirectory, "seed-roles.json") }));
-            Assert.That(() => noRolesProvider.GetDevSeedData(), Throws.TypeOf<FileNotFoundException>());
+            Assert.That(noRolesProvider.GetDevSeedData, Throws.TypeOf<FileNotFoundException>());
 
             // Case 3: Missing DevFilePath does not throw in constructor (lazy) and throws FileNotFoundException on GetDevSeedData
             var missingDevFilePath = Path.Combine(this.tempDirectory, "missing-dev.json");
@@ -191,18 +196,18 @@ namespace Mycelium.Forge.Tests.Data
             var invalidDevPath = Path.Combine(this.tempDirectory, "invalid-dev.json");
             File.WriteAllText(invalidDevPath, "{ invalid");
             var invalidDevProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidDevPath }));
-            Assert.That(() => invalidDevProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
+            Assert.That(invalidDevProvider.GetDevSeedData, Throws.InstanceOf<JsonException>());
 
             // Case 5: Zero or multiple Forge entities in seed-dev.json throw InvalidOperationException
             var zeroForgePath = Path.Combine(this.tempDirectory, "zero-forge.json");
             WriteSeedFile(zeroForgePath, [new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }]);
             var zeroForgeProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = zeroForgePath }));
-            Assert.That(() => zeroForgeProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(zeroForgeProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>());
 
             var multipleForgePath = Path.Combine(this.tempDirectory, "multiple-forge.json");
             WriteSeedFile(multipleForgePath, [new Forge { Id = devForgeId, Name = "Forge 1", ShortName = "forge-1" }, new Forge { Id = Guid.NewGuid(), Name = "Forge 2", ShortName = "forge-2" }]);
             var multipleForgeProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = multipleForgePath }));
-            Assert.That(() => multipleForgeProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(multipleForgeProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>());
 
             // Case 6: Invalid companion seed-roles.json (malformed JSON and unknown role value) throws JsonException
             var invalidRolesSyntaxDirectory = Path.Combine(this.tempDirectory, "invalid-roles-syntax");
@@ -212,7 +217,7 @@ namespace Mycelium.Forge.Tests.Data
             var invalidRolesSyntaxRolesPath = Path.Combine(invalidRolesSyntaxDirectory, "seed-roles.json");
             File.WriteAllText(invalidRolesSyntaxRolesPath, "{ invalid");
             var invalidRolesSyntaxProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRolesSyntaxDevPath, RolesFilePath = invalidRolesSyntaxRolesPath }));
-            Assert.That(() => invalidRolesSyntaxProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
+            Assert.That(invalidRolesSyntaxProvider.GetDevSeedData, Throws.InstanceOf<JsonException>());
 
             var invalidRoleValueDirectory = Path.Combine(this.tempDirectory, "invalid-role-value");
             Directory.CreateDirectory(invalidRoleValueDirectory);
@@ -221,44 +226,44 @@ namespace Mycelium.Forge.Tests.Data
             var invalidRoleValueRolesPath = Path.Combine(invalidRoleValueDirectory, "seed-roles.json");
             File.WriteAllText(invalidRoleValueRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, ["UnknownRole"] } }));
             var invalidRoleValueProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = invalidRoleValueDevPath, RolesFilePath = invalidRoleValueRolesPath }));
-            Assert.That(() => invalidRoleValueProvider.GetDevSeedData(), Throws.InstanceOf<JsonException>());
+            Assert.That(invalidRoleValueProvider.GetDevSeedData, Throws.InstanceOf<JsonException>());
 
             // Case 7: Role mappings that refer to an unknown account (including Guid.Empty), accounts without a role mapping, or null role lists throw InvalidOperationException
             var unknownAccountRolesPath = Path.Combine(validDirectory, "unknown-account-roles.json");
             File.WriteAllText(unknownAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.NewGuid(), [nameof(RoleKind.Account)] } }));
             var unknownAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unknownAccountRolesPath }));
-            Assert.That(() => unknownAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
+            Assert.That(unknownAccountRolesProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
 
             var emptyGuidAccountRolesPath = Path.Combine(validDirectory, "empty-guid-account-roles.json");
             File.WriteAllText(emptyGuidAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, [nameof(RoleKind.Account)] }, { Guid.Empty, [nameof(RoleKind.Account)] } }));
             var emptyGuidAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = emptyGuidAccountRolesPath }));
-            Assert.That(() => emptyGuidAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
+            Assert.That(emptyGuidAccountRolesProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("undefined"));
 
             var unmappedAccountRolesPath = Path.Combine(validDirectory, "unmapped-account-roles.json");
             File.WriteAllText(unmappedAccountRolesPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]> { { adminAccountId, [nameof(RoleKind.Account)] } }));
             var unmappedAccountRolesProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = unmappedAccountRolesPath }));
-            Assert.That(() => unmappedAccountRolesProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
+            Assert.That(unmappedAccountRolesProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
 
             var nullRoleListPath = Path.Combine(validDirectory, "null-role-list.json");
             File.WriteAllText(nullRoleListPath, JsonSerializer.Serialize(new Dictionary<Guid, string[]?> { { adminAccountId, [nameof(RoleKind.Account)] }, { memberAccountId, null } }));
             var nullRoleListProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = validDevPath, RolesFilePath = nullRoleListPath }));
-            Assert.That(() => nullRoleListProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
+            Assert.That(nullRoleListProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("bob-member"));
 
             // Case 8: Forge with empty administrators, administrator matching no seeded account, or no seeded accounts throws InvalidOperationException
             var emptyAdminsDevPath = Path.Combine(validDirectory, "empty-admins-dev.json");
             WriteSeedFile(emptyAdminsDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [], Account = [adminAccountId] }, new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }]);
             var emptyAdminsProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = emptyAdminsDevPath, RolesFilePath = companionRolesPath }));
-            Assert.That(() => emptyAdminsProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(emptyAdminsProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>());
 
             var unmatchedAdminDevPath = Path.Combine(validDirectory, "unmatched-admin-dev.json");
             WriteSeedFile(unmatchedAdminDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [Guid.NewGuid()], Account = [adminAccountId, memberAccountId] }, new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }, new Account { Id = memberAccountId, Owner = devForgeId, Name = "Bob Member", ShortName = "bob-member", Email = "bob@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }]);
             var unmatchedAdminProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = unmatchedAdminDevPath, RolesFilePath = companionRolesPath }));
-            Assert.That(() => unmatchedAdminProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(unmatchedAdminProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>());
 
             var noAccountsDevPath = Path.Combine(validDirectory, "no-accounts-dev.json");
             WriteSeedFile(noAccountsDevPath, [new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [adminAccountId], Account = [] }]);
             var noAccountsProvider = new SeedDataProvider(Options.Create(new SeedOptions { ReferenceFilePath = validReferencePath, DevFilePath = noAccountsDevPath, RolesFilePath = companionRolesPath }));
-            Assert.That(() => noAccountsProvider.GetDevSeedData(), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(noAccountsProvider.GetDevSeedData, Throws.TypeOf<InvalidOperationException>());
         }
 
         [Test]
@@ -296,7 +301,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(absoluteProvider.GetArtifactFilePath(), Is.EqualTo(absoluteArtifactPath));
                 Assert.That(relativeProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, relativeArtifactPath)));
                 Assert.That(defaultProvider.GetArtifactFilePath(), Is.EqualTo(Path.Combine(AppContext.BaseDirectory, "Data", "Resources", "seed_model.kpar")));
-                Assert.That(() => emptyProvider.GetArtifactFilePath(), Throws.InstanceOf<ArgumentException>());
+                Assert.That(emptyProvider.GetArtifactFilePath, Throws.InstanceOf<ArgumentException>());
                 Assert.That(cwdResolvedArtifactPath, Is.EqualTo(cwdArtifactFilePath));
             }
         }

@@ -46,9 +46,12 @@ namespace Mycelium.Forge.Tests.Services
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
         private Mock<ILicenseService> licenseServiceMock;
+        private Mock<ITagService> tagServiceMock;
+        private Mock<IForgeContext> forgeContextMock;
         private Mock<ILogger<PackagePublishService>> loggerMock;
         private PackagePublishService service;
         private IUserContext userContext;
+        private Guid forgeId;
 
         [SetUp]
         public void SetUp()
@@ -61,6 +64,10 @@ namespace Mycelium.Forge.Tests.Services
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
             this.licenseServiceMock = new Mock<ILicenseService>();
+            this.tagServiceMock = new Mock<ITagService>();
+            this.forgeContextMock = new Mock<IForgeContext>();
+            this.forgeId = Guid.NewGuid();
+            this.forgeContextMock.Setup(x => x.ForgeId).Returns(this.forgeId);
             this.loggerMock = new Mock<ILogger<PackagePublishService>>();
             this.loggerMock.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
 
@@ -78,7 +85,7 @@ namespace Mycelium.Forge.Tests.Services
             this.packageVersionServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.licenseServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList<ILicense>.Empty);
 
-            this.service = new PackagePublishService(this.artifactStoreMock.Object, this.databaseSourceMock.Object, this.manifestExtractors, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.loggerMock.Object);
+            this.service = new PackagePublishService(this.artifactStoreMock.Object, this.databaseSourceMock.Object, this.manifestExtractors, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.tagServiceMock.Object, this.forgeContextMock.Object, this.loggerMock.Object);
         }
 
         [Test]
@@ -388,7 +395,7 @@ namespace Mycelium.Forge.Tests.Services
             var persistedTagId = Guid.NewGuid();
             var initialSnapshot = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
             var unchangedPersisted = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
-            var unchangedUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [], Version = [] };
+            var unchangedUpdated = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", DocumentationUrl = "https://docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [persistedTagId], Version = [] };
             this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(unchangedPersisted));
             this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-unchanged", true));
 
@@ -439,7 +446,7 @@ namespace Mycelium.Forge.Tests.Services
             // Case 14: Existing package with edited metadata updates freshPackage with only edited fields and preserves concurrent/non-editable fields
             this.packageServiceMock.Invocations.Clear();
             var freshPackage = new Package { Id = existingPackage.Id, Name = "Concurrent Fresh Name", ShortName = "existing", Description = "Concurrent Fresh Desc", DocumentationUrl = "https://fresh-docs.example.com", HomepageUrl = "https://example.com", RepositoryUrl = "https://github.com/org/repo", Owner = scope.Id, Visibility = VisibilityKind.PUBLIC, Listed = true, PackageOwner = [persistedOwnerId], PackageMaintainer = [persistedMaintainerId], AppliedTags = [persistedTagId], Version = [] };
-            var wizardUpdated = new Package { Id = existingPackage.Id, Name = initialSnapshot.Name, ShortName = "existing", Description = initialSnapshot.Description, DocumentationUrl = initialSnapshot.DocumentationUrl, HomepageUrl = "https://updated.example.com", RepositoryUrl = initialSnapshot.RepositoryUrl, Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [], Version = [] };
+            var wizardUpdated = new Package { Id = existingPackage.Id, Name = initialSnapshot.Name, ShortName = "existing", Description = initialSnapshot.Description, DocumentationUrl = initialSnapshot.DocumentationUrl, HomepageUrl = "https://updated.example.com", RepositoryUrl = initialSnapshot.RepositoryUrl, Owner = scope.Id, Visibility = VisibilityKind.PRIVATE, Listed = false, PackageOwner = [], PackageMaintainer = [], AppliedTags = [persistedTagId], Version = [] };
             this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(freshPackage));
 
             using (var stream = new MemoryStream(content))
@@ -460,6 +467,96 @@ namespace Mycelium.Forge.Tests.Services
                     Assert.That(freshPackage.PackageMaintainer, Is.EqualTo(new List<Guid> { persistedMaintainerId }));
                     Assert.That(freshPackage.AppliedTags, Is.EqualTo(new List<Guid> { persistedTagId }));
                     this.packageServiceMock.Verify(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IPackage>>(pkgs => pkgs.Contains(freshPackage) && !pkgs.Contains(wizardUpdated)), It.IsAny<CancellationToken>()), Times.Once);
+                }
+            }
+
+            // Case 14b: Editing tagNames relative to initialPackage triggers package update; reordered identical resolved tag set does not; null tagNames leaves AppliedTags unchanged
+            this.packageServiceMock.Invocations.Clear();
+            var secondTagId = Guid.NewGuid();
+            var tagsInitial = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", Owner = scope.Id, AppliedTags = [persistedTagId, secondTagId], Version = [] };
+            var tagsPersisted = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", Owner = scope.Id, AppliedTags = [persistedTagId, secondTagId], Version = [] };
+            var tagsReordered = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", Owner = scope.Id, AppliedTags = [secondTagId, persistedTagId], Version = [] };
+            this.packageServiceMock.Setup(x => x.ReadAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(tagsPersisted));
+            this.tagServiceMock.Setup(x => x.ResolveOrCreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), this.forgeId, It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<ITag>(new Tag { Id = secondTagId }, new Tag { Id = persistedTagId }));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var reorderedResult = await this.service.PublishReleaseAsync(this.userContext, stream, tagsReordered, newVersion, true, scope, tagsInitial, ["1.0.0"], ["second-tag", "first-tag"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(reorderedResult.IsError, Is.False);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            var thirdTagId = Guid.NewGuid();
+            var tagsEdited = new Package { Id = existingPackage.Id, Name = "existing", ShortName = "existing", Description = "Same desc", Owner = scope.Id, AppliedTags = [persistedTagId], Version = [] };
+            this.tagServiceMock.Setup(x => x.ResolveOrCreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), this.forgeId, It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<ITag>(new Tag { Id = persistedTagId }, new Tag { Id = thirdTagId }));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var tagsEditedResult = await this.service.PublishReleaseAsync(this.userContext, stream, tagsEdited, newVersion, true, scope, tagsInitial, ["1.0.0"], ["first-tag", "third-tag"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(tagsEditedResult.IsError, Is.False);
+                    Assert.That(tagsPersisted.AppliedTags, Is.EqualTo((Guid[])[persistedTagId, thirdTagId]));
+                    Assert.That(tagsEdited.AppliedTags, Is.EqualTo((Guid[])[persistedTagId, thirdTagId]));
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.Is<IEnumerable<IPackage>>(pkgs => pkgs.Contains(tagsPersisted)), It.IsAny<CancellationToken>()), Times.Once);
+                }
+            }
+
+            this.packageServiceMock.Invocations.Clear();
+            this.tagServiceMock.Invocations.Clear();
+
+            using (var stream = new MemoryStream(content))
+            {
+                var nullTagNamesResult = await this.service.PublishReleaseAsync(this.userContext, stream, tagsEdited, newVersion, true, scope, tagsInitial, ["1.0.0"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(nullTagNamesResult.IsError, Is.False);
+                    Assert.That(tagsPersisted.AppliedTags, Is.EqualTo((Guid[])[persistedTagId, thirdTagId]));
+                    Assert.That(tagsEdited.AppliedTags, Is.EqualTo((Guid[])[persistedTagId, thirdTagId]));
+                    this.tagServiceMock.Verify(x => x.ResolveOrCreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+                    this.packageServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                }
+            }
+
+            // Case 14c: New package with tagNames assigns resolved tag IDs before creation; tag resolution failure aborts and rolls back newly stored artifact
+            var taggedPackage = new Package { Id = Guid.NewGuid(), Name = "tagged", ShortName = "tagged", Owner = scope.Id };
+            List<Guid> createdAppliedTags = [];
+            this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("hash-tags", true));
+            this.packageServiceMock.Setup(x => x.CreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).Callback<IUserContext, NpgsqlTransaction, IEnumerable<IPackage>, CancellationToken>((_, _, packages, _) => createdAppliedTags = [.. packages.Single().AppliedTags]).ReturnsAsync(Result.Created);
+            this.tagServiceMock.Setup(x => x.ResolveOrCreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), this.forgeId, It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(ImmutableList.Create<ITag>(new Tag { Id = secondTagId }, new Tag { Id = thirdTagId }));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var newTaggedResult = await this.service.PublishReleaseAsync(this.userContext, stream, taggedPackage, packageVersion, false, scope, null, [], ["second-tag", "third-tag"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(newTaggedResult.IsError, Is.False);
+                    Assert.That(taggedPackage.AppliedTags, Is.EqualTo((Guid[])[secondTagId, thirdTagId]));
+                    Assert.That(createdAppliedTags, Is.EqualTo((Guid[])[secondTagId, thirdTagId]));
+                }
+            }
+
+            this.artifactStoreMock.Invocations.Clear();
+            this.packageServiceMock.Invocations.Clear();
+            this.tagServiceMock.Setup(x => x.ResolveOrCreateAsync(this.userContext, It.IsAny<NpgsqlTransaction>(), this.forgeId, It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(description: "Tag resolution failed"));
+
+            using (var stream = new MemoryStream(content))
+            {
+                var tagFailResult = await this.service.PublishReleaseAsync(this.userContext, stream, taggedPackage, packageVersion, false, scope, null, [], ["second-tag"]);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(tagFailResult.IsError, Is.True);
+                    Assert.That(tagFailResult.FirstError.Description, Is.EqualTo("Tag resolution failed"));
+                    this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
+                    this.artifactStoreMock.Verify(x => x.DeleteArtifactAsync("hash-tags", It.IsAny<CancellationToken>()), Times.Once);
                 }
             }
 

@@ -183,4 +183,67 @@ div[role="alertdialog"] {
   height: 1px;
 }
 
+/* Global override for BlazorBlueprint BbDataTable to match Forge table styling */
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) {
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--card);
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) thead,
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) thead tr {
+  background-color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) thead th {
+  height: auto;
+  padding: 0.625rem 1rem;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-3xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-foreground);
+  background-color: var(--muted);
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) thead th button {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background-color: transparent;
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) tbody tr {
+  background-color: var(--card);
+  border-bottom: 1px solid var(--border);
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) tbody tr:hover {
+  background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.bb\:w-full.bb\:space-y-4 > .bb\:rounded-md.bb\:border:has(table) tbody td {
+  padding: 0.5rem 1rem;
+  vertical-align: middle;
+}
+
 

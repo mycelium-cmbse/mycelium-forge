@@ -6,6 +6,7 @@
 
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
+@using Mycelium.Forge.Common.Helpers
 
 @if (this.ViewModel.StagedArtefact == null)
 {
@@ -82,15 +83,15 @@ else
             </BbFieldLabel>
             <BbFieldContent>
                 <ForgeSelect TValue="IScope"
-                             Value="@(this.ViewModel.SelectedScope)"
+                             Value="@(this.ViewModel.MetadataViewModel.SelectedScope)"
                              ValueChanged="@(this.OnScopeChanged)"
-                             Items="@(this.ViewModel.ScopeOptions)"
+                             Items="@(this.ViewModel.MetadataViewModel.ScopeOptions)"
                              DisplayTextSelector="@(x => x?.GetDisplayShortName() ?? string.Empty)"
                              Disabled="@(this.ViewModel.IsExistingPackage)"
                              Id="publish-scope">
                     <TriggerContent>
                         <div class="flex items-center gap-1.5 flex-1 truncate">
-                            <span>@(this.ViewModel.SelectedScope?.GetDisplayShortName() ?? string.Empty)</span>
+                            <span>@(this.ViewModel.MetadataViewModel.SelectedScope?.GetDisplayShortName() ?? string.Empty)</span>
                         </div>
                         <LucideIcon Name="chevron-down"
                                     Size="16"
@@ -183,8 +184,8 @@ else
     <BbFieldContent>
         <BbMultiSelect id="publish-license"
                        TValue="ILicense"
-                       Options="@(this.ViewModel.AvailableLicenses.Select(license => new SelectOption<ILicense>(license, license.Name)))"
-                       Values="@(this.ViewModel.SelectedLicenses)"
+                       Options="@(this.ViewModel.MetadataViewModel.AvailableLicenses.Select(license => new SelectOption<ILicense>(license, license.Name)))"
+                       Values="@(this.ViewModel.MetadataViewModel.SelectedLicenses)"
                        ValuesChanged="@(this.OnLicensesChanged)"
                        Placeholder="Select applicable licenses..."
                        SearchPlaceholder="Search SPDX licenses..."
@@ -195,7 +196,7 @@ else
     </BbFieldContent>
     @if (this.HasSelectedLicenses)
     {
-        <LicenseBadges Licenses="@(this.ViewModel.SelectedLicenses)"
+        <LicenseBadges Licenses="@(this.ViewModel.MetadataViewModel.SelectedLicenses)"
                        ContainerClass="flex flex-wrap items-center gap-1.5 pt-1"/>
         <BbFieldDescription Class="text-2xs leading-3xs font-normal text-muted-foreground">
             Click a badge to view the full license text.
@@ -300,21 +301,53 @@ else
             <span>Private: only Maintainers and Accounts granted the Reader role.</span>
         </BbFieldDescription>
     </BbField>
-
-    <BbField Class="w-full flex flex-col gap-1.5">
-        <BbFieldLabel For="publish-tags"
-                      Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            TAGS
-        </BbFieldLabel>
-        <BbFieldContent>
-            <BbTagInput Tags="@(this.ViewModel.Tags)"
-                        TagsChanged="@(this.OnTagsChanged)"
-                        id="publish-tags"
-                        Placeholder="Add tag..."
-                        Class="w-full"/>
-        </BbFieldContent>
-    </BbField>
 }
+
+<BbField Class="w-full flex flex-col gap-1.5">
+    <BbFieldLabel For="publish-tags"
+                  Class="text-2xs leading-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        TAGS
+    </BbFieldLabel>
+    <BbFieldContent>
+        <BbTagInput Tags="@(this.GetSelectedTagNames())"
+                    TagsChanged="@(this.OnTagsChanged)"
+                    OnSearchSuggestions="@(this.OnSearchTagSuggestions)"
+                    SuggestionDebounceMs="250"
+                    MaxTagLength="@(TagNormalizer.MaxLength)"
+                    AllowDuplicates="false"
+                    Validate="@(IsTagValid)"
+                    Disabled="@(this.IsTagsReadOnly)"
+                    id="publish-tags"
+                    Placeholder="Add tag..."
+                    Class="w-full"/>
+    </BbFieldContent>
+    @if (this.HasCuratedTags)
+    {
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-2xs leading-3xs font-medium text-muted-foreground mr-1">
+                Curated tags:
+            </span>
+            @foreach (var curatedTag in this.ViewModel.MetadataViewModel.CuratedTags)
+            {
+                <BbButton @key="curatedTag.Id"
+                          Variant="@(this.GetCuratedTagVariant(curatedTag))"
+                          Size="ButtonSize.Small"
+                          Type="ButtonType.Button"
+                          Disabled="@(this.IsTagsReadOnly)"
+                          OnClick="@(() => this.OnToggleCuratedTag(curatedTag))"
+                          Class="h-6.5 px-2.5 text-xs gap-1 rounded-full">
+                    <LucideIcon Name="sparkles"
+                                Size="12"
+                                Class="shrink-0"/>
+                    <span>@(curatedTag.Name)</span>
+                </BbButton>
+            }
+        </div>
+    }
+    <BbFieldDescription Class="text-2xs leading-3xs font-normal text-muted-foreground">
+        Tags are normalized (lowercase, hyphens); existing tags are suggested as you type.
+    </BbFieldDescription>
+</BbField>
 
 <BbField Class="w-full flex flex-col gap-1.5"
          IsInvalid="@(this.ValidationManager.HasError(nameof(IPackageVersion.Readme)))">

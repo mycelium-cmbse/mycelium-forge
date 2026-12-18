@@ -50,10 +50,11 @@ namespace Mycelium.Forge.ViewModels.OrganizationDetails
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
         /// <param name="organizationPermissionService">The (injected) <see cref="IOrganizationPermissionService" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{OrganizationDetailsViewModel}" />.</param>
-        public OrganizationDetailsViewModel(IDatabaseSource databaseSource, IOrganizationService organizationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService, IOrganizationPermissionService organizationPermissionService, ILogger<OrganizationDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, userService)
+        public OrganizationDetailsViewModel(IDatabaseSource databaseSource, IOrganizationService organizationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ITagService tagService, IUserService userService, IOrganizationPermissionService organizationPermissionService, ILogger<OrganizationDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, tagService, userService)
         {
             this.databaseSource = databaseSource;
             this.organizationService = organizationService;

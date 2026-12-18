@@ -55,6 +55,11 @@ namespace Mycelium.Forge.Services
         private readonly IDatabaseSource databaseSource;
 
         /// <summary>
+        /// The (injected) <see cref="IForgeContext" /> platform context service.
+        /// </summary>
+        private readonly IForgeContext forgeContext;
+
+        /// <summary>
         /// The (injected) <see cref="ILicenseService" /> domain service.
         /// </summary>
         private readonly ILicenseService licenseService;
@@ -85,6 +90,11 @@ namespace Mycelium.Forge.Services
         private readonly IPackageVersionService packageVersionService;
 
         /// <summary>
+        /// The (injected) <see cref="ITagService" /> domain service.
+        /// </summary>
+        private readonly ITagService tagService;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="PackagePublishService" /> class.
         /// </summary>
         /// <param name="artifactStore">The (injected) <see cref="IArtifactStore" /> object storage service.</param>
@@ -94,8 +104,10 @@ namespace Mycelium.Forge.Services
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" /> domain service.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" /> domain service.</param>
         /// <param name="licenseService">The (injected) <see cref="ILicenseService" /> domain service.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" /> domain service.</param>
+        /// <param name="forgeContext">The (injected) <see cref="IForgeContext" /> platform context service.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{PackagePublishService}" /> logger.</param>
-        public PackagePublishService(IArtifactStore artifactStore, IDatabaseSource databaseSource, IEnumerable<IArtifactManifestExtractor> manifestExtractors, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, ILogger<PackagePublishService> logger)
+        public PackagePublishService(IArtifactStore artifactStore, IDatabaseSource databaseSource, IEnumerable<IArtifactManifestExtractor> manifestExtractors, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ILicenseService licenseService, ITagService tagService, IForgeContext forgeContext, ILogger<PackagePublishService> logger)
         {
             this.artifactStore = artifactStore;
             this.databaseSource = databaseSource;
@@ -104,6 +116,8 @@ namespace Mycelium.Forge.Services
             this.packageVersionService = packageVersionService;
             this.packageTypeService = packageTypeService;
             this.licenseService = licenseService;
+            this.tagService = tagService;
+            this.forgeContext = forgeContext;
             this.logger = logger;
         }
 
@@ -211,9 +225,13 @@ namespace Mycelium.Forge.Services
         /// creating a new package or when metadata edits are disallowed.
         /// </param>
         /// <param name="existingVersions">The optional collection of previously published version strings.</param>
+        /// <param name="tagNames">
+        /// The optional collection of raw tag names to resolve or create and assign to
+        /// <see cref="IPackage.AppliedTags" />, or <see langword="null" /> to leave applied tags unchanged.
+        /// </param>
         /// <param name="token">The <see cref="CancellationToken" /> used to cancel the operation.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or failure of the publication.</returns>
-        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage = null, IReadOnlyList<string> existingVersions = null, CancellationToken token = default)
+        public async Task<ErrorOr<Success>> PublishReleaseAsync(IUserContext userContext, Stream artifactStream, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage = null, IReadOnlyList<string> existingVersions = null, IReadOnlyList<string> tagNames = null, CancellationToken token = default)
         {
             var resolvedVersions = existingVersions?.ToList() ?? [];
 
@@ -247,7 +265,7 @@ namespace Mycelium.Forge.Services
                 packageVersion.CheckSum = storedHash;
                 packageVersion.PublicationDate = DateTime.UtcNow;
 
-                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, initialPackage, token), token);
+                var dbResult = await this.databaseSource.ExecuteInTransactionAsync(transaction => this.PersistReleaseEntitiesAsync(userContext, transaction, package, packageVersion, isExistingPackage, selectedScope, initialPackage, tagNames, token), token);
 
                 if (!dbResult.IsError)
                 {
@@ -281,11 +299,14 @@ namespace Mycelium.Forge.Services
         /// <param name="targetPackage">The freshly read persisted package to update.</param>
         /// <param name="sourcePackage">The wizard package containing the current values.</param>
         /// <param name="initialPackage">The snapshot captured when the wizard opened.</param>
+        /// <param name="resolvedTagIds">
+        /// The resolved tag identifiers to apply, or <see langword="null" /> to leave applied tags unchanged.
+        /// </param>
         /// <returns>
         /// <c>true</c> if at least one edited metadata field differed from <paramref name="targetPackage" /> and was
         /// applied; otherwise, <c>false</c>.
         /// </returns>
-        private static bool TryApplyEditedPackageMetadata(IPackage targetPackage, IPackage sourcePackage, IPackage initialPackage)
+        private static bool TryApplyEditedPackageMetadata(IPackage targetPackage, IPackage sourcePackage, IPackage initialPackage, IReadOnlyList<Guid> resolvedTagIds)
         {
             if (initialPackage == null)
             {
@@ -308,7 +329,15 @@ namespace Mycelium.Forge.Services
                 hasChanges = true;
             }
 
-            return hasChanges;
+            if (resolvedTagIds == null ||
+                new HashSet<Guid>(initialPackage.AppliedTags ?? []).SetEquals(resolvedTagIds) ||
+                new HashSet<Guid>(targetPackage.AppliedTags ?? []).SetEquals(resolvedTagIds))
+            {
+                return hasChanges;
+            }
+
+            targetPackage.AppliedTags = [.. resolvedTagIds];
+            return true;
         }
 
         /// <summary>
@@ -377,42 +406,26 @@ namespace Mycelium.Forge.Services
         /// The initial package snapshot captured before user edits, or <see langword="null" /> when
         /// creating a new package or when metadata edits are disallowed.
         /// </param>
+        /// <param name="tagNames">
+        /// The optional collection of raw tag names to resolve or create and assign to <see cref="IPackage.AppliedTags" />, or
+        /// <see langword="null" /> to leave applied tags unchanged.
+        /// </param>
         /// <param name="token">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating success or database errors.</returns>
-        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage, CancellationToken token)
+        private async Task<ErrorOr<Success>> PersistReleaseEntitiesAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, bool isExistingPackage, IScope selectedScope, IPackage initialPackage, IReadOnlyList<string> tagNames, CancellationToken token)
         {
             var coordinate = $"{selectedScope.ShortName}:{package.ShortName.Trim().ToLowerInvariant()}";
 
             await this.databaseSource.AcquireAdvisoryLockAsync(transaction, PackageService.CoordinateLockCategory, coordinate, token);
             await this.databaseSource.DeferConstraintsAsync(transaction, token);
 
-            if (isExistingPackage)
+            var persistPackageResult = isExistingPackage
+                ? await this.UpdateExistingPackageAsync(userContext, transaction, package, packageVersion, initialPackage, tagNames, token)
+                : await this.CreateNewPackageAsync(userContext, transaction, package, tagNames, token);
+
+            if (persistPackageResult.IsError)
             {
-                var collisionResult = await this.CheckConcurrentVersionCollisionAsync(userContext, transaction, package, packageVersion, token);
-
-                if (collisionResult.IsError)
-                {
-                    return collisionResult.Errors;
-                }
-
-                if (TryApplyEditedPackageMetadata(collisionResult.Value, package, initialPackage))
-                {
-                    var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [collisionResult.Value], token);
-
-                    if (updateResult.IsError)
-                    {
-                        return updateResult.Errors;
-                    }
-                }
-            }
-            else
-            {
-                var packageResult = await this.packageService.CreateAsync(userContext, transaction, [package], token);
-
-                if (packageResult.IsError)
-                {
-                    return packageResult.Errors;
-                }
+                return persistPackageResult.Errors;
             }
 
             var versionResult = await this.packageVersionService.CreateAsync(userContext, transaction, [packageVersion], token);
@@ -422,12 +435,130 @@ namespace Mycelium.Forge.Services
                 return versionResult.Errors;
             }
 
-            if (isExistingPackage)
+            if (!isExistingPackage)
             {
-                package.Version.Add(packageVersion.Id);
+                return Result.Success;
+            }
+
+            package.Version.Add(packageVersion.Id);
+
+            if (persistPackageResult.Value != null)
+            {
+                package.AppliedTags = [.. persistPackageResult.Value];
             }
 
             return Result.Success;
+        }
+
+        /// <summary>
+        /// Validates version uniqueness and applies the edited metadata and tags to an already persisted package.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="transaction">The database transaction.</param>
+        /// <param name="package">The wizard package containing the current values.</param>
+        /// <param name="packageVersion">The package version being published.</param>
+        /// <param name="initialPackage">
+        /// The initial package snapshot captured before user edits, or <see langword="null" /> when metadata edits are
+        /// disallowed.
+        /// </param>
+        /// <param name="tagNames">
+        /// The optional collection of raw tag names to resolve or create, or <see langword="null" /> to leave applied
+        /// tags unchanged.
+        /// </param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{TValue}" /> containing the resolved tag identifiers, or <see langword="null" /> when
+        /// applied tags are left unchanged, or errors.
+        /// </returns>
+        private async Task<ErrorOr<List<Guid>>> UpdateExistingPackageAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IPackageVersion packageVersion, IPackage initialPackage, IReadOnlyList<string> tagNames, CancellationToken token)
+        {
+            var collisionResult = await this.CheckConcurrentVersionCollisionAsync(userContext, transaction, package, packageVersion, token);
+
+            if (collisionResult.IsError)
+            {
+                return collisionResult.Errors;
+            }
+
+            var tagsResult = initialPackage != null ? await this.ResolveTagIdsAsync(userContext, transaction, tagNames, token) : (List<Guid>)null;
+
+            if (tagsResult.IsError)
+            {
+                return tagsResult.Errors;
+            }
+
+            if (TryApplyEditedPackageMetadata(collisionResult.Value, package, initialPackage, tagsResult.Value))
+            {
+                var updateResult = await this.packageService.UpdateAsync(userContext, transaction, [collisionResult.Value], token);
+
+                if (updateResult.IsError)
+                {
+                    return updateResult.Errors;
+                }
+            }
+
+            return tagsResult.Value;
+        }
+
+        /// <summary>
+        /// Resolves the tags and creates a new package inside the active transaction.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="transaction">The database transaction.</param>
+        /// <param name="package">The package being created.</param>
+        /// <param name="tagNames">
+        /// The optional collection of raw tag names to resolve or create, or <see langword="null" /> to leave applied
+        /// tags unchanged.
+        /// </param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{TValue}" /> containing the resolved tag identifiers, or <see langword="null" /> when
+        /// applied tags are left unchanged, or errors.
+        /// </returns>
+        private async Task<ErrorOr<List<Guid>>> CreateNewPackageAsync(IUserContext userContext, NpgsqlTransaction transaction, IPackage package, IReadOnlyList<string> tagNames, CancellationToken token)
+        {
+            var tagsResult = await this.ResolveTagIdsAsync(userContext, transaction, tagNames, token);
+
+            if (tagsResult.IsError)
+            {
+                return tagsResult.Errors;
+            }
+
+            if (tagsResult.Value != null)
+            {
+                package.AppliedTags = tagsResult.Value;
+            }
+
+            var packageResult = await this.packageService.CreateAsync(userContext, transaction, [package], token);
+
+            return packageResult.IsError ? packageResult.Errors : tagsResult.Value;
+        }
+
+        /// <summary>
+        /// Resolves or creates the specified tags inside the active transaction and returns their identifiers.
+        /// </summary>
+        /// <param name="userContext">The contextual user information.</param>
+        /// <param name="transaction">The active database transaction.</param>
+        /// <param name="tagNames">The tag names to resolve or create, or <see langword="null" /> to leave tags unchanged.</param>
+        /// <param name="token">The cancellation token.</param>
+        /// <returns>
+        /// An <see cref="ErrorOr{TValue}" /> containing the resolved tag identifiers, or <see langword="null" /> when
+        /// <paramref name="tagNames" /> is <see langword="null" />, or errors.
+        /// </returns>
+        private async Task<ErrorOr<List<Guid>>> ResolveTagIdsAsync(IUserContext userContext, NpgsqlTransaction transaction, IReadOnlyList<string> tagNames, CancellationToken token)
+        {
+            if (tagNames == null)
+            {
+                return (List<Guid>)null;
+            }
+
+            var resolvedResult = await this.tagService.ResolveOrCreateAsync(userContext, transaction, this.forgeContext.ForgeId, tagNames, token);
+
+            if (resolvedResult.IsError)
+            {
+                return resolvedResult.Errors;
+            }
+
+            return resolvedResult.Value.Select(tag => tag.Id).ToList();
         }
 
         /// <summary>

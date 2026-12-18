@@ -9,7 +9,9 @@
 
 namespace Mycelium.Forge.Common.Extensions
 {
+    using System;
     using System.Collections.Generic;
+    using System.Linq;
 
     /// <summary>
     /// Provides extension methods for collections.
@@ -45,7 +47,7 @@ namespace Mycelium.Forge.Common.Extensions
         /// </summary>
         /// <param name="collection">The list to operate on.</param>
         /// <typeparam name="T">The type of elements implementing <see cref="IThing" />.</typeparam>
-        extension<T>(IList<T> collection) where T : IThing
+        extension<T>(IList<T> collection) where T : class, IThing
         {
             /// <summary>
             /// Adds the specified item or replaces it if an item with the same identifier already exists in the collection.
@@ -66,6 +68,24 @@ namespace Mycelium.Forge.Common.Extensions
                 }
 
                 collection.Add(item);
+                return true;
+            }
+
+            /// <summary>
+            /// Removes the first item matching the specified identifier from the collection, if present.
+            /// </summary>
+            /// <param name="id">The identifier of the item to remove.</param>
+            /// <returns><c>true</c> if an item was removed; otherwise, <c>false</c>.</returns>
+            public bool RemoveById(Guid id)
+            {
+                var existing = collection.FirstOrDefault(x => x.Id == id);
+
+                if (existing == null)
+                {
+                    return false;
+                }
+
+                collection.Remove(existing);
                 return true;
             }
         }

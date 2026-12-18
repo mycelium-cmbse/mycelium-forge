@@ -36,9 +36,10 @@ namespace Mycelium.Forge.ViewModels.AccountDetails
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="tagService">The (injected) <see cref="ITagService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{AccountDetailsViewModel}" />.</param>
-        public AccountDetailsViewModel(IAccountService accountService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService, ILogger<AccountDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, userService)
+        public AccountDetailsViewModel(IAccountService accountService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, ITagService tagService, IUserService userService, ILogger<AccountDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, tagService, userService)
         {
             this.accountService = accountService;
             this.logger = logger;

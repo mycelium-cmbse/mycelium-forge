@@ -1,0 +1,66 @@
+@* ------------------------------------------------------------------------------------------------
+<copyright file="TagDialog.razor" company="Starion Group S.A.">
+
+  Copyright 2026 Starion Group S.A.
+  SPDX-License-Identifier: Apache-2.0
+
+</copyright>
+------------------------------------------------------------------------------------------------ *@
+
+<DialogComponent>
+    <ChildContent>
+        <BbField Class="w-full flex flex-col gap-1.5"
+                 IsInvalid="@(this.ValidationManager.HasError(nameof(this.RawTagName)))">
+            <BbFieldLabel For="tag-dialog-name-input"
+                          Class="form-field-label">
+                Tag name <span class="text-primary">*</span>
+            </BbFieldLabel>
+            <BbFieldContent>
+                <BbInput Id="tag-dialog-name-input"
+                         Value="@(this.RawTagName)"
+                         ValueChanged="@(this.OnTagNameChanged)"
+                         Placeholder="e.g. sysml-v2"
+                         Disabled="@(this.IsSaving)"
+                         Class="h-10 w-full px-3 rounded-md bg-card border border-border text-sm leading-xs text-foreground focus:outline-none"/>
+            </BbFieldContent>
+            <BbFieldDescription Class="text-2xs leading-3xs font-normal text-muted-foreground">
+                Lowercase letters, digits, and hyphens (spaces are converted to hyphens).
+            </BbFieldDescription>
+            <BbFieldError Class="form-field-error"
+                          Errors="@(this.ValidationManager[nameof(this.RawTagName)])"/>
+        </BbField>
+
+        @if (this.IsCreateMode)
+        {
+            <div class="flex items-center gap-2.5 pt-1">
+                <BbCheckbox Id="tag-dialog-curated-checkbox"
+                            Checked="@(this.IsCurated)"
+                            CheckedChanged="@(this.OnCuratedChanged)"
+                            Disabled="@(this.IsSaving)"/>
+                <BbLabel For="tag-dialog-curated-checkbox"
+                         Class="text-xs leading-2xs font-normal text-foreground cursor-pointer select-none">
+                    Mark as curated tag
+                </BbLabel>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <BbButton id="tag-dialog-cancel-button"
+                  Variant="ButtonVariant.Outline"
+                  Size="ButtonSize.Small"
+                  Type="ButtonType.Button"
+                  Disabled="@(this.IsSaving)"
+                  OnClick="@(this.OnCancelClicked)">
+            Cancel
+        </BbButton>
+
+        <BbButton id="tag-dialog-submit-button"
+                  Variant="ButtonVariant.Default"
+                  Size="ButtonSize.Small"
+                  Type="ButtonType.Button"
+                  Disabled="@(this.IsSaving)"
+                  OnClick="@(this.OnSaveClicked)">
+            @(this.SubmitButtonText)
+        </BbButton>
+    </Footer>
+</DialogComponent>

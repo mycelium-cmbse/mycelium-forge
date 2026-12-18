@@ -125,7 +125,7 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>The formatted package coordinate string.</returns>
         public string GetScopePackageCoordinate()
         {
-            return $"{this.ViewModel.SelectedScope.GetDisplayShortName()}/{this.ViewModel.Package.ShortName}";
+            return $"{this.ViewModel.MetadataViewModel.SelectedScope.GetDisplayShortName()}/{this.ViewModel.Package.ShortName}";
         }
 
         /// <summary>
@@ -134,8 +134,8 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         /// <returns>The license display string.</returns>
         public string GetLicenseText()
         {
-            return this.ViewModel.SelectedLicenses is { Count: > 0 }
-                ? string.Join(", ", this.ViewModel.SelectedLicenses.Select(license => license.SpdxIdentifier))
+            return this.ViewModel.MetadataViewModel.SelectedLicenses is { Count: > 0 }
+                ? string.Join(", ", this.ViewModel.MetadataViewModel.SelectedLicenses.Select(license => license.SpdxIdentifier))
                 : "None";
         }
 
@@ -167,12 +167,17 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
-        /// Gets the comma-separated tags display text or "None" when empty.
+        /// Gets the comma-separated tags display text, an error notice when existing tags failed to load, or "None" when empty.
         /// </summary>
         /// <returns>The tags display string.</returns>
         public string GetTagsText()
         {
-            return this.ViewModel.Tags is { Count: > 0 } ? string.Join(", ", this.ViewModel.Tags) : "None";
+            if (this.ViewModel.MetadataViewModel.HasAppliedTagsLoadFailed)
+            {
+                return "Could not be loaded (existing tags unchanged)";
+            }
+
+            return this.ViewModel.MetadataViewModel.SelectedTags is { Count: > 0 } ? string.Join(", ", this.ViewModel.MetadataViewModel.SelectedTags.Select(tag => tag.Name)) : "None";
         }
 
         /// <summary>

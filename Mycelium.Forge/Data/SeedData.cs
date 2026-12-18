@@ -27,6 +27,11 @@ namespace Mycelium.Forge.Data
         public IReadOnlyList<Country> Countries { get; init; } = [];
 
         /// <summary>
+        /// Gets the list of initial tags.
+        /// </summary>
+        public IReadOnlyList<Tag> Tags { get; init; } = [];
+
+        /// <summary>
         /// Gets the list of initial package types.
         /// </summary>
         public IReadOnlyList<PackageType> PackageTypes { get; init; } = [];

@@ -32,6 +32,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
         private Mock<IPackageService> packageServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<ITagService> tagServiceMock;
         private Mock<IUserService> userServiceMock;
         private Mock<ILogger<AccountDetailsViewModel>> loggerMock;
         private AccountDetailsViewModel viewModel;
@@ -49,6 +50,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             this.packageServiceMock = new Mock<IPackageService>();
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.tagServiceMock = new Mock<ITagService>();
             this.userServiceMock = new Mock<IUserService>();
             this.loggerMock = new Mock<ILogger<AccountDetailsViewModel>>();
 
@@ -109,8 +111,9 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(this.package));
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.packageVersion));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.tagServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList<ITag>.Empty);
 
-            this.viewModel = new AccountDetailsViewModel(this.accountServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
+            this.viewModel = new AccountDetailsViewModel(this.accountServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.tagServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
         }
 
         [Test]

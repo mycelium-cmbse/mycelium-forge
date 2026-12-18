@@ -36,6 +36,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
     {
         private BunitContext context;
         private Mock<IPublishViewModel> viewModelMock;
+        private Mock<IPublishMetadataViewModel> metadataViewModelMock;
         private DialogService dialogService;
         private Mock<INotificationService> notificationServiceMock;
         private PublishArtefactModel stagedArtefact;
@@ -54,12 +55,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish
 
             this.stagedArtefact = new PublishArtefactModel { StagingToken = "token-1", IsManifestValid = true };
 
+            this.metadataViewModelMock = new Mock<IPublishMetadataViewModel>();
+            this.metadataViewModelMock.Setup(x => x.SelectedScope).Returns(new Organization { ShortName = "starion" });
+            this.metadataViewModelMock.Setup(x => x.SelectedLicenses).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.SelectedTags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.CuratedTags).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.AvailableLicenses).Returns([]);
+            this.metadataViewModelMock.Setup(x => x.ScopeOptions).Returns([]);
+
             this.viewModelMock = new Mock<IPublishViewModel>();
-            this.viewModelMock.Setup(x => x.SelectedScope).Returns(new Organization { ShortName = "starion" });
+            this.viewModelMock.Setup(x => x.MetadataViewModel).Returns(this.metadataViewModelMock.Object);
             this.viewModelMock.Setup(x => x.Package).Returns(new Package { ShortName = "my-pkg" });
             this.viewModelMock.Setup(x => x.PackageVersion).Returns(new PackageVersion { Version = "1.0.0" });
             this.viewModelMock.Setup(x => x.StagedArtefact).Returns(this.stagedArtefact);
-            this.viewModelMock.Setup(x => x.SelectedLicenses).Returns([]);
             this.viewModelMock.Setup(x => x.ValidationChecks).Returns([]);
 
             this.context.Services.AddSingleton(this.viewModelMock.Object);

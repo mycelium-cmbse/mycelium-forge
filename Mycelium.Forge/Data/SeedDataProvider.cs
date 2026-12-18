@@ -264,6 +264,7 @@ namespace Mycelium.Forge.Data
                 Countries = clonedCountries,
                 PackageTypes = clonedPackageTypes,
                 Licenses = referenceSeedData.Licenses,
+                Tags = [.. things.OfType<Tag>()],
                 Accounts = accounts,
                 AccountRoles = accountRoles,
                 Organizations = [.. things.OfType<Organization>()],

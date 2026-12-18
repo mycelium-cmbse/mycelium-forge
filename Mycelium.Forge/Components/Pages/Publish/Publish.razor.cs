@@ -139,7 +139,7 @@ namespace Mycelium.Forge.Components.Pages.Publish
 
             var parameters = new Dictionary<string, object>
             {
-                { nameof(PublishedToForgeDialog.Scope), this.ViewModel.SelectedScope.ShortName },
+                { nameof(PublishedToForgeDialog.Scope), this.ViewModel.MetadataViewModel.SelectedScope.ShortName },
                 { nameof(PublishedToForgeDialog.PackageShortname), this.ViewModel.Package.ShortName },
                 { nameof(PublishedToForgeDialog.Version), this.ViewModel.PackageVersion.Version }
             };
