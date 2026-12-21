@@ -83,9 +83,9 @@ namespace Mycelium.Forge.Tests.Extensions
             var syncClient = host.Services.GetRequiredService<IKeycloakUserSyncClient>();
             var seedClient = host.Services.GetService<IKeycloakSeedClient>();
             var httpClientFactory = host.Services.GetRequiredService<IHttpClientFactory>();
-            using var dedicatedBackChannelClient = httpClientFactory.CreateClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName);
+            using var dedicatedBackChannelClient = httpClientFactory.CreateClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName);
             using var defaultBackChannelClient = httpClientFactory.CreateClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName);
-            var tokenClientOptions = host.Services.GetRequiredService<IOptionsMonitor<ClientCredentialsClient>>().Get(KeycloakUserSyncClient.SyncTokenClientName);
+            var tokenClientOptions = host.Services.GetRequiredService<IOptionsMonitor<ClientCredentialsClient>>().Get(KeycloakUserSyncClient.SyncClientName);
 
             using (Assert.EnterMultipleScope())
             {
@@ -94,7 +94,7 @@ namespace Mycelium.Forge.Tests.Extensions
                 Assert.That(seedClient, Is.Null);
                 Assert.That(dedicatedBackChannelClient.Timeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
                 Assert.That(defaultBackChannelClient.Timeout, Is.EqualTo(TimeSpan.FromSeconds(100)));
-                Assert.That(tokenClientOptions.HttpClientName, Is.EqualTo(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName));
+                Assert.That(tokenClientOptions.HttpClientName, Is.EqualTo(KeycloakUserSyncClient.SyncBackChannelHttpClientName));
                 Assert.That(tokenClientOptions.TokenEndpoint?.AbsoluteUri, Is.EqualTo("http://keycloak:8080/auth/realms/my%20realm%2F1/protocol/openid-connect/token"));
                 Assert.That(tokenClientOptions.ClientId, Is.EqualTo(ClientId.Parse("forge-sync")));
                 Assert.That(tokenClientOptions.ClientSecret, Is.EqualTo(ClientSecret.Parse("secret")));

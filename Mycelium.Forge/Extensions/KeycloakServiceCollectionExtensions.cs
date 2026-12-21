@@ -46,15 +46,15 @@ namespace Mycelium.Forge.Extensions
                     .Validate(options => !string.IsNullOrWhiteSpace(options.ClientSecret) && ClientSecret.TryParse(options.ClientSecret.Trim(), out _, out _), "Keycloak:ClientSecret is required and must be a valid client secret.")
                     .ValidateOnStart();
 
-                services.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+                services.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
                 services.AddClientCredentialsTokenManagement();
 
-                services.AddOptions<ClientCredentialsClient>(KeycloakUserSyncClient.SyncTokenClientName)
+                services.AddOptions<ClientCredentialsClient>(KeycloakUserSyncClient.SyncClientName)
                     .Configure<IOptions<KeycloakSyncOptions>>(ConfigureSyncTokenClient);
 
                 services.AddHttpClient<IKeycloakUserSyncClient, KeycloakUserSyncClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
                     .AddDefaultAccessTokenResiliency()
-                    .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(KeycloakUserSyncClient.SyncTokenClientName));
+                    .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(KeycloakUserSyncClient.SyncClientName));
 
                 return services;
             }
@@ -96,7 +96,7 @@ namespace Mycelium.Forge.Extensions
         {
             var syncOptions = options.Value;
 
-            client.HttpClientName = KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName;
+            client.HttpClientName = KeycloakUserSyncClient.SyncBackChannelHttpClientName;
             client.TokenEndpoint = new Uri($"{syncOptions.BaseUrl.Trim().TrimEnd('/')}/realms/{Uri.EscapeDataString(syncOptions.Realm.Trim())}/protocol/openid-connect/token");
             client.ClientId = ClientId.Parse(syncOptions.ClientId.Trim());
             client.ClientSecret = ClientSecret.Parse(syncOptions.ClientSecret.Trim());

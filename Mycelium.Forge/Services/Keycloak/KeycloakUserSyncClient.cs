@@ -27,13 +27,13 @@ namespace Mycelium.Forge.Services.Keycloak
         /// The logical client name registered with <c>Duende.AccessTokenManagement</c> for runtime Keycloak user
         /// synchronization.
         /// </summary>
-        public const string SyncTokenClientName = "keycloak-sync";
+        public const string SyncClientName = "keycloak-sync";
 
         /// <summary>
         /// The dedicated back-channel <see cref="HttpClient" /> name used by <c>Duende.AccessTokenManagement</c> when
         /// requesting client-credentials tokens for runtime Keycloak user synchronization.
         /// </summary>
-        public const string SyncTokenBackChannelHttpClientName = "keycloak-sync-backchannel";
+        public const string SyncBackChannelHttpClientName = "keycloak-sync-backchannel";
 
         /// <summary>
         /// Initializes a new instance of the <see cref="KeycloakUserSyncClient" /> class.

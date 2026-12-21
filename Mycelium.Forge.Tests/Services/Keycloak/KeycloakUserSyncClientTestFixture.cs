@@ -137,7 +137,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddKeycloakUserSync(paddedNoSlashConfiguration);
-            services.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => backChannelHandlerMock.Object);
+            services.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => backChannelHandlerMock.Object);
             services.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => apiHandlerMock.Object);
 
             await using (var serviceProvider = services.BuildServiceProvider())
@@ -187,7 +187,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 var failingServices = new ServiceCollection();
                 failingServices.AddLogging();
                 failingServices.AddKeycloakUserSync(configuration);
-                failingServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => failingBackChannelHandlerMock.Object);
+                failingServices.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => failingBackChannelHandlerMock.Object);
                 failingServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => unauthenticatedApiHandlerMock.Object);
 
                 await using var failingProvider = failingServices.BuildServiceProvider();
@@ -238,7 +238,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             expiringServices.AddSingleton<TimeProvider>(fakeTimeProvider);
             expiringServices.AddKeycloakUserSync(configuration);
             expiringServices.Configure<ClientCredentialsTokenManagementOptions>(x => x.CacheLifetimeBuffer = 1);
-            expiringServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => expiringBackChannelHandlerMock.Object);
+            expiringServices.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => expiringBackChannelHandlerMock.Object);
             expiringServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => expiringApiHandlerMock.Object);
 
             await using (var expiringProvider = expiringServices.BuildServiceProvider())
@@ -305,7 +305,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             var retryServices = new ServiceCollection();
             retryServices.AddLogging();
             retryServices.AddKeycloakUserSync(configuration);
-            retryServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => retryBackChannelHandlerMock.Object);
+            retryServices.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => retryBackChannelHandlerMock.Object);
             retryServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => retryApiHandlerMock.Object);
 
             await using (var retryProvider = retryServices.BuildServiceProvider())
@@ -368,7 +368,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             var putRetryServices = new ServiceCollection();
             putRetryServices.AddLogging();
             putRetryServices.AddKeycloakUserSync(configuration);
-            putRetryServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => putRetryBackChannelHandlerMock.Object);
+            putRetryServices.AddHttpClient(KeycloakUserSyncClient.SyncBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => putRetryBackChannelHandlerMock.Object);
             putRetryServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => putRetryApiHandlerMock.Object);
 
             await using (var putRetryProvider = putRetryServices.BuildServiceProvider())
