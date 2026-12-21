@@ -125,10 +125,18 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "defaultClientScopes": ["service_account", "basic", "roles", "kc-admin-api"]
     }
   ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "forge-sync",
+        "roles": ["manage-users", "view-users"]
+      }
+    ]
+  },
   "users": [
     {
       "username": "service-account-forge-sync",
