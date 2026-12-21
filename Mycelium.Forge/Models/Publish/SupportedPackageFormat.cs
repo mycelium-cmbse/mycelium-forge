@@ -23,7 +23,7 @@ namespace Mycelium.Forge.Models.Publish
         public static readonly IReadOnlyList<SupportedPackageFormat> All =
         [
             new(PackageFormatConstants.SysMlV2, ".kpar", ArtifactKind.Kpar),
-            new(PackageFormatConstants.Cdp4Comet, ".zip", ArtifactKind.EcssC3),
+            new(PackageFormatConstants.EcssETm1025AnnexC, ".zip", ArtifactKind.EcssC3),
             new(PackageFormatConstants.Capella, ".zip", ArtifactKind.Capella)
         ];
 

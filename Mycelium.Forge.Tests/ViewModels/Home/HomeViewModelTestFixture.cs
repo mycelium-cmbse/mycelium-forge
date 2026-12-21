@@ -106,7 +106,7 @@ namespace Mycelium.Forge.Tests.ViewModels.Home
 
             var types = ImmutableList.Create<IPackageType>(
                 new PackageType { Id = typeSysmlId, Name = PackageFormatConstants.SysMlV2 },
-                new PackageType { Id = typeCdp4Id, Name = "Cdp4Comet" }
+                new PackageType { Id = typeCdp4Id, Name = PackageFormatConstants.EcssETm1025AnnexC }
             );
 
             this.packageServiceMock

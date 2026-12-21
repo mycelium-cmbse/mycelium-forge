@@ -31,7 +31,7 @@ namespace Mycelium.Forge.Models.Package
         /// <param name="package">The underlying package DTO.</param>
         /// <param name="publisher">The publisher namespace or author handle.</param>
         /// <param name="version">The package release version.</param>
-        /// <param name="format">The format name (e.g., SysML v2, CDP4-COMET, Capella).</param>
+        /// <param name="format">The format name (e.g., SysML v2, ECSS-E-TM-10-25 Annex C, Capella).</param>
         /// <param name="tags">The tags string.</param>
         /// <param name="downloadCount">The number of downloads.</param>
         /// <param name="dependentsCount">The number of dependents.</param>

@@ -109,7 +109,7 @@ namespace Mycelium.Forge.Tests.Data
                 PackageTypes =
                 [
                     new PackageType { Id = packageTypeId, Owner = forgeId, Name = PackageFormatConstants.SysMlV2, Description = "SysML v2" },
-                    new PackageType { Id = Guid.NewGuid(), Owner = forgeId, Name = PackageFormatConstants.Cdp4Comet, Description = "CDP4-COMET" },
+                    new PackageType { Id = Guid.NewGuid(), Owner = forgeId, Name = PackageFormatConstants.EcssETm1025AnnexC, Description = "ECSS-E-TM-10-25 Annex C" },
                     new PackageType { Id = Guid.NewGuid(), Owner = forgeId, Name = PackageFormatConstants.Capella, Description = "Capella" }
                 ],
                 Licenses =
@@ -355,7 +355,7 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(addedCountries[0].Owner, Is.EqualTo(existingForgeId));
                 Assert.That(addedPackageTypes, Has.Count.EqualTo(this.testSeedData.PackageTypes.Count - 1));
                 Assert.That(addedPackageTypes.Exists(packageType => string.Equals(packageType.Name, this.testSeedData.PackageTypes[0].Name, StringComparison.OrdinalIgnoreCase)), Is.False);
-                Assert.That(addedPackageTypes.Exists(packageType => packageType.Name == PackageFormatConstants.Cdp4Comet), Is.True);
+                Assert.That(addedPackageTypes.Exists(packageType => packageType.Name == PackageFormatConstants.EcssETm1025AnnexC), Is.True);
                 Assert.That(addedPackageTypes.Exists(packageType => packageType.Name == PackageFormatConstants.Capella), Is.True);
                 Assert.That(addedPackageTypes.All(packageType => packageType.Owner == existingForgeId), Is.True);
                 Assert.That(addedLicenses, Has.Count.EqualTo(this.testSeedData.Licenses.Count - 1));

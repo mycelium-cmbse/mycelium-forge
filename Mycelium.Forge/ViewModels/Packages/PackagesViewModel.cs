@@ -78,7 +78,7 @@ namespace Mycelium.Forge.ViewModels.Packages
             [
                 new(quantitiesPackage, "@omg", "2025.2.0", PackageFormatConstants.SysMlV2, PackageRowViewModel.ResolveTagsForPackage(quantitiesPackage), 3420, PackageRowViewModel.ResolveDependentsCountForPackage(quantitiesPackage)) { License = "MIT" },
                 new(ecssPowerPackage, "@starion", "1.0.0", PackageFormatConstants.SysMlV2, PackageRowViewModel.ResolveTagsForPackage(ecssPowerPackage), 250, PackageRowViewModel.ResolveDependentsCountForPackage(ecssPowerPackage)) { License = "Apache-2.0" },
-                new(cdp4CorePackage, "@starion", "10.25.1", PackageFormatConstants.Cdp4Comet, PackageRowViewModel.ResolveTagsForPackage(cdp4CorePackage), 150, PackageRowViewModel.ResolveDependentsCountForPackage(cdp4CorePackage)) { License = "LGPL-3.0-only" },
+                new(cdp4CorePackage, "@starion", "10.25.1", PackageFormatConstants.EcssETm1025AnnexC, PackageRowViewModel.ResolveTagsForPackage(cdp4CorePackage), 150, PackageRowViewModel.ResolveDependentsCountForPackage(cdp4CorePackage)) { License = "LGPL-3.0-only" },
                 new(capellaTemplatePackage, "@esa", "1.0.0", PackageFormatConstants.Capella, PackageRowViewModel.ResolveTagsForPackage(capellaTemplatePackage), 180, PackageRowViewModel.ResolveDependentsCountForPackage(capellaTemplatePackage)) { License = "EPL-2.0" }
             ];
 
@@ -148,7 +148,10 @@ namespace Mycelium.Forge.ViewModels.Packages
                     nameof(PackageModel.Publisher) => result.Where(package => labels.Exists(label => string.Equals(package.Publisher, label, StringComparison.OrdinalIgnoreCase))),
                     CategoryFacet => result.Where(package => labels.Exists(label => package.Tags.Contains(label, StringComparison.OrdinalIgnoreCase))),
                     nameof(PackageModel.Tags) => result.Where(package => labels.Exists(label => package.Tags.Contains(label, StringComparison.OrdinalIgnoreCase))),
-                    MetamodelFacet => result.Where(package => labels.Exists(label => (label.Contains("SysML", StringComparison.OrdinalIgnoreCase) && package.Format.Contains("SysML", StringComparison.OrdinalIgnoreCase)) || (label.Contains("ECSS", StringComparison.OrdinalIgnoreCase) && (package.Format.Contains("CDP4", StringComparison.OrdinalIgnoreCase) || package.Tags.Contains("ecss-10-25", StringComparison.OrdinalIgnoreCase))))),
+                    MetamodelFacet => result.Where(package => labels.Exists(label =>
+                        (label.Contains("SysML", StringComparison.OrdinalIgnoreCase) && package.Format.Contains("SysML", StringComparison.OrdinalIgnoreCase)) ||
+                        (label.Contains("Capella", StringComparison.OrdinalIgnoreCase) && package.Format.Contains("Capella", StringComparison.OrdinalIgnoreCase)) ||
+                        (label.Contains("ECSS", StringComparison.OrdinalIgnoreCase) && (package.Format.Contains("ECSS", StringComparison.OrdinalIgnoreCase) || package.Tags.Contains("ecss-10-25", StringComparison.OrdinalIgnoreCase))))),
                     nameof(PackageModel.License) => result.Where(package => labels.Exists(label => string.Equals(package.License, label, StringComparison.OrdinalIgnoreCase))),
                     _ => result
                 };
@@ -200,7 +203,13 @@ namespace Mycelium.Forge.ViewModels.Packages
                 .Select(group => new OptionModel(nameof(PackageModel.Tags), group.Key, group.Count()));
 
             var metamodelOptions = this.allPackages
-                .Select(package => package.Format.Contains("SysML", StringComparison.OrdinalIgnoreCase) ? "SysML v2 (2025-02)" : "ECSS-E-TM-10-25")
+                .Select(package => package.Format switch
+                {
+                    var format when format.Contains("SysML", StringComparison.OrdinalIgnoreCase) => "SysML v2 (2025-02)",
+                    var format when format.Contains("Capella", StringComparison.OrdinalIgnoreCase) => PackageFormatConstants.Capella,
+                    var format when format.Contains("ECSS", StringComparison.OrdinalIgnoreCase) => PackageFormatConstants.EcssETm1025AnnexC,
+                    _ => package.Format
+                })
                 .GroupBy(metamodel => metamodel)
                 .OrderByDescending(group => group.Count())
                 .Select(group => new OptionModel(MetamodelFacet, group.Key, group.Count()));
