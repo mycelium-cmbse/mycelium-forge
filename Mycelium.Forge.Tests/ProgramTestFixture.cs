@@ -150,6 +150,8 @@ namespace Mycelium.Forge.Tests
                 "--DatabaseConfig:Host=127.0.0.1",
                 "--DatabaseConfig:Port=1",
                 "--Keycloak:BaseUrl=http://127.0.0.1:1",
+                "--Keycloak:AdminUsername=admin",
+                "--Keycloak:AdminPassword=admin",
                 "--ArtifactStore:ServiceUrl=http://127.0.0.1:1",
                 "--ArtifactStore:AccessKey=test",
                 "--ArtifactStore:SecretKey=test"

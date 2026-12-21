@@ -199,7 +199,11 @@ namespace Mycelium.Forge.Tests.Data
                     { "DatabaseConnection:Port", "5432" },
                     { "DatabaseConnection:Database", "forge" },
                     { "DatabaseConnection:Username", "postgres" },
-                    { "DatabaseConnection:Password", "postgres" }
+                    { "DatabaseConnection:Password", "postgres" },
+                    { "Keycloak:BaseUrl", "http://localhost:8081" },
+                    { "Keycloak:Realm", "forge" },
+                    { "Keycloak:AdminUsername", "admin" },
+                    { "Keycloak:AdminPassword", "admin" }
                 });
             }).ConfigureServices((context, services) => services.AddSeederServices(context.Configuration, false));
 

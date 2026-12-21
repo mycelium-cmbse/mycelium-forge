@@ -105,7 +105,7 @@ namespace Mycelium.Forge.Tests.Services
 
             // Case 5: Downstream Keycloak errors propagate directly without in-process retries
             this.keycloakUserSyncClientMock.Invocations.Clear();
-            var downstreamError = Error.Unauthorized(KeycloakClientDefaults.SyncFailedErrorCode, "Unauthorized");
+            var downstreamError = Error.Unauthorized(KeycloakClientBase.SyncFailedErrorCode, "Unauthorized");
             this.keycloakUserSyncClientMock.Setup(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", It.IsAny<CancellationToken>())).ReturnsAsync(downstreamError);
 
             var downstreamResult = await this.handler.HandleAsync(validMessage, CancellationToken.None);
@@ -114,7 +114,7 @@ namespace Mycelium.Forge.Tests.Services
             {
                 Assert.That(downstreamResult.IsError, Is.True);
                 Assert.That(downstreamResult.FirstError.Type, Is.EqualTo(ErrorType.Unauthorized));
-                Assert.That(downstreamResult.FirstError.Code, Is.EqualTo(KeycloakClientDefaults.SyncFailedErrorCode));
+                Assert.That(downstreamResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
                 this.keycloakUserSyncClientMock.Verify(x => x.UpdateUserAsync(accountId, "Alex", "Rivera", It.IsAny<CancellationToken>()), Times.Once());
             }
         }

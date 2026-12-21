@@ -1,0 +1,436 @@
+// ------------------------------------------------------------------------------------------------
+// <copyright file="KeycloakSeedClientTestFixture.cs" company="Starion Group S.A.">
+// 
+//   Copyright 2026 Starion Group S.A.
+//   SPDX-License-Identifier: Apache-2.0
+// 
+// </copyright>
+// ------------------------------------------------------------------------------------------------
+
+namespace Mycelium.Forge.Tests.Services.Keycloak
+{
+    using System;
+    using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Net;
+    using System.Net.Http;
+    using System.Text;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    using ErrorOr;
+
+    using Microsoft.Extensions.Configuration;
+    using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Options;
+
+    using Moq;
+    using Moq.Protected;
+
+    using Mycelium.Forge.Common;
+    using Mycelium.Forge.Extensions;
+    using Mycelium.Forge.Services.Keycloak;
+
+    [TestFixture]
+    public class KeycloakSeedClientTestFixture
+    {
+        private const string SendAsync = "SendAsync";
+
+        private Mock<HttpMessageHandler> httpMessageHandlerMock;
+        private Mock<ILogger<KeycloakSeedClient>> loggerMock;
+        private IOptions<KeycloakSeedOptions> options;
+        private KeycloakSeedClient client;
+
+        [SetUp]
+        public void SetUp()
+        {
+            this.httpMessageHandlerMock = new Mock<HttpMessageHandler>();
+            this.loggerMock = new Mock<ILogger<KeycloakSeedClient>>();
+
+            this.options = Options.Create(new KeycloakSeedOptions
+            {
+                BaseUrl = "http://localhost:8080/",
+                Realm = "forge",
+                AdminUsername = "admin",
+                AdminPassword = "adminpassword"
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"access_token\": \"mock_token\", \"expires_in\": 300}", Encoding.UTF8, "application/json")
+            });
+
+            var httpClient = new HttpClient(this.httpMessageHandlerMock.Object);
+            this.client = new KeycloakSeedClient(httpClient, this.options, this.loggerMock.Object);
+        }
+
+        [Test]
+        public void VerifyAddKeycloakSeederOptionsValidation()
+        {
+            Dictionary<string, string?>[] invalidConfigs =
+            [
+                new() { { "Keycloak:BaseUrl", "   " }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
+                new() { { "Keycloak:BaseUrl", "not-a-uri" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "   " }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "   " }, { "Keycloak:AdminPassword", "adminpassword" } },
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "   " } }
+            ];
+
+            foreach (var invalidConfig in invalidConfigs)
+            {
+                var configuration = new ConfigurationBuilder().AddInMemoryCollection(invalidConfig).Build();
+                var services = new ServiceCollection();
+                services.AddLogging();
+                services.AddKeycloakSeeder(configuration);
+
+                using var serviceProvider = services.BuildServiceProvider();
+                var seedOptions = serviceProvider.GetRequiredService<IOptions<KeycloakSeedOptions>>();
+
+                Assert.That(() => seedOptions.Value, Throws.InstanceOf<OptionsValidationException>());
+            }
+        }
+
+        [Test]
+        public async Task VerifyAssignRealmRolesAsync()
+        {
+            var userId = Guid.NewGuid();
+
+            // Case 1: Happy path fetches realm roles and posts role mappings
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains("/roles/")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"id\": \"role-id\", \"name\": \"Account\"}", Encoding.UTF8, "application/json")
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().Contains($"/users/{userId}/role-mappings/realm")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent });
+
+            var successResult = await this.client.AssignRealmRolesAsync(userId, ["Account"], CancellationToken.None);
+            Assert.That(successResult.IsError, Is.False);
+
+            // Case 2: Missing role 404 returns NotFound error with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains("/roles/")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NotFound });
+
+            var missingRoleResult = await this.client.AssignRealmRolesAsync(userId, ["MissingRole"], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(missingRoleResult.IsError, Is.True);
+                Assert.That(missingRoleResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(missingRoleResult.FirstError.Type, Is.EqualTo(ErrorType.NotFound));
+            }
+
+            // Case 3: POST 400 returns Validation error with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains("/roles/")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"id\": \"role-id\", \"name\": \"Account\"}", Encoding.UTF8, "application/json")
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().Contains($"/users/{userId}/role-mappings/realm")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
+
+            var postErrorResult = await this.client.AssignRealmRolesAsync(userId, ["Account"], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(postErrorResult.IsError, Is.True);
+                Assert.That(postErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(postErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Validation));
+            }
+
+            // Case 4: Token endpoint 401 and 400 failures return Unauthorized
+            HttpStatusCode[] failingTokenStatuses = [HttpStatusCode.Unauthorized, HttpStatusCode.BadRequest];
+
+            foreach (var statusCode in failingTokenStatuses)
+            {
+                var failingTokenHandlerMock = new Mock<HttpMessageHandler>();
+                failingTokenHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = statusCode });
+
+                var failingTokenClient = new KeycloakSeedClient(new HttpClient(failingTokenHandlerMock.Object), this.options, this.loggerMock.Object);
+                var tokenErrorResult = await failingTokenClient.AssignRealmRolesAsync(userId, ["Account"], CancellationToken.None);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(tokenErrorResult.IsError, Is.True);
+                    Assert.That(tokenErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                    Assert.That(tokenErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Unauthorized));
+                }
+            }
+        }
+
+        [Test]
+        public async Task VerifyDeleteAllUsersAsync()
+        {
+            // Case 1: Empty user list succeeds without DELETE calls
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("[]", Encoding.UTF8, "application/json")
+            });
+
+            var emptyResult = await this.client.DeleteAllUsersAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(emptyResult.IsError, Is.False);
+                this.httpMessageHandlerMock.Protected().Verify(SendAsync, Times.Never(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete), ItExpr.IsAny<CancellationToken>());
+            }
+
+            // Case 2: Single page skips blank id and non-empty serviceAccountClientId users, deleting only regular users
+            this.httpMessageHandlerMock.Invocations.Clear();
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("[{\"id\": \"user-1\"}, {\"id\": \" \"}, {}, {\"id\": \"sa-user\", \"serviceAccountClientId\": \"forge-sync\"}]", Encoding.UTF8, "application/json")
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users/user-1")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent });
+
+            var singlePageResult = await this.client.DeleteAllUsersAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(singlePageResult.IsError, Is.False);
+                this.httpMessageHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users/user-1")), ItExpr.IsAny<CancellationToken>());
+                this.httpMessageHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete), ItExpr.IsAny<CancellationToken>());
+            }
+
+            // Case 3: Multi-page pagination (>100 users) advances offset by skipped service-account count and terminates when <100 returned
+            var paginatedHandlerMock = new Mock<HttpMessageHandler>();
+            ConcurrentBag<string> deletedUserIds = [];
+
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"access_token\": \"mock_token\", \"expires_in\": 300}", Encoding.UTF8, "application/json")
+            });
+
+            List<object> pageOneUsers =
+            [
+                new { id = "sa-forge-sync", serviceAccountClientId = "forge-sync" },
+                .. Enumerable.Range(1, 99).Select(index => (object)new { id = $"user-{index:D3}" })
+            ];
+
+            List<object> pageTwoUsers =
+            [
+                new { id = "user-100" },
+                new { id = "user-101" }
+            ];
+
+            var pageOneJson = JsonSerializer.Serialize(pageOneUsers);
+            var pageTwoJson = JsonSerializer.Serialize(pageTwoUsers);
+
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(pageOneJson, Encoding.UTF8, "application/json")
+            });
+
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=1&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(pageTwoJson, Encoding.UTF8, "application/json")
+            });
+
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().Contains("/users/")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync((HttpRequestMessage req, CancellationToken _) =>
+            {
+                var uri = req.RequestUri!.ToString();
+                deletedUserIds.Add(uri[(uri.LastIndexOf('/') + 1)..]);
+                return new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent };
+            });
+
+            var paginatedClient = new KeycloakSeedClient(new HttpClient(paginatedHandlerMock.Object), this.options, this.loggerMock.Object);
+            var paginatedResult = await paginatedClient.DeleteAllUsersAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(paginatedResult.IsError, Is.False);
+                Assert.That(deletedUserIds, Has.Count.EqualTo(101));
+                Assert.That(deletedUserIds, Does.Not.Contain("sa-forge-sync"));
+                Assert.That(deletedUserIds, Does.Contain("user-001"));
+                Assert.That(deletedUserIds, Does.Contain("user-099"));
+                Assert.That(deletedUserIds, Does.Contain("user-100"));
+                Assert.That(deletedUserIds, Does.Contain("user-101"));
+                paginatedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>());
+                paginatedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=1&max=100")), ItExpr.IsAny<CancellationToken>());
+                paginatedHandlerMock.Protected().Verify(SendAsync, Times.Exactly(2), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains("/users?")), ItExpr.IsAny<CancellationToken>());
+            }
+
+            // Case 4: GET error or DELETE error returns Failure with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.InternalServerError });
+
+            var getErrorResult = await this.client.DeleteAllUsersAsync(CancellationToken.None);
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("[{\"id\": \"user-fail\"}]", Encoding.UTF8, "application/json")
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users/user-fail")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.InternalServerError });
+
+            var deleteErrorResult = await this.client.DeleteAllUsersAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(getErrorResult.IsError, Is.True);
+                Assert.That(getErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(getErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+                Assert.That(deleteErrorResult.IsError, Is.True);
+                Assert.That(deleteErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(deleteErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+        }
+
+        [Test]
+        public async Task VerifyPartialImportUsersAsync()
+        {
+            // Case 1: Sends POST partialImport with OVERWRITE when overwriteExisting is true
+            string? capturedBody = null;
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/partialImport")), ItExpr.IsAny<CancellationToken>()).Returns(async (HttpRequestMessage req, CancellationToken ct) =>
+            {
+                capturedBody = req.Content != null ? await req.Content.ReadAsStringAsync(ct) : null;
+                return new HttpResponseMessage { StatusCode = HttpStatusCode.OK };
+            });
+
+            var overwriteResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
+
+            using var overwriteDocument = JsonDocument.Parse(capturedBody!);
+            var overwriteRoot = overwriteDocument.RootElement;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(overwriteResult.IsError, Is.False);
+                Assert.That(overwriteRoot.GetProperty("ifResourceExists").GetString(), Is.EqualTo("OVERWRITE"));
+                Assert.That(overwriteRoot.GetProperty("users").GetArrayLength(), Is.EqualTo(1));
+            }
+
+            // Case 2: Sends POST partialImport with SKIP when overwriteExisting is false
+            capturedBody = null;
+            var skipResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], false, CancellationToken.None);
+
+            using var skipDocument = JsonDocument.Parse(capturedBody!);
+            var skipRoot = skipDocument.RootElement;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(skipResult.IsError, Is.False);
+                Assert.That(skipRoot.GetProperty("ifResourceExists").GetString(), Is.EqualTo("SKIP"));
+                Assert.That(skipRoot.GetProperty("users").GetArrayLength(), Is.EqualTo(1));
+            }
+
+            // Case 3: 400 BadRequest returns Validation error with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/partialImport")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.BadRequest });
+
+            var badRequestResult = await this.client.PartialImportUsersAsync([new { username = "alex" }], true, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(badRequestResult.IsError, Is.True);
+                Assert.That(badRequestResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(badRequestResult.FirstError.Type, Is.EqualTo(ErrorType.Validation));
+            }
+        }
+
+        [Test]
+        public async Task VerifyUserExistsAsync()
+        {
+            var userId = Guid.NewGuid();
+
+            // Case 1: 200 OK returns true
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
+
+            var existsResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(existsResult.IsError, Is.False);
+                Assert.That(existsResult.Value, Is.True);
+            }
+
+            // Case 2: 404 NotFound returns false
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NotFound });
+
+            var notFoundResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(notFoundResult.IsError, Is.False);
+                Assert.That(notFoundResult.Value, Is.False);
+            }
+
+            // Case 3: 500 InternalServerError returns Failure error with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.InternalServerError });
+
+            var serverErrorResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serverErrorResult.IsError, Is.True);
+                Assert.That(serverErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(serverErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+
+            // Case 4: HttpRequestException returns Failure error with SyncFailedErrorCode
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith($"/users/{userId}")), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new HttpRequestException("Connection refused"));
+
+            var exceptionResult = await this.client.UserExistsAsync(userId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(exceptionResult.IsError, Is.True);
+                Assert.That(exceptionResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
+                Assert.That(exceptionResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+
+            // Case 5: Relative /auth and /auth/ base URLs preserve /auth/ on both token and admin endpoints
+            string[] relativeBaseUrls = ["http://keycloak:8080/auth", "http://keycloak:8080/auth/"];
+
+            foreach (var baseUrl in relativeBaseUrls)
+            {
+                var relativeHandlerMock = new Mock<HttpMessageHandler>();
+
+                relativeHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == "http://keycloak:8080/auth/realms/master/protocol/openid-connect/token"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent("{\"access_token\": \"mock_token\", \"expires_in\": 300}", Encoding.UTF8, "application/json")
+                });
+
+                relativeHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == $"http://keycloak:8080/auth/admin/realms/forge/users/{userId}"), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.OK });
+
+                var relativePathOptions = Options.Create(new KeycloakSeedOptions
+                {
+                    BaseUrl = baseUrl,
+                    Realm = "forge",
+                    AdminUsername = "admin",
+                    AdminPassword = "adminpassword"
+                });
+
+                var relativePathClient = new KeycloakSeedClient(new HttpClient(relativeHandlerMock.Object), relativePathOptions, this.loggerMock.Object);
+                var relativeResult = await relativePathClient.UserExistsAsync(userId, CancellationToken.None);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(relativeResult.IsError, Is.False);
+                    Assert.That(relativeResult.Value, Is.True);
+                    relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == "http://keycloak:8080/auth/realms/master/protocol/openid-connect/token"), ItExpr.IsAny<CancellationToken>());
+                    relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString() == $"http://keycloak:8080/auth/admin/realms/forge/users/{userId}"), ItExpr.IsAny<CancellationToken>());
+                }
+            }
+
+            // Case 7: Caller cancellation propagates OperationCanceledException without swallowing
+            using var cancellationTokenSource = new CancellationTokenSource();
+            await cancellationTokenSource.CancelAsync();
+            var canceledToken = cancellationTokenSource.Token;
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>()).ThrowsAsync(new OperationCanceledException(canceledToken));
+
+            Assert.That(async () => await this.client.UserExistsAsync(userId, canceledToken), Throws.InstanceOf<OperationCanceledException>());
+        }
+    }
+}

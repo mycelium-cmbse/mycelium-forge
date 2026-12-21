@@ -199,15 +199,15 @@ namespace Mycelium.Forge.Tests.Data
 
             // Case 4: Failures during UserExistsAsync, PartialImportUsersAsync, AssignRealmRolesAsync, or thrown exception return false
             this.accountServiceMock.Setup(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>())).ReturnsAsync(() => ImmutableList.Create<IAccount>(this.bootstrapAccount));
-            this.keycloakSeedClientMock.Setup(x => x.UserExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Exists check failed"));
+            this.keycloakSeedClientMock.Setup(x => x.UserExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Exists check failed"));
             Assert.That(await this.seeder.SeedAsync(CancellationToken.None), Is.False);
 
             this.keycloakSeedClientMock.Setup(x => x.UserExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
-            this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Import failed"));
+            this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), false, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Import failed"));
             Assert.That(await this.seeder.SeedAsync(CancellationToken.None), Is.False);
 
             this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), false, It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
-            this.keycloakSeedClientMock.Setup(x => x.AssignRealmRolesAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Role assignment failed"));
+            this.keycloakSeedClientMock.Setup(x => x.AssignRealmRolesAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Role assignment failed"));
             Assert.That(await this.seeder.SeedAsync(CancellationToken.None), Is.False);
 
             this.keycloakSeedClientMock.Setup(x => x.UserExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("Connection refused"));
@@ -242,17 +242,17 @@ namespace Mycelium.Forge.Tests.Data
             AssertUserPayload(importedUsers[1], this.memberUser, this.options.Value.SeedUserPassword, expectedMemberRoles);
 
             // Case 2: Failure during DeleteAllUsersAsync returns false
-            this.keycloakSeedClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Delete failed"));
+            this.keycloakSeedClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Delete failed"));
             Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
 
             // Case 3: Failure during PartialImportUsersAsync returns false
             this.keycloakSeedClientMock.Setup(x => x.DeleteAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
-            this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Import failed"));
+            this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Import failed"));
             Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
 
             // Case 4: Failure during AssignRealmRolesAsync returns false
             this.keycloakSeedClientMock.Setup(x => x.PartialImportUsersAsync(It.IsAny<IEnumerable<object>>(), true, It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
-            this.keycloakSeedClientMock.Setup(x => x.AssignRealmRolesAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientDefaults.SyncFailedErrorCode, "Role assignment failed"));
+            this.keycloakSeedClientMock.Setup(x => x.AssignRealmRolesAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Error.Failure(KeycloakClientBase.SyncFailedErrorCode, "Role assignment failed"));
             Assert.That(await this.seeder.SeedDevAsync(CancellationToken.None), Is.False);
 
             // Case 5: Exception thrown during SeedDevAsync returns false
