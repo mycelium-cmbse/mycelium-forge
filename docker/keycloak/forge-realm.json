@@ -125,7 +125,8 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["service_account", "basic", "roles", "kc-admin-api"]
     }
   ],
   "users": [

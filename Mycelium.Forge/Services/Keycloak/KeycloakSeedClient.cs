@@ -92,55 +92,31 @@ namespace Mycelium.Forge.Services.Keycloak
             return this.ExecuteAdminOperationAsync(async accessToken =>
             {
                 var offset = 0;
+                var hasMoreUsers = true;
 
-                while (true)
+                while (hasMoreUsers)
                 {
-                    var requestUri = $"admin/realms/{this.options.Realm}/users?first={offset}&max={UsersPageSize}";
-                    using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
-                    var statusResult = this.ValidateResponse(response, HttpMethod.Get, "users");
+                    var usersPageResult = await this.GetUsersPageAsync(offset, accessToken, cancellationToken);
 
-                    if (statusResult.IsError)
+                    if (usersPageResult.IsError)
                     {
-                        return statusResult.Errors;
+                        return usersPageResult.Errors;
                     }
 
-                    var existingUsers = await response.Content.ReadFromJsonAsync<List<JsonElement>>(cancellationToken);
+                    var existingUsers = usersPageResult.Value;
+                    var deletableIds = GetDeletableUserIds(existingUsers);
+                    var deleteResult = await this.DeleteUsersBatchAsync(deletableIds, accessToken, cancellationToken);
 
-                    if (existingUsers is not { Count: > 0 })
+                    if (deleteResult.IsError)
                     {
-                        return Result.Success;
+                        return deleteResult.Errors;
                     }
 
-                    var deletableIds = new List<string>(existingUsers.Count);
-
-                    foreach (var user in existingUsers)
-                    {
-                        if (IsDeletableUser(user, out var deletableUserId))
-                        {
-                            deletableIds.Add(deletableUserId);
-                        }
-                    }
-
-                    var skippedCount = existingUsers.Count - deletableIds.Count;
-
-                    if (deletableIds.Count > 0)
-                    {
-                        var deleteResults = await Task.WhenAll(deletableIds.Select(userId => this.DeleteUserAsync(userId, accessToken, cancellationToken)));
-                        var failed = Array.Find(deleteResults, result => result.IsError);
-
-                        if (failed.IsError)
-                        {
-                            return failed.Errors;
-                        }
-                    }
-
-                    if (existingUsers.Count < UsersPageSize)
-                    {
-                        return Result.Success;
-                    }
-
-                    offset += skippedCount;
+                    offset += existingUsers.Count - deletableIds.Count;
+                    hasMoreUsers = existingUsers.Count >= UsersPageSize;
                 }
+
+                return Result.Success;
             }, "delete existing Keycloak users", cancellationToken);
         }
 
@@ -205,6 +181,26 @@ namespace Mycelium.Forge.Services.Keycloak
 
                 return this.ValidateResponse(response, HttpMethod.Post, "users/{id}/role-mappings/realm");
             }, "assign Keycloak roles", cancellationToken);
+        }
+
+        /// <summary>
+        /// Filters the supplied Keycloak user JSON representations and returns the identifiers of deletable users.
+        /// </summary>
+        /// <param name="users">The JSON user representations returned by Keycloak.</param>
+        /// <returns>A list of user identifiers eligible for deletion.</returns>
+        private static List<string> GetDeletableUserIds(List<JsonElement> users)
+        {
+            List<string> deletableIds = [];
+
+            foreach (var user in users)
+            {
+                if (IsDeletableUser(user, out var deletableUserId))
+                {
+                    deletableIds.Add(deletableUserId);
+                }
+            }
+
+            return deletableIds;
         }
 
         /// <summary>
@@ -289,6 +285,53 @@ namespace Mycelium.Forge.Services.Keycloak
                 this.Logger.LogError(exception, "Failed to {Operation}", sanitizedDescription);
                 return Error.Failure(SyncFailedErrorCode, exception.Message);
             }
+        }
+
+        /// <summary>
+        /// Fetches a single paginated batch of users from the configured Keycloak realm.
+        /// </summary>
+        /// <param name="offset">The zero-based index of the first user to retrieve.</param>
+        /// <param name="accessToken">The Keycloak administrator access token.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the retrieved user representations or an error.</returns>
+        private async Task<ErrorOr<List<JsonElement>>> GetUsersPageAsync(int offset, string accessToken, CancellationToken cancellationToken)
+        {
+            var requestUri = $"admin/realms/{this.options.Realm}/users?first={offset}&max={UsersPageSize}";
+            using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
+            var statusResult = this.ValidateResponse(response, HttpMethod.Get, "users");
+
+            if (statusResult.IsError)
+            {
+                return statusResult.Errors;
+            }
+
+            var existingUsers = await response.Content.ReadFromJsonAsync<List<JsonElement>>(cancellationToken);
+            return existingUsers ?? [];
+        }
+
+        /// <summary>
+        /// Deletes the specified batch of users concurrently using the supplied administrator access token.
+        /// </summary>
+        /// <param name="userIds">The identifiers of the users to delete.</param>
+        /// <param name="accessToken">The Keycloak administrator access token.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether all deletions succeeded.</returns>
+        private async Task<ErrorOr<Success>> DeleteUsersBatchAsync(List<string> userIds, string accessToken, CancellationToken cancellationToken)
+        {
+            if (userIds.Count == 0)
+            {
+                return Result.Success;
+            }
+
+            var deleteResults = await Task.WhenAll(userIds.Select(userId => this.DeleteUserAsync(userId, accessToken, cancellationToken)));
+            var failed = Array.Find(deleteResults, result => result.IsError);
+
+            if (failed.IsError)
+            {
+                return failed.Errors;
+            }
+
+            return Result.Success;
         }
 
         /// <summary>
