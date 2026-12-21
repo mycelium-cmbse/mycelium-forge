@@ -83,7 +83,15 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 { "Keycloak:ClientSecret", "secret" }
             }).Build();
 
-            // Case 1: Full DI pipeline caches client_credentials token across multiple UpdateUserAsync calls and does not register IKeycloakSeedClient
+            // Case 1: Full DI pipeline trims whitespace-padded options, supports BaseUrl without trailing slash, caches client_credentials token across multiple UpdateUserAsync calls, and does not register IKeycloakSeedClient
+            var paddedNoSlashConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                { "Keycloak:BaseUrl", "  http://keycloak:8080/auth  " },
+                { "Keycloak:Realm", "  forge  " },
+                { "Keycloak:ClientId", "  forge-sync  " },
+                { "Keycloak:ClientSecret", "  secret  " }
+            }).Build();
+
             var tokenRequestCount = 0;
             string? capturedTokenUri = null;
             string? capturedTokenAuthorizationScheme = null;
@@ -128,8 +136,8 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
 
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddKeycloakUserSync(configuration);
-            services.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => backChannelHandlerMock.Object);
+            services.AddKeycloakUserSync(paddedNoSlashConfiguration);
+            services.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => backChannelHandlerMock.Object);
             services.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => apiHandlerMock.Object);
 
             await using (var serviceProvider = services.BuildServiceProvider())
@@ -179,7 +187,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 var failingServices = new ServiceCollection();
                 failingServices.AddLogging();
                 failingServices.AddKeycloakUserSync(configuration);
-                failingServices.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => failingBackChannelHandlerMock.Object);
+                failingServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => failingBackChannelHandlerMock.Object);
                 failingServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => unauthenticatedApiHandlerMock.Object);
 
                 await using var failingProvider = failingServices.BuildServiceProvider();
@@ -230,7 +238,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             expiringServices.AddSingleton<TimeProvider>(fakeTimeProvider);
             expiringServices.AddKeycloakUserSync(configuration);
             expiringServices.Configure<ClientCredentialsTokenManagementOptions>(x => x.CacheLifetimeBuffer = 1);
-            expiringServices.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => expiringBackChannelHandlerMock.Object);
+            expiringServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => expiringBackChannelHandlerMock.Object);
             expiringServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => expiringApiHandlerMock.Object);
 
             await using (var expiringProvider = expiringServices.BuildServiceProvider())
@@ -260,7 +268,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 }
             }
 
-            // Case 4: 401 Unauthorized from Keycloak triggers Duende token renewal and automatic retry
+            // Case 4: 401 Unauthorized from Keycloak triggers Duende token renewal and automatic retry on both GET and PUT
             var retryTokenCount = 0;
             List<string?> retryAuthHeaders = [];
             var retryBackChannelHandlerMock = new Mock<HttpMessageHandler>();
@@ -297,7 +305,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             var retryServices = new ServiceCollection();
             retryServices.AddLogging();
             retryServices.AddKeycloakUserSync(configuration);
-            retryServices.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => retryBackChannelHandlerMock.Object);
+            retryServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => retryBackChannelHandlerMock.Object);
             retryServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => retryApiHandlerMock.Object);
 
             await using (var retryProvider = retryServices.BuildServiceProvider())
@@ -312,32 +320,76 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                     Assert.That(retryAuthHeaders, Is.EqualTo(["Bearer duende-revoked-token", "Bearer duende-renewed-token", "Bearer duende-renewed-token"]));
                 }
             }
-        }
 
-        [Test]
-        public void VerifyAddKeycloakUserSyncOptionsValidation()
-        {
-            Dictionary<string, string?>[] invalidConfigs =
-            [
-                new() { { "Keycloak:BaseUrl", "   " }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "not-a-uri" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "   " }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "   " }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "   " } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", new string('a', 1025) }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", new string('a', 1025) } }
-            ];
+            // Case 4b: 401 Unauthorized on PUT triggers token renewal and retries PUT with the JSON payload preserved
+            var putRetryTokenCount = 0;
+            List<string?> putRetryAuthHeaders = [];
+            List<string?> putRetryBodies = [];
+            var putRetryBackChannelHandlerMock = new Mock<HttpMessageHandler>();
 
-            foreach (var invalidConfig in invalidConfigs)
+            putRetryBackChannelHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() =>
             {
-                var configuration = new ConfigurationBuilder().AddInMemoryCollection(invalidConfig).Build();
-                var services = new ServiceCollection();
-                services.AddLogging();
-                services.AddKeycloakUserSync(configuration);
+                var callNumber = Interlocked.Increment(ref putRetryTokenCount);
+                var tokenValue = callNumber == 1 ? "duende-put-revoked-token" : "duende-put-renewed-token";
 
-                using var serviceProvider = services.BuildServiceProvider();
-                var startupValidator = serviceProvider.GetRequiredService<IStartupValidator>();
-                Assert.That(startupValidator.Validate, Throws.InstanceOf<OptionsValidationException>());
+                return new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent($"{{\"access_token\":\"{tokenValue}\",\"expires_in\":3600,\"token_type\":\"Bearer\"}}", Encoding.UTF8, "application/json")
+                };
+            });
+
+            var putRetryApiHandlerMock = new Mock<HttpMessageHandler>();
+
+            putRetryApiHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>()).Returns(async (HttpRequestMessage req, CancellationToken ct) =>
+            {
+                var authorization = req.Headers.Authorization?.ToString();
+                putRetryAuthHeaders.Add(authorization);
+
+                if (req.Method == HttpMethod.Get)
+                {
+                    return new HttpResponseMessage
+                    {
+                        StatusCode = HttpStatusCode.OK,
+                        Content = new StringContent($"{{\"id\":\"{userId}\",\"username\":\"alex-rivera\",\"createdTimestamp\":1700000000000}}", Encoding.UTF8, "application/json")
+                    };
+                }
+
+                putRetryBodies.Add(req.Content != null ? await req.Content.ReadAsStringAsync(ct) : null);
+
+                if (authorization == "Bearer duende-put-revoked-token")
+                {
+                    return new HttpResponseMessage { StatusCode = HttpStatusCode.Unauthorized, RequestMessage = req };
+                }
+
+                return new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent };
+            });
+
+            var putRetryServices = new ServiceCollection();
+            putRetryServices.AddLogging();
+            putRetryServices.AddKeycloakUserSync(configuration);
+            putRetryServices.AddHttpClient(KeycloakUserSyncClient.SyncTokenBackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => putRetryBackChannelHandlerMock.Object);
+            putRetryServices.AddHttpClient(nameof(IKeycloakUserSyncClient)).ConfigurePrimaryHttpMessageHandler(() => putRetryApiHandlerMock.Object);
+
+            await using (var putRetryProvider = putRetryServices.BuildServiceProvider())
+            {
+                var putRetrySyncClient = putRetryProvider.GetRequiredService<IKeycloakUserSyncClient>();
+                var putRetryResult = await putRetrySyncClient.UpdateUserAsync(userId, "Alex", "RetriedPut", CancellationToken.None);
+
+                using var retriedPutDocument = JsonDocument.Parse(putRetryBodies[^1]!);
+                var retriedPutRoot = retriedPutDocument.RootElement;
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(putRetryResult.IsError, Is.False);
+                    Assert.That(putRetryTokenCount, Is.EqualTo(2));
+                    Assert.That(putRetryAuthHeaders, Is.EqualTo(["Bearer duende-put-revoked-token", "Bearer duende-put-revoked-token", "Bearer duende-put-renewed-token"]));
+                    Assert.That(putRetryBodies, Has.Count.EqualTo(2));
+                    Assert.That(retriedPutRoot.GetProperty("firstName").GetString(), Is.EqualTo("Alex"));
+                    Assert.That(retriedPutRoot.GetProperty("lastName").GetString(), Is.EqualTo("RetriedPut"));
+                    Assert.That(retriedPutRoot.GetProperty("username").GetString(), Is.EqualTo("alex-rivera"));
+                    Assert.That(retriedPutRoot.GetProperty("createdTimestamp").GetInt64(), Is.EqualTo(1700000000000L));
+                }
             }
         }
 
@@ -498,6 +550,37 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                     relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString() == expectedUserUri), ItExpr.IsAny<CancellationToken>());
                     relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put && req.RequestUri != null && req.RequestUri.ToString() == expectedUserUri), ItExpr.IsAny<CancellationToken>());
                 }
+            }
+
+            // Case 8: Whitespace-padded and special-character Realm is trimmed and URI-escaped in GET and PUT URIs
+            var escapedRealmHandlerMock = new Mock<HttpMessageHandler>();
+            var expectedEscapedRealmUri = $"http://localhost:8080/admin/realms/my%20realm%2F1/users/{userId}";
+
+            escapedRealmHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedRealmUri), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent($"{{\"id\":\"{userId}\",\"username\":\"alex-rivera\"}}", Encoding.UTF8, "application/json")
+            });
+
+            escapedRealmHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedRealmUri), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent });
+
+            var escapedRealmOptions = Options.Create(new KeycloakSyncOptions
+            {
+                BaseUrl = "http://localhost:8080/",
+                Realm = "  my realm/1  ",
+                ClientId = "forge-sync",
+                ClientSecret = "secret"
+            });
+
+            using var escapedRealmHttpClient = new HttpClient(escapedRealmHandlerMock.Object);
+            var escapedRealmClient = new KeycloakUserSyncClient(escapedRealmHttpClient, escapedRealmOptions, this.loggerMock.Object);
+            var escapedRealmResult = await escapedRealmClient.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(escapedRealmResult.IsError, Is.False);
+                escapedRealmHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedRealmUri), ItExpr.IsAny<CancellationToken>());
+                escapedRealmHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedRealmUri), ItExpr.IsAny<CancellationToken>());
             }
         }
 

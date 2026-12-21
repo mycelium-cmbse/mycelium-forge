@@ -11,6 +11,7 @@ namespace Mycelium.Forge.Services.Keycloak
 {
     using ErrorOr;
 
+    using Mycelium.Forge.Common.Extensions;
     using Mycelium.Forge.Extensions;
 
     /// <summary>
@@ -33,13 +34,20 @@ namespace Mycelium.Forge.Services.Keycloak
         /// </summary>
         /// <param name="httpClient">The injected <see cref="HttpClient" />.</param>
         /// <param name="baseUrl">The configured Keycloak base URL.</param>
+        /// <param name="realm">The configured Keycloak realm name.</param>
         /// <param name="logger">The injected <see cref="ILogger" />.</param>
-        protected KeycloakClientBase(HttpClient httpClient, string baseUrl, ILogger logger)
+        protected KeycloakClientBase(HttpClient httpClient, string baseUrl, string realm, ILogger logger)
         {
             this.HttpClient = httpClient;
             this.Logger = logger;
+            this.AdminRealmPath = $"admin/realms/{Uri.EscapeDataString(realm.Trim())}";
             this.HttpClient.ConfigureBaseAddress(baseUrl);
         }
+
+        /// <summary>
+        /// Gets the relative Keycloak Admin REST API path prefix for the configured realm.
+        /// </summary>
+        protected string AdminRealmPath { get; }
 
         /// <summary>
         /// Gets the <see cref="HttpClient" /> used to communicate with Keycloak.
@@ -50,6 +58,47 @@ namespace Mycelium.Forge.Services.Keycloak
         /// Gets the <see cref="ILogger" /> used for logging Keycloak request failures.
         /// </summary>
         protected ILogger Logger { get; }
+
+        /// <summary>
+        /// Executes the supplied Keycloak operation and translates unhandled exceptions into <see cref="ErrorOr{Success}" />
+        /// errors while propagating caller cancellation.
+        /// </summary>
+        /// <param name="operation">The asynchronous Keycloak operation to execute.</param>
+        /// <param name="operationDescription">A short description of the operation for error logging.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> containing the operation result or an error.</returns>
+        protected Task<ErrorOr<Success>> ExecuteOperationAsync(Func<Task<ErrorOr<Success>>> operation, string operationDescription, CancellationToken cancellationToken)
+        {
+            return this.ExecuteOperationAsync<Success>(operation, operationDescription, cancellationToken);
+        }
+
+        /// <summary>
+        /// Executes the supplied Keycloak operation and translates unhandled exceptions into <see cref="ErrorOr{TValue}" />
+        /// errors while propagating caller cancellation.
+        /// </summary>
+        /// <typeparam name="TResult">The result value type returned by the operation.</typeparam>
+        /// <param name="operation">The asynchronous Keycloak operation to execute.</param>
+        /// <param name="operationDescription">A short description of the operation for error logging.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{TValue}" /> containing the operation result or an error.</returns>
+        protected async Task<ErrorOr<TResult>> ExecuteOperationAsync<TResult>(Func<Task<ErrorOr<TResult>>> operation, string operationDescription, CancellationToken cancellationToken)
+        {
+            var sanitizedDescription = operationDescription.SanitizeForLog();
+
+            try
+            {
+                return await operation.Invoke();
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                this.Logger.LogError(exception, "Failed to {Operation}", sanitizedDescription);
+                return Error.Failure(SyncFailedErrorCode, exception.Message);
+            }
+        }
 
         /// <summary>
         /// Validates that the Keycloak HTTP response has a success status code, logging and translating non-success status

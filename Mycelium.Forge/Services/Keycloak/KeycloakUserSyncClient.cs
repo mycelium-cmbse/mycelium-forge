@@ -30,9 +30,10 @@ namespace Mycelium.Forge.Services.Keycloak
         public const string SyncTokenClientName = "keycloak-sync";
 
         /// <summary>
-        /// The injected <see cref="KeycloakSyncOptions" /> holding the runtime synchronization settings.
+        /// The dedicated back-channel <see cref="HttpClient" /> name used by <c>Duende.AccessTokenManagement</c> when
+        /// requesting client-credentials tokens for runtime Keycloak user synchronization.
         /// </summary>
-        private readonly KeycloakSyncOptions options;
+        public const string SyncTokenBackChannelHttpClientName = "keycloak-sync-backchannel";
 
         /// <summary>
         /// Initializes a new instance of the <see cref="KeycloakUserSyncClient" /> class.
@@ -40,9 +41,8 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <param name="httpClient">The injected <see cref="HttpClient" />.</param>
         /// <param name="options">The injected <see cref="KeycloakSyncOptions" />.</param>
         /// <param name="logger">The injected <see cref="ILogger{KeycloakUserSyncClient}" />.</param>
-        public KeycloakUserSyncClient(HttpClient httpClient, IOptions<KeycloakSyncOptions> options, ILogger<KeycloakUserSyncClient> logger) : base(httpClient, options.Value.BaseUrl, logger)
+        public KeycloakUserSyncClient(HttpClient httpClient, IOptions<KeycloakSyncOptions> options, ILogger<KeycloakUserSyncClient> logger) : base(httpClient, options.Value.BaseUrl, options.Value.Realm, logger)
         {
-            this.options = options.Value;
         }
 
         /// <summary>
@@ -59,11 +59,11 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <param name="lastName">The updated last name.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the update succeeded.</returns>
-        public async Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default)
+        public Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default)
         {
-            try
+            return this.ExecuteOperationAsync(async () =>
             {
-                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+                var requestUri = $"{this.AdminRealmPath}/users/{userId}";
                 using var getResponse = await this.HttpClient.GetAsync(requestUri, cancellationToken);
                 var getStatus = this.ValidateResponse(getResponse, HttpMethod.Get, UserByIdEndpoint);
 
@@ -86,16 +86,7 @@ namespace Mycelium.Forge.Services.Keycloak
                 using var putResponse = await this.HttpClient.PutAsync(requestUri, content, cancellationToken);
 
                 return this.ValidateResponse(putResponse, HttpMethod.Put, UserByIdEndpoint);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                this.Logger.LogError(exception, "Failed to update Keycloak user");
-                return Error.Failure(SyncFailedErrorCode, exception.Message);
-            }
+            }, "update Keycloak user", cancellationToken);
         }
     }
 }

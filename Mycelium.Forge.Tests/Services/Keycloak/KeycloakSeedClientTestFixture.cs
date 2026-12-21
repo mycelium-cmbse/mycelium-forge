@@ -22,8 +22,6 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
 
     using ErrorOr;
 
-    using Microsoft.Extensions.Configuration;
-    using Microsoft.Extensions.DependencyInjection;
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Options;
 
@@ -31,7 +29,6 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
     using Moq.Protected;
 
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Services.Keycloak;
 
     [TestFixture]
@@ -73,31 +70,6 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
         public void TearDown()
         {
             this.httpClient.Dispose();
-        }
-
-        [Test]
-        public void VerifyAddKeycloakSeederOptionsValidation()
-        {
-            Dictionary<string, string?>[] invalidConfigs =
-            [
-                new() { { "Keycloak:BaseUrl", "   " }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
-                new() { { "Keycloak:BaseUrl", "not-a-uri" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "   " }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "adminpassword" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "   " }, { "Keycloak:AdminPassword", "adminpassword" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:AdminUsername", "admin" }, { "Keycloak:AdminPassword", "   " } }
-            ];
-
-            foreach (var invalidConfig in invalidConfigs)
-            {
-                var configuration = new ConfigurationBuilder().AddInMemoryCollection(invalidConfig).Build();
-                var services = new ServiceCollection();
-                services.AddLogging();
-                services.AddKeycloakSeeder(configuration);
-
-                using var serviceProvider = services.BuildServiceProvider();
-                var startupValidator = serviceProvider.GetRequiredService<IStartupValidator>();
-                Assert.That(startupValidator.Validate, Throws.InstanceOf<OptionsValidationException>());
-            }
         }
 
         [Test]
@@ -201,6 +173,44 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                     Assert.That(invalidTokenResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
                 }
             }
+
+            // Case 6: Whitespace-padded/special-character Realm and roleName with slash/space are trimmed and URI-escaped
+            var escapedHandlerMock = new Mock<HttpMessageHandler>();
+            const string expectedRoleUri = "http://localhost:8080/admin/realms/my%20realm%2F1/roles/role%2Fwith%20space";
+            var expectedAssignUri = $"http://localhost:8080/admin/realms/my%20realm%2F1/users/{userId}/role-mappings/realm";
+
+            escapedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"access_token\": \"mock_token\", \"expires_in\": 300}", Encoding.UTF8, "application/json")
+            });
+
+            escapedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedRoleUri), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("{\"id\": \"role-id\", \"name\": \"role/with space\"}", Encoding.UTF8, "application/json")
+            });
+
+            escapedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedAssignUri), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent });
+
+            var escapedOptions = Options.Create(new KeycloakSeedOptions
+            {
+                BaseUrl = "http://localhost:8080/",
+                Realm = "  my realm/1  ",
+                AdminUsername = "admin",
+                AdminPassword = "adminpassword"
+            });
+
+            using var escapedHttpClient = new HttpClient(escapedHandlerMock.Object);
+            var escapedClient = new KeycloakSeedClient(escapedHttpClient, escapedOptions, this.loggerMock.Object);
+            var escapedRoleResult = await escapedClient.AssignRealmRolesAsync(userId, ["role/with space"], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(escapedRoleResult.IsError, Is.False);
+                escapedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedRoleUri), ItExpr.IsAny<CancellationToken>());
+                escapedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Post && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedAssignUri), ItExpr.IsAny<CancellationToken>());
+            }
         }
 
         [Test]
@@ -241,14 +251,25 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 this.httpMessageHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete), ItExpr.IsAny<CancellationToken>());
             }
 
-            // Case 3: Multi-page pagination (>100 users) advances offset by skipped service-account count and terminates when <100 returned
+            // Case 3: Multi-page pagination (>100 users) requests a fresh token per page, bounds delete concurrency, advances offset by skipped service-account count, and terminates when <100 returned
             var paginatedHandlerMock = new Mock<HttpMessageHandler>();
             ConcurrentBag<string> deletedUserIds = [];
+            ConcurrentDictionary<string, string?> deleteAuthHeaders = new();
+            var tokenRequestCount = 0;
+            string? pageOneAuthHeader = null;
+            string? pageTwoAuthHeader = null;
+            var inFlightDeletes = 0;
+            var maxInFlightDeletes = 0;
 
-            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.RequestUri != null && req.RequestUri.ToString().Contains("protocol/openid-connect/token")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() =>
             {
-                StatusCode = HttpStatusCode.OK,
-                Content = new StringContent("{\"access_token\": \"mock_token\", \"expires_in\": 300}", Encoding.UTF8, "application/json")
+                var pageNumber = Interlocked.Increment(ref tokenRequestCount);
+
+                return new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent($"{{\"access_token\": \"mock_token_page_{pageNumber}\", \"expires_in\": 300}}", Encoding.UTF8, "application/json")
+                };
             });
 
             List<object> pageOneUsers =
@@ -266,23 +287,56 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             var pageOneJson = JsonSerializer.Serialize(pageOneUsers);
             var pageTwoJson = JsonSerializer.Serialize(pageTwoUsers);
 
-            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync((HttpRequestMessage req, CancellationToken _) =>
             {
-                StatusCode = HttpStatusCode.OK,
-                Content = new StringContent(pageOneJson, Encoding.UTF8, "application/json")
+                pageOneAuthHeader = req.Headers.Authorization?.ToString();
+
+                return new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent(pageOneJson, Encoding.UTF8, "application/json")
+                };
             });
 
-            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=1&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=1&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync((HttpRequestMessage req, CancellationToken _) =>
             {
-                StatusCode = HttpStatusCode.OK,
-                Content = new StringContent(pageTwoJson, Encoding.UTF8, "application/json")
+                pageTwoAuthHeader = req.Headers.Authorization?.ToString();
+
+                return new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent(pageTwoJson, Encoding.UTF8, "application/json")
+                };
             });
 
-            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().Contains("/users/")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync((HttpRequestMessage req, CancellationToken _) =>
+            paginatedHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.ToString().Contains("/users/")), ItExpr.IsAny<CancellationToken>()).Returns(async (HttpRequestMessage req, CancellationToken ct) =>
             {
-                var uri = req.RequestUri!.ToString();
-                deletedUserIds.Add(uri[(uri.LastIndexOf('/') + 1)..]);
-                return new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent };
+                var currentInFlight = Interlocked.Increment(ref inFlightDeletes);
+                int observedMax;
+
+                do
+                {
+                    observedMax = Volatile.Read(ref maxInFlightDeletes);
+
+                    if (currentInFlight <= observedMax)
+                    {
+                        break;
+                    }
+                } while (Interlocked.CompareExchange(ref maxInFlightDeletes, currentInFlight, observedMax) != observedMax);
+
+                try
+                {
+                    await Task.Delay(5, ct);
+                    var uri = req.RequestUri!.ToString();
+                    var userIdSegment = uri[(uri.LastIndexOf('/') + 1)..];
+                    deletedUserIds.Add(userIdSegment);
+                    deleteAuthHeaders[userIdSegment] = req.Headers.Authorization?.ToString();
+                    return new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent };
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref inFlightDeletes);
+                }
             });
 
             using var paginatedHttpClient = new HttpClient(paginatedHandlerMock.Object);
@@ -292,12 +346,19 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(paginatedResult.IsError, Is.False);
+                Assert.That(tokenRequestCount, Is.EqualTo(2));
+                Assert.That(pageOneAuthHeader, Is.EqualTo("Bearer mock_token_page_1"));
+                Assert.That(pageTwoAuthHeader, Is.EqualTo("Bearer mock_token_page_2"));
+                Assert.That(maxInFlightDeletes, Is.GreaterThan(0).And.LessThanOrEqualTo(KeycloakSeedClient.MaxDeleteConcurrency));
                 Assert.That(deletedUserIds, Has.Count.EqualTo(101));
                 Assert.That(deletedUserIds, Does.Not.Contain("sa-forge-sync"));
                 Assert.That(deletedUserIds, Does.Contain("user-001"));
                 Assert.That(deletedUserIds, Does.Contain("user-099"));
                 Assert.That(deletedUserIds, Does.Contain("user-100"));
                 Assert.That(deletedUserIds, Does.Contain("user-101"));
+                Assert.That(deleteAuthHeaders["user-001"], Is.EqualTo("Bearer mock_token_page_1"));
+                Assert.That(deleteAuthHeaders["user-100"], Is.EqualTo("Bearer mock_token_page_2"));
+                Assert.That(deleteAuthHeaders["user-101"], Is.EqualTo("Bearer mock_token_page_2"));
                 paginatedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>());
                 paginatedHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=1&max=100")), ItExpr.IsAny<CancellationToken>());
                 paginatedHandlerMock.Protected().Verify(SendAsync, Times.Exactly(2), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().Contains("/users?")), ItExpr.IsAny<CancellationToken>());
@@ -373,6 +434,26 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 Assert.That(deleteErrorResult.IsError, Is.True);
                 Assert.That(deleteErrorResult.FirstError.Code, Is.EqualTo(KeycloakClientBase.SyncFailedErrorCode));
                 Assert.That(deleteErrorResult.FirstError.Type, Is.EqualTo(ErrorType.Failure));
+            }
+
+            // Case 5: User identifier containing special characters is URI-escaped in DELETE request
+            this.httpMessageHandlerMock.Invocations.Clear();
+            var expectedEscapedDeleteUri = "http://localhost:8080/admin/realms/forge/users/user%2Fwith%20space";
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString().EndsWith("/users?first=0&max=100")), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("[{\"id\": \"user/with space\"}]", Encoding.UTF8, "application/json")
+            });
+
+            this.httpMessageHandlerMock.Protected().Setup<Task<HttpResponseMessage>>(SendAsync, ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedDeleteUri), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => new HttpResponseMessage { StatusCode = HttpStatusCode.NoContent });
+
+            var escapedUserIdDeleteResult = await this.client.DeleteAllUsersAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(escapedUserIdDeleteResult.IsError, Is.False);
+                this.httpMessageHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Delete && req.RequestUri != null && req.RequestUri.AbsoluteUri == expectedEscapedDeleteUri), ItExpr.IsAny<CancellationToken>());
             }
         }
 

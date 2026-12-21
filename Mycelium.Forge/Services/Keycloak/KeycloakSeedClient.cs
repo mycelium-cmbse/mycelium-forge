@@ -9,6 +9,7 @@
 
 namespace Mycelium.Forge.Services.Keycloak
 {
+    using System.Collections.Concurrent;
     using System.Net;
     using System.Net.Http.Headers;
     using System.Text.Json;
@@ -36,6 +37,11 @@ namespace Mycelium.Forge.Services.Keycloak
         public const int UsersPageSize = 100;
 
         /// <summary>
+        /// The maximum number of concurrent user deletion requests issued per page batch.
+        /// </summary>
+        public const int MaxDeleteConcurrency = 8;
+
+        /// <summary>
         /// The injected <see cref="KeycloakSeedOptions" /> holding the Keycloak seeding settings.
         /// </summary>
         private readonly KeycloakSeedOptions options;
@@ -46,7 +52,7 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <param name="httpClient">The injected <see cref="HttpClient" />.</param>
         /// <param name="options">The injected <see cref="KeycloakSeedOptions" />.</param>
         /// <param name="logger">The injected <see cref="ILogger{KeycloakSeedClient}" />.</param>
-        public KeycloakSeedClient(HttpClient httpClient, IOptions<KeycloakSeedOptions> options, ILogger<KeycloakSeedClient> logger) : base(httpClient, options.Value.BaseUrl, logger)
+        public KeycloakSeedClient(HttpClient httpClient, IOptions<KeycloakSeedOptions> options, ILogger<KeycloakSeedClient> logger) : base(httpClient, options.Value.BaseUrl, options.Value.Realm, logger)
         {
             this.options = options.Value;
         }
@@ -64,7 +70,7 @@ namespace Mycelium.Forge.Services.Keycloak
         {
             return this.ExecuteAdminOperationAsync<bool>(async accessToken =>
             {
-                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+                var requestUri = $"{this.AdminRealmPath}/users/{userId}";
                 using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
 
                 if (response.IsSuccessStatusCode)
@@ -89,13 +95,25 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the deletion succeeded.</returns>
         public Task<ErrorOr<Success>> DeleteAllUsersAsync(CancellationToken cancellationToken = default)
         {
-            return this.ExecuteAdminOperationAsync(async accessToken =>
+            const string operationDescription = "delete existing Keycloak users";
+            var sanitizedDescription = operationDescription.SanitizeForLog();
+
+            return this.ExecuteOperationAsync(async () =>
             {
                 var offset = 0;
                 var hasMoreUsers = true;
 
                 while (hasMoreUsers)
                 {
+                    var tokenResult = await this.GetAdminTokenAsync(cancellationToken);
+
+                    if (tokenResult.IsError)
+                    {
+                        this.Logger.LogError("Failed to {Operation}: {Errors}", sanitizedDescription, tokenResult.Errors.ToJoinedDescriptions());
+                        return tokenResult.Errors;
+                    }
+
+                    var accessToken = tokenResult.Value;
                     var usersPageResult = await this.GetUsersPageAsync(offset, accessToken, cancellationToken);
 
                     if (usersPageResult.IsError)
@@ -117,7 +135,7 @@ namespace Mycelium.Forge.Services.Keycloak
                 }
 
                 return Result.Success;
-            }, "delete existing Keycloak users", cancellationToken);
+            }, operationDescription, cancellationToken);
         }
 
         /// <summary>
@@ -141,7 +159,7 @@ namespace Mycelium.Forge.Services.Keycloak
                 };
 
                 using var content = JsonContent.Create(payload);
-                var requestUri = $"admin/realms/{this.options.Realm}/partialImport";
+                var requestUri = $"{this.AdminRealmPath}/partialImport";
                 using var response = await this.SendAuthenticatedAsync(HttpMethod.Post, requestUri, accessToken, content, cancellationToken);
 
                 return this.ValidateResponse(response, HttpMethod.Post, "partialImport");
@@ -176,7 +194,7 @@ namespace Mycelium.Forge.Services.Keycloak
 
                 var roles = roleResults.Select(result => result.Value).ToArray();
                 using var content = JsonContent.Create(roles);
-                var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}/role-mappings/realm";
+                var requestUri = $"{this.AdminRealmPath}/users/{userId}/role-mappings/realm";
                 using var response = await this.SendAuthenticatedAsync(HttpMethod.Post, requestUri, accessToken, content, cancellationToken);
 
                 return this.ValidateResponse(response, HttpMethod.Post, "users/{id}/role-mappings/realm");
@@ -260,11 +278,11 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <param name="operationDescription">A short description of the operation for error logging.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{TValue}" /> containing the operation result or an error.</returns>
-        private async Task<ErrorOr<TResult>> ExecuteAdminOperationAsync<TResult>(Func<string, Task<ErrorOr<TResult>>> operation, string operationDescription, CancellationToken cancellationToken)
+        private Task<ErrorOr<TResult>> ExecuteAdminOperationAsync<TResult>(Func<string, Task<ErrorOr<TResult>>> operation, string operationDescription, CancellationToken cancellationToken)
         {
             var sanitizedDescription = operationDescription.SanitizeForLog();
 
-            try
+            return this.ExecuteOperationAsync(async () =>
             {
                 var tokenResult = await this.GetAdminTokenAsync(cancellationToken);
 
@@ -275,16 +293,7 @@ namespace Mycelium.Forge.Services.Keycloak
                 }
 
                 return await operation.Invoke(tokenResult.Value);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                this.Logger.LogError(exception, "Failed to {Operation}", sanitizedDescription);
-                return Error.Failure(SyncFailedErrorCode, exception.Message);
-            }
+            }, operationDescription, cancellationToken);
         }
 
         /// <summary>
@@ -296,7 +305,7 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <returns>An <see cref="ErrorOr{TValue}" /> containing the retrieved user representations or an error.</returns>
         private async Task<ErrorOr<List<JsonElement>>> GetUsersPageAsync(int offset, string accessToken, CancellationToken cancellationToken)
         {
-            var requestUri = $"admin/realms/{this.options.Realm}/users?first={offset}&max={UsersPageSize}";
+            var requestUri = $"{this.AdminRealmPath}/users?first={offset}&max={UsersPageSize}";
             using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
             var statusResult = this.ValidateResponse(response, HttpMethod.Get, "users");
 
@@ -310,7 +319,7 @@ namespace Mycelium.Forge.Services.Keycloak
         }
 
         /// <summary>
-        /// Deletes the specified batch of users concurrently using the supplied administrator access token.
+        /// Deletes the specified batch of users with bounded concurrency using the supplied administrator access token.
         /// </summary>
         /// <param name="userIds">The identifiers of the users to delete.</param>
         /// <param name="accessToken">The Keycloak administrator access token.</param>
@@ -323,12 +332,27 @@ namespace Mycelium.Forge.Services.Keycloak
                 return Result.Success;
             }
 
-            var deleteResults = await Task.WhenAll(userIds.Select(userId => this.DeleteUserAsync(userId, accessToken, cancellationToken)));
-            var failed = Array.Find(deleteResults, result => result.IsError);
+            var failures = new ConcurrentQueue<List<Error>>();
 
-            if (failed.IsError)
+            var parallelOptions = new ParallelOptions
             {
-                return failed.Errors;
+                MaxDegreeOfParallelism = MaxDeleteConcurrency,
+                CancellationToken = cancellationToken
+            };
+
+            await Parallel.ForEachAsync(userIds, parallelOptions, async (userId, token) =>
+            {
+                var deleteResult = await this.DeleteUserAsync(userId, accessToken, token);
+
+                if (deleteResult.IsError)
+                {
+                    failures.Enqueue(deleteResult.Errors);
+                }
+            });
+
+            if (failures.TryDequeue(out var firstErrors))
+            {
+                return firstErrors;
             }
 
             return Result.Success;
@@ -343,7 +367,7 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the deletion succeeded.</returns>
         private async Task<ErrorOr<Success>> DeleteUserAsync(string userId, string accessToken, CancellationToken cancellationToken)
         {
-            var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
+            var requestUri = $"{this.AdminRealmPath}/users/{Uri.EscapeDataString(userId)}";
             using var response = await this.SendAuthenticatedAsync(HttpMethod.Delete, requestUri, accessToken, null, cancellationToken);
 
             return this.ValidateResponse(response, HttpMethod.Delete, UserByIdEndpoint);
@@ -358,7 +382,7 @@ namespace Mycelium.Forge.Services.Keycloak
         /// <returns>An <see cref="ErrorOr{JsonElement}" /> containing the role representation or an error.</returns>
         private async Task<ErrorOr<JsonElement>> GetRealmRoleAsync(string roleName, string accessToken, CancellationToken cancellationToken)
         {
-            var requestUri = $"admin/realms/{this.options.Realm}/roles/{roleName}";
+            var requestUri = $"{this.AdminRealmPath}/roles/{Uri.EscapeDataString(roleName)}";
             using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
             var statusResult = this.ValidateResponse(response, HttpMethod.Get, "roles/{roleName}");
 
