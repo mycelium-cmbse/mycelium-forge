@@ -36,6 +36,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
         private UserContext ownerUserContext;
         private UserContext otherUserContext;
         private UserContext orgAdminUserContext;
+        private UserContext adminUserContext;
         private UserContext anonymousUserContext;
 
         /// <summary>
@@ -71,6 +72,13 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 AccountId = this.userId,
                 Username = "orgAdminUser",
                 CurrentRoles = [RoleKind.Account]
+            };
+
+            this.adminUserContext = new UserContext
+            {
+                AccountId = this.userId,
+                Username = "adminUser",
+                CurrentRoles = [RoleKind.Account, RoleKind.InstallationAdministrator]
             };
 
             this.anonymousUserContext = new UserContext
@@ -153,6 +161,39 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
             {
                 Assert.That(ownerResult.IsError, Is.False);
                 Assert.That(otherResult.IsError, Is.True);
+            }
+        }
+
+        [Test]
+        public async Task VerifyIsAllowedToRead()
+        {
+            var personalLink = new ProfileLink
+            {
+                Id = Guid.NewGuid(),
+                Owner = this.userId,
+                Uri = "https://github.com/alice"
+            };
+
+            var orgLink = new ProfileLink
+            {
+                Id = Guid.NewGuid(),
+                Owner = this.organizationId,
+                Uri = "https://github.com/my-org"
+            };
+
+            var anonymousResult = await this.permissionService.IsAllowedToRead(this.anonymousUserContext, personalLink, this.transaction);
+            var ownerResult = await this.permissionService.IsAllowedToRead(this.ownerUserContext, personalLink, this.transaction);
+            var otherResult = await this.permissionService.IsAllowedToRead(this.otherUserContext, personalLink, this.transaction);
+            var adminResult = await this.permissionService.IsAllowedToRead(this.adminUserContext, personalLink, this.transaction);
+            var orgMemberResult = await this.permissionService.IsAllowedToRead(this.otherUserContext, orgLink, this.transaction);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(anonymousResult.IsError, Is.False);
+                Assert.That(ownerResult.IsError, Is.False);
+                Assert.That(otherResult.IsError, Is.False);
+                Assert.That(adminResult.IsError, Is.False);
+                Assert.That(orgMemberResult.IsError, Is.False);
             }
         }
 

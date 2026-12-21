@@ -48,6 +48,7 @@ namespace Mycelium.Forge.Tests.Data
         private Mock<ILicenseService> licenseServiceMock;
         private Mock<IAccountService> accountServiceMock;
         private Mock<IOrganizationService> organizationServiceMock;
+        private Mock<IAddressService> addressServiceMock;
         private Mock<IOrganizationInvitationService> organizationInvitationServiceMock;
         private Mock<IPackageService> packageServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
@@ -80,6 +81,7 @@ namespace Mycelium.Forge.Tests.Data
             this.licenseServiceMock = new Mock<ILicenseService>(MockBehavior.Strict);
             this.accountServiceMock = new Mock<IAccountService>(MockBehavior.Strict);
             this.organizationServiceMock = new Mock<IOrganizationService>(MockBehavior.Strict);
+            this.addressServiceMock = new Mock<IAddressService>(MockBehavior.Strict);
             this.organizationInvitationServiceMock = new Mock<IOrganizationInvitationService>(MockBehavior.Strict);
             this.packageServiceMock = new Mock<IPackageService>(MockBehavior.Strict);
             this.packageVersionServiceMock = new Mock<IPackageVersionService>(MockBehavior.Strict);
@@ -120,6 +122,7 @@ namespace Mycelium.Forge.Tests.Data
                 Accounts = [new Account { Id = accountId, Owner = forgeId, Name = "Test User", ShortName = "test-user", Email = "test@forge.local", Origin = "local", Status = ScopeStatusKind.ACTIVE }],
                 AccountRoles = new Dictionary<Guid, IReadOnlyList<RoleKind>> { { accountId, [RoleKind.InstallationAdministrator, RoleKind.Account] } },
                 Organizations = [new Organization { Id = organizationId, Owner = forgeId, Name = "Test Org", ShortName = "test-org", Administrator = [accountId], Member = [accountId], Status = ScopeStatusKind.ACTIVE }],
+                Addresses = [new Address { Id = Guid.NewGuid(), Owner = organizationId, AddressLine1 = "123 Space Blvd", Locality = "Noordwijk", PostalCode = "2201" }],
                 OrganizationInvitations = [new OrganizationInvitation { Id = Guid.NewGuid(), Owner = accountId, Organization = organizationId, Target = accountId, Status = InvitationStatusKind.PENDING }],
                 Packages = [new Package { Id = packageId, Owner = organizationId, Name = "Test-Package", ShortName = "test-package", PackageType = packageTypeId, PackageOwner = [accountId], Listed = true, Visibility = VisibilityKind.PUBLIC }],
                 PackageVersions = [new PackageVersion { Id = Guid.NewGuid(), Owner = packageId, Version = "1.0.0", Listed = true }],
@@ -167,6 +170,7 @@ namespace Mycelium.Forge.Tests.Data
 
             this.accountServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAccount>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.organizationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
+            this.addressServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAddress>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.organizationInvitationServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.packageServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
             this.packageVersionServiceMock.Setup(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Created);
@@ -175,7 +179,7 @@ namespace Mycelium.Forge.Tests.Data
 
             this.artifactStoreMock.Setup(x => x.StoreArtifactAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(("65846a5822634106bc07d4fc81798f0d2895e5277a7ec706921253741d02cb2f", true));
 
-            this.databaseSeeder = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object, this.artifactStoreMock.Object);
+            this.databaseSeeder = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.addressServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object, this.artifactStoreMock.Object);
         }
 
         [TearDown]
@@ -222,7 +226,7 @@ namespace Mycelium.Forge.Tests.Data
         [Test]
         public void VerifyConstructor()
         {
-            Assert.That(() => new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object), Throws.Nothing);
+            Assert.That(() => new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.addressServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object), Throws.Nothing);
         }
 
         [Test]
@@ -286,6 +290,7 @@ namespace Mycelium.Forge.Tests.Data
                 this.accountServiceMock.Verify(x => x.ReadByShortNameAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<CancellationToken>(), It.IsAny<string[]>()), Times.Never);
                 this.forgeServiceMock.Verify(x => x.UpdateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IForge>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.organizationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganization>>(), It.IsAny<CancellationToken>()), Times.Never);
+                this.addressServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IAddress>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IOrganizationInvitation>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.packageServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackage>>(), It.IsAny<CancellationToken>()), Times.Never);
                 this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.IsAny<IUserContext>(), It.IsAny<NpgsqlTransaction>(), It.IsAny<IEnumerable<IPackageVersion>>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -476,6 +481,7 @@ namespace Mycelium.Forge.Tests.Data
                 this.licenseServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Licenses, It.IsAny<CancellationToken>()), Times.Once);
                 this.accountServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Accounts, It.IsAny<CancellationToken>()), Times.Once);
                 this.organizationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Organizations, It.IsAny<CancellationToken>()), Times.Once);
+                this.addressServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Addresses, It.IsAny<CancellationToken>()), Times.Once);
                 this.organizationInvitationServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.OrganizationInvitations, It.IsAny<CancellationToken>()), Times.Once);
                 this.packageServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.Packages, It.IsAny<CancellationToken>()), Times.Once);
                 this.packageVersionServiceMock.Verify(x => x.CreateAsync(It.Is<IUserContext>(context => IsMatchingUserContext(context, expectedAdministrator.Id, expectedAdministrator.ShortName, expectedDevRoles)), It.IsAny<NpgsqlTransaction>(), this.testSeedData.PackageVersions, It.IsAny<CancellationToken>()), Times.Once);
@@ -547,7 +553,7 @@ namespace Mycelium.Forge.Tests.Data
             this.ClearInvocations();
             this.SetupExecuteInTransaction();
             this.lastTransactionResult = null;
-            var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object);
+            var seederWithoutArtifactStore = new DatabaseSeeder(this.forgeServiceMock.Object, this.countryServiceMock.Object, this.packageTypeServiceMock.Object, this.licenseServiceMock.Object, this.accountServiceMock.Object, this.organizationServiceMock.Object, this.addressServiceMock.Object, this.organizationInvitationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageInvitationServiceMock.Object, this.apiKeyServiceMock.Object, this.databaseConfig, this.loggerMock.Object, this.databaseMigratorMock.Object, this.databaseSourceMock.Object, this.bootstrapAdminOptions, this.seedDataProviderMock.Object);
 
             using (Assert.EnterMultipleScope())
             {
@@ -610,6 +616,7 @@ namespace Mycelium.Forge.Tests.Data
             this.licenseServiceMock.Invocations.Clear();
             this.accountServiceMock.Invocations.Clear();
             this.organizationServiceMock.Invocations.Clear();
+            this.addressServiceMock.Invocations.Clear();
             this.organizationInvitationServiceMock.Invocations.Clear();
             this.packageServiceMock.Invocations.Clear();
             this.packageVersionServiceMock.Invocations.Clear();

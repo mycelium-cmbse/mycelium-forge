@@ -11,7 +11,6 @@ namespace Mycelium.Forge.Generator.Models
 {
     using Mycelium.Forge.Generator.Constants;
     using Mycelium.Forge.Generator.DataLoaders.PermissionModels;
-    using Mycelium.Forge.Generator.Extensions;
 
     /// <summary>
     /// Configuration class holding resolved values for scope item permission behavior.
@@ -42,15 +41,12 @@ namespace Mycelium.Forge.Generator.Models
 
             var personalManage = GetValue(config, ConfigurationKeys.PersonalManagePermission, string.Empty, true);
             var platformManage = GetValue(config, ConfigurationKeys.PlatformManagePermission, string.Empty, true);
-            var readBypassRaw = config.TryGetValue(ConfigurationKeys.ReadBypassPermissions, out var rbp) && !string.IsNullOrWhiteSpace(rbp) ? rbp : string.Empty;
 
             this.ScopeEntity = scopeEntity;
             this.ScopeServiceField = FormatServiceField(scopeEntity);
             this.OwnerProperty = ownerProp;
-            this.OwnerColumn = ownerProp.ToSnakeCase();
             this.PersonalManagePermission = personalManage;
             this.PlatformManagePermission = platformManage;
-            this.ReadBypassPermissions = SplitValues(readBypassRaw);
         }
 
         /// <summary>
@@ -69,11 +65,6 @@ namespace Mycelium.Forge.Generator.Models
         public string OwnerProperty { get; }
 
         /// <summary>
-        /// Gets the snake_case database column name for the owner property.
-        /// </summary>
-        public string OwnerColumn { get; }
-
-        /// <summary>
         /// Gets the permission required to manage personal scope items.
         /// </summary>
         public string PersonalManagePermission { get; }
@@ -82,10 +73,5 @@ namespace Mycelium.Forge.Generator.Models
         /// Gets the permission required to manage items as a platform administrator.
         /// </summary>
         public string PlatformManagePermission { get; }
-
-        /// <summary>
-        /// Gets the permissions that bypass membership checks for read access.
-        /// </summary>
-        public string[] ReadBypassPermissions { get; }
     }
 }

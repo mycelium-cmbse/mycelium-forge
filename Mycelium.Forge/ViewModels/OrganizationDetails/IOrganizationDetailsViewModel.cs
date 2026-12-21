@@ -23,6 +23,11 @@ namespace Mycelium.Forge.ViewModels.OrganizationDetails
         IOrganization Organization { get; set; }
 
         /// <summary>
+        /// Gets or sets the formatted primary address (locality and country) of the organization.
+        /// </summary>
+        string FormattedAddress { get; set; }
+
+        /// <summary>
         /// Gets or sets the collection of package rows published by the organization.
         /// </summary>
         IReadOnlyList<PackageRowViewModel> Packages { get; set; }

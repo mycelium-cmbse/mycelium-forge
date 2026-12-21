@@ -267,6 +267,7 @@ namespace Mycelium.Forge.Data
                 Accounts = accounts,
                 AccountRoles = accountRoles,
                 Organizations = [.. things.OfType<Organization>()],
+                Addresses = [.. things.OfType<Address>()],
                 OrganizationInvitations = [.. things.OfType<OrganizationInvitation>()],
                 Packages = [.. things.OfType<Package>()],
                 PackageVersions = [.. things.OfType<PackageVersion>()],

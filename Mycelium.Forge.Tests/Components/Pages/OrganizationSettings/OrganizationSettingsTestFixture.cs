@@ -156,6 +156,8 @@ namespace Mycelium.Forge.Tests.Components.Pages.OrganizationSettings
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(orgSettingsPage.Markup, Does.Contain("@starion"));
+                Assert.That(orgSettingsPage.Markup, Does.Contain("Starion Group"));
+                Assert.That(orgSettingsPage.Markup, Does.Not.Contain("Systems engineering"));
                 Assert.That(orgSettingsPage.Markup, Does.Contain("Settings"));
                 Assert.That(orgSettingsPage.FindAll($"a[href='{PageRoutes.GetAccountRoute(this.testMember.ShortName)}']"), Has.Count.GreaterThan(0));
             }

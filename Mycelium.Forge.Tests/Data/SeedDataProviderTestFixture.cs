@@ -71,6 +71,7 @@ namespace Mycelium.Forge.Tests.Data
             {
                 Assert.That(firstReferenceData.Forge, Is.Null);
                 Assert.That(firstReferenceData.Accounts, Is.Empty);
+                Assert.That(firstReferenceData.Addresses, Is.Empty);
                 Assert.That(firstReferenceData.Countries, Has.Count.EqualTo(1));
                 Assert.That(firstReferenceData.Countries[0].Alpha2Code, Is.EqualTo("NL"));
                 Assert.That(firstReferenceData.Countries[0].Owner, Is.EqualTo(referenceForgeId));
@@ -121,6 +122,7 @@ namespace Mycelium.Forge.Tests.Data
             var countryId = Guid.Parse("44444444-4444-4444-4444-444444444444");
             var packageTypeId = Guid.Parse("55555555-5555-5555-5555-555555555555");
             var licenseId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+            var addressId = Guid.Parse("77777777-7777-7777-7777-777777777777");
 
             List<IThing> referenceThings =
             [
@@ -132,8 +134,9 @@ namespace Mycelium.Forge.Tests.Data
             List<IThing> devThings =
             [
                 new Forge { Id = devForgeId, Name = "Custom Forge", ShortName = "custom-forge", Administrator = [adminAccountId], Account = [adminAccountId, memberAccountId] },
-                new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE },
-                new Account { Id = memberAccountId, Owner = devForgeId, Name = "Bob Member", ShortName = "bob-member", Email = "bob@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE }
+                new Account { Id = adminAccountId, Owner = devForgeId, Name = "Alice Admin", ShortName = "alice-admin", Email = "alice@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE, Address = [addressId], PrimaryAddress = addressId },
+                new Account { Id = memberAccountId, Owner = devForgeId, Name = "Bob Member", ShortName = "bob-member", Email = "bob@example.com", Origin = "local", Status = ScopeStatusKind.ACTIVE },
+                new Address { Id = addressId, Owner = adminAccountId, Locality = "Toulouse", Country = countryId }
             ];
 
             var validDirectory = Path.Combine(this.tempDirectory, "valid");
@@ -159,6 +162,11 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(firstDevSeedData.Accounts, Has.Count.EqualTo(2));
                 Assert.That(firstDevSeedData.Accounts[0].ShortName, Is.EqualTo("alice-admin"));
                 Assert.That(firstDevSeedData.Accounts[1].ShortName, Is.EqualTo("bob-member"));
+                Assert.That(firstDevSeedData.Addresses, Has.Count.EqualTo(1));
+                Assert.That(firstDevSeedData.Addresses[0].Id, Is.EqualTo(addressId));
+                Assert.That(firstDevSeedData.Addresses[0].Owner, Is.EqualTo(adminAccountId));
+                Assert.That(firstDevSeedData.Addresses[0].Locality, Is.EqualTo("Toulouse"));
+                Assert.That(firstDevSeedData.Addresses[0].Country, Is.EqualTo(countryId));
                 Assert.That(firstDevSeedData.Countries, Has.Count.EqualTo(1));
                 Assert.That(firstDevSeedData.Countries[0].Owner, Is.EqualTo(devForgeId));
                 Assert.That(firstDevSeedData.PackageTypes, Has.Count.EqualTo(1));
@@ -319,8 +327,11 @@ namespace Mycelium.Forge.Tests.Data
                 Assert.That(devSeedData.PackageTypes, Is.Not.Empty);
                 Assert.That(devSeedData.Licenses, Is.Not.Empty);
                 Assert.That(devSeedData.Accounts, Is.Not.Empty);
+                Assert.That(devSeedData.Accounts, Has.All.Property(nameof(IScope.Origin)).EqualTo("local"));
                 Assert.That(devSeedData.AccountRoles, Is.Not.Empty);
                 Assert.That(devSeedData.Organizations, Is.Not.Empty);
+                Assert.That(devSeedData.Organizations, Has.All.Property(nameof(IScope.Origin)).EqualTo("local"));
+                Assert.That(devSeedData.Addresses, Is.Not.Empty);
                 Assert.That(devSeedData.Packages, Is.Not.Empty);
                 Assert.That(devSeedData.PackageVersions, Is.Not.Empty);
                 Assert.That(File.Exists(artifactFilePath), Is.True);

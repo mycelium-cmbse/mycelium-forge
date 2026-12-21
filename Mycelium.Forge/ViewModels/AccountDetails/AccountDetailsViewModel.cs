@@ -36,9 +36,11 @@ namespace Mycelium.Forge.ViewModels.AccountDetails
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="addressService">The (injected) <see cref="IAddressService" />.</param>
+        /// <param name="countryService">The (injected) <see cref="ICountryService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{AccountDetailsViewModel}" />.</param>
-        public AccountDetailsViewModel(IAccountService accountService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService, ILogger<AccountDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, userService)
+        public AccountDetailsViewModel(IAccountService accountService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IAddressService addressService, ICountryService countryService, IUserService userService, ILogger<AccountDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, addressService, countryService, userService)
         {
             this.accountService = accountService;
             this.logger = logger;
@@ -63,6 +65,7 @@ namespace Mycelium.Forge.ViewModels.AccountDetails
         public async Task InitializeViewModel(string shortName, CancellationToken cancellationToken = default)
         {
             this.Account = null;
+            this.FormattedAddress = string.Empty;
             this.IsCurrentUser = false;
             this.Packages = [];
 
@@ -83,6 +86,7 @@ namespace Mycelium.Forge.ViewModels.AccountDetails
                 this.IsCurrentUser = userContext.AccountId.HasValue && userContext.AccountId.Value == this.Account.Id;
 
                 await this.LoadOwnedPackagesAsync(userContext, this.Account, cancellationToken);
+                await this.LoadPrimaryAddressAsync(userContext, this.Account, cancellationToken);
             }
             catch (Exception ex)
             {

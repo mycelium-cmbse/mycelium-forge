@@ -32,10 +32,16 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
         private Mock<IPackageService> packageServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<IAddressService> addressServiceMock;
+        private Mock<ICountryService> countryServiceMock;
         private Mock<IUserService> userServiceMock;
         private Mock<ILogger<AccountDetailsViewModel>> loggerMock;
         private AccountDetailsViewModel viewModel;
         private Account account;
+        private Address primaryAddress;
+        private Address fallbackAddress;
+        private Country france;
+        private Country netherlands;
         private Package package;
         private PackageVersion packageVersion;
         private PackageType packageType;
@@ -49,6 +55,8 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             this.packageServiceMock = new Mock<IPackageService>();
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.addressServiceMock = new Mock<IAddressService>();
+            this.countryServiceMock = new Mock<ICountryService>();
             this.userServiceMock = new Mock<IUserService>();
             this.loggerMock = new Mock<ILogger<AccountDetailsViewModel>>();
 
@@ -57,13 +65,49 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             var packageId = Guid.NewGuid();
             var versionId = Guid.NewGuid();
             var packageTypeId = Guid.NewGuid();
+            var primaryAddressId = Guid.NewGuid();
+            var fallbackAddressId = Guid.NewGuid();
+            var franceId = Guid.NewGuid();
+            var netherlandsId = Guid.NewGuid();
+
+            this.france = new Country
+            {
+                Id = franceId,
+                Name = "France",
+                Alpha2Code = "FR"
+            };
+
+            this.netherlands = new Country
+            {
+                Id = netherlandsId,
+                Name = "Netherlands",
+                Alpha2Code = "NL"
+            };
+
+            this.primaryAddress = new Address
+            {
+                Id = primaryAddressId,
+                Owner = accountId,
+                Locality = "Toulouse",
+                Country = franceId
+            };
+
+            this.fallbackAddress = new Address
+            {
+                Id = fallbackAddressId,
+                Owner = accountId,
+                Locality = "Noordwijk",
+                Country = netherlandsId
+            };
 
             this.account = new Account
             {
                 Id = accountId,
                 Name = "R. Andre",
                 ShortName = "r-andre",
-                Origin = "Toulouse, France",
+                Origin = "local",
+                PrimaryAddress = primaryAddressId,
+                Address = [fallbackAddressId, primaryAddressId],
                 OwnedPackage = [packageId]
             };
 
@@ -109,8 +153,12 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(this.package));
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.packageVersion));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.primaryAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(this.primaryAddress));
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.fallbackAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(this.fallbackAddress));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.france.Id))).ReturnsAsync(ImmutableList.Create<ICountry>(this.france));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.netherlands.Id))).ReturnsAsync(ImmutableList.Create<ICountry>(this.netherlands));
 
-            this.viewModel = new AccountDetailsViewModel(this.accountServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
+            this.viewModel = new AccountDetailsViewModel(this.accountServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.addressServiceMock.Object, this.countryServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
         }
 
         [Test]
@@ -151,7 +199,60 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
                 Assert.That(this.viewModel.Account.ShortName, Is.EqualTo("r-andre"));
                 Assert.That(this.viewModel.IsCurrentUser, Is.True);
                 Assert.That(this.viewModel.Packages, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.FormattedAddress, Is.EqualTo("Toulouse, France"));
             }
+
+            // Scenario 4b: PrimaryAddress null falls back to first address in Address list
+            this.account.PrimaryAddress = null;
+            this.account.Address = [this.fallbackAddress.Id];
+            await this.viewModel.InitializeViewModel("r-andre");
+            Assert.That(this.viewModel.FormattedAddress, Is.EqualTo("Noordwijk, Netherlands"));
+
+            // Scenario 4c: No addresses leaves FormattedAddress empty
+            this.account.PrimaryAddress = null;
+            this.account.Address = [];
+            await this.viewModel.InitializeViewModel("r-andre");
+            Assert.That(this.viewModel.FormattedAddress, Is.Empty);
+
+            // Scenario 4d: Address read returns empty leaves FormattedAddress empty
+            var missingAddressId = Guid.NewGuid();
+            this.account.PrimaryAddress = missingAddressId;
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == missingAddressId))).ReturnsAsync(ImmutableList<IAddress>.Empty);
+            await this.viewModel.InitializeViewModel("r-andre");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.FormattedAddress, Is.Empty);
+                this.addressServiceMock.Verify(x => x.ReadAsync(this.currentUserContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == missingAddressId)), Times.Once);
+            }
+
+            // Scenario 4e: Locality-only and country-only formatting
+            var localityOnlyAddress = new Address { Id = Guid.NewGuid(), Owner = this.account.Id, Locality = "Toulouse", Country = Guid.NewGuid() };
+            var countryOnlyAddress = new Address { Id = Guid.NewGuid(), Owner = this.account.Id, Locality = string.Empty, Country = this.france.Id };
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == localityOnlyAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(localityOnlyAddress));
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == countryOnlyAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(countryOnlyAddress));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == localityOnlyAddress.Country))).ReturnsAsync(ImmutableList<ICountry>.Empty);
+
+            this.account.PrimaryAddress = localityOnlyAddress.Id;
+            await this.viewModel.InitializeViewModel("r-andre");
+            var localityOnlyResult = this.viewModel.FormattedAddress;
+
+            this.account.PrimaryAddress = countryOnlyAddress.Id;
+            await this.viewModel.InitializeViewModel("r-andre");
+            var countryOnlyResult = this.viewModel.FormattedAddress;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(localityOnlyResult, Is.EqualTo("Toulouse"));
+                Assert.That(countryOnlyResult, Is.EqualTo("France"));
+                this.addressServiceMock.Verify(x => x.ReadAsync(this.currentUserContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == localityOnlyAddress.Id)), Times.Once);
+                this.addressServiceMock.Verify(x => x.ReadAsync(this.currentUserContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == countryOnlyAddress.Id)), Times.Once);
+                this.countryServiceMock.Verify(x => x.ReadAsync(this.currentUserContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == localityOnlyAddress.Country)), Times.Once);
+            }
+
+            // Scenario 4f: Restore PrimaryAddress for remaining scenarios
+            this.account.PrimaryAddress = this.primaryAddress.Id;
+            this.account.Address = [this.fallbackAddress.Id, this.primaryAddress.Id];
 
             // Scenario 5: Viewing another user's profile
             this.userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(this.otherUserContext);
@@ -168,6 +269,7 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountDetails
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(this.viewModel.Account, Is.Null);
+                Assert.That(this.viewModel.FormattedAddress, Is.Empty);
                 Assert.That(this.viewModel.IsCurrentUser, Is.False);
                 Assert.That(this.viewModel.Packages, Has.Count.EqualTo(0));
             }

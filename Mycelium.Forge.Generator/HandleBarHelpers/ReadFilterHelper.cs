@@ -98,7 +98,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             entityBehaviors.TryGetValue(className, out var behavior);
             entityPermissions.TryGetValue(className, out var permission);
 
-            if (behavior != null && BehaviorTypeHelpers.TryGetValue(behavior.BehaviorType, out var helper))
+            if (behavior != null && BehaviorTypeHelpers.TryGetValue(behavior.BehaviorType, out var helper) && helper.HandlesOperation(Operations.Read))
             {
                 return helper.BuildReadFilterPredicate(@class, permission, behavior, name => BuildVisibilityPredicate(name));
             }

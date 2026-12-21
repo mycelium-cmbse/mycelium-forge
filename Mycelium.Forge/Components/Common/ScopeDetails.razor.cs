@@ -34,15 +34,26 @@ namespace Mycelium.Forge.Components.Common
         public IReadOnlyList<PackageRowViewModel> Packages { get; set; } = [];
 
         /// <summary>
+        /// Gets or sets the formatted primary address (locality and country) to display for the scope.
+        /// </summary>
+        [Parameter]
+        public string Address { get; set; } = string.Empty;
+
+        /// <summary>
         /// Gets or sets a value indicating whether the settings navigation button should be rendered.
         /// </summary>
         [Parameter]
         public bool ShowSettingsButton { get; set; }
 
         /// <summary>
-        /// Gets a value indicating whether a subtitle line is available for the scope header.
+        /// Gets a value indicating whether an address line is available for the scope header.
         /// </summary>
-        private bool HasSubtitle => !string.IsNullOrWhiteSpace(this.GetSubtitle());
+        private bool HasAddress => !string.IsNullOrWhiteSpace(this.Address);
+
+        /// <summary>
+        /// Gets a value indicating whether a website link is available for the scope header.
+        /// </summary>
+        private bool HasWebsite => !string.IsNullOrWhiteSpace(this.Scope.Website);
 
         /// <summary>
         /// Resolves the settings page URL for the current scope.
@@ -53,20 +64,6 @@ namespace Mycelium.Forge.Components.Common
             return this.Scope is IAccount
                 ? PageRoutes.AccountSettings
                 : PageRoutes.GetOrganizationSettingsRoute(this.Scope.ShortName);
-        }
-
-        /// <summary>
-        /// Resolves the subtitle text to display under the scope title from the scope's origin or website.
-        /// </summary>
-        /// <returns>The subtitle string, or an empty string if none is available.</returns>
-        private string GetSubtitle()
-        {
-            if (!string.IsNullOrWhiteSpace(this.Scope.Origin) && !string.Equals(this.Scope.Origin, "local", StringComparison.OrdinalIgnoreCase))
-            {
-                return this.Scope.Origin;
-            }
-
-            return this.Scope.Website ?? string.Empty;
         }
 
         /// <summary>

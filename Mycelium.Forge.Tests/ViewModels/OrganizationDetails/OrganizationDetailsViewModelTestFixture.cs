@@ -38,10 +38,16 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
         private Mock<IPackageService> packageServiceMock;
         private Mock<IPackageVersionService> packageVersionServiceMock;
         private Mock<IPackageTypeService> packageTypeServiceMock;
+        private Mock<IAddressService> addressServiceMock;
+        private Mock<ICountryService> countryServiceMock;
         private Mock<IUserService> userServiceMock;
         private Mock<ILogger<OrganizationDetailsViewModel>> loggerMock;
         private OrganizationDetailsViewModel viewModel;
         private Organization organization;
+        private Address primaryAddress;
+        private Address fallbackAddress;
+        private Country netherlands;
+        private Country france;
         private Package package;
         private PackageVersion packageVersion;
         private PackageType packageType;
@@ -57,6 +63,8 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             this.packageServiceMock = new Mock<IPackageService>();
             this.packageVersionServiceMock = new Mock<IPackageVersionService>();
             this.packageTypeServiceMock = new Mock<IPackageTypeService>();
+            this.addressServiceMock = new Mock<IAddressService>();
+            this.countryServiceMock = new Mock<ICountryService>();
             this.userServiceMock = new Mock<IUserService>();
             this.loggerMock = new Mock<ILogger<OrganizationDetailsViewModel>>();
 
@@ -66,13 +74,49 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             var packageId = Guid.NewGuid();
             var versionId = Guid.NewGuid();
             var packageTypeId = Guid.NewGuid();
+            var primaryAddressId = Guid.NewGuid();
+            var fallbackAddressId = Guid.NewGuid();
+            var netherlandsId = Guid.NewGuid();
+            var franceId = Guid.NewGuid();
+
+            this.netherlands = new Country
+            {
+                Id = netherlandsId,
+                Name = "Netherlands",
+                Alpha2Code = "NL"
+            };
+
+            this.france = new Country
+            {
+                Id = franceId,
+                Name = "France",
+                Alpha2Code = "FR"
+            };
+
+            this.primaryAddress = new Address
+            {
+                Id = primaryAddressId,
+                Owner = orgId,
+                Locality = "Noordwijk",
+                Country = netherlandsId
+            };
+
+            this.fallbackAddress = new Address
+            {
+                Id = fallbackAddressId,
+                Owner = orgId,
+                Locality = "Paris",
+                Country = franceId
+            };
 
             this.organization = new Organization
             {
                 Id = orgId,
                 Name = "Starion Group",
                 ShortName = "starion",
-                Origin = "https://example.com",
+                Origin = "local",
+                PrimaryAddress = primaryAddressId,
+                Address = [fallbackAddressId, primaryAddressId],
                 Administrator = [adminAccountId],
                 OwnedPackage = [packageId]
             };
@@ -125,13 +169,17 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             this.packageServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackage>(this.package));
             this.packageVersionServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.packageVersion));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageType>(this.packageType));
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.primaryAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(this.primaryAddress));
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.fallbackAddress.Id))).ReturnsAsync(ImmutableList.Create<IAddress>(this.fallbackAddress));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.netherlands.Id))).ReturnsAsync(ImmutableList.Create<ICountry>(this.netherlands));
+            this.countryServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.france.Id))).ReturnsAsync(ImmutableList.Create<ICountry>(this.france));
 
             this.organizationPermissionServiceMock = new Mock<IOrganizationPermissionService>();
 
             this.organizationPermissionServiceMock.Setup(x => x.IsAllowedToUpdate(It.IsAny<IUserContext>(), It.IsAny<IOrganization>(), It.IsAny<IOrganization>(), It.IsAny<NpgsqlTransaction>()))
                 .ReturnsAsync(Result.Success);
 
-            this.viewModel = new OrganizationDetailsViewModel(this.databaseSourceMock.Object, this.organizationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.userServiceMock.Object, this.organizationPermissionServiceMock.Object, this.loggerMock.Object);
+            this.viewModel = new OrganizationDetailsViewModel(this.databaseSourceMock.Object, this.organizationServiceMock.Object, this.packageServiceMock.Object, this.packageVersionServiceMock.Object, this.packageTypeServiceMock.Object, this.addressServiceMock.Object, this.countryServiceMock.Object, this.userServiceMock.Object, this.organizationPermissionServiceMock.Object, this.loggerMock.Object);
         }
 
         [Test]
@@ -165,7 +213,36 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
                 Assert.That(this.viewModel.Organization.ShortName, Is.EqualTo("starion"));
                 Assert.That(this.viewModel.IsUserAdmin, Is.True);
                 Assert.That(this.viewModel.Packages, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.FormattedAddress, Is.EqualTo("Noordwijk, Netherlands"));
             }
+
+            // Scenario 3b: PrimaryAddress null falls back to first address in Address list
+            this.organization.PrimaryAddress = null;
+            this.organization.Address = [this.fallbackAddress.Id];
+            await this.viewModel.InitializeViewModel("starion");
+            Assert.That(this.viewModel.FormattedAddress, Is.EqualTo("Paris, France"));
+
+            // Scenario 3c: No addresses leaves FormattedAddress empty
+            this.organization.PrimaryAddress = null;
+            this.organization.Address = [];
+            await this.viewModel.InitializeViewModel("starion");
+            Assert.That(this.viewModel.FormattedAddress, Is.Empty);
+
+            // Scenario 3d: Address read returns empty leaves FormattedAddress empty
+            var missingAddressId = Guid.NewGuid();
+            this.organization.PrimaryAddress = missingAddressId;
+            this.addressServiceMock.Setup(x => x.ReadAsync(It.IsAny<IUserContext>(), It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == missingAddressId))).ReturnsAsync(ImmutableList<IAddress>.Empty);
+            await this.viewModel.InitializeViewModel("starion");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.viewModel.FormattedAddress, Is.Empty);
+                this.addressServiceMock.Verify(x => x.ReadAsync(this.adminUserContext, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == missingAddressId)), Times.Once);
+            }
+
+            // Scenario 3e: Restore PrimaryAddress for remaining scenarios
+            this.organization.PrimaryAddress = this.primaryAddress.Id;
+            this.organization.Address = [this.fallbackAddress.Id, this.primaryAddress.Id];
 
             // Scenario 4: User is admin by permission (InstallationAdministrator)
             this.userServiceMock.Setup(x => x.GetUserContext(false)).ReturnsAsync(this.installAdminContext);
@@ -191,6 +268,7 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationDetails
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(this.viewModel.Organization, Is.Null);
+                Assert.That(this.viewModel.FormattedAddress, Is.Empty);
                 Assert.That(this.viewModel.IsUserAdmin, Is.False);
                 Assert.That(this.viewModel.Packages, Has.Count.EqualTo(0));
             }

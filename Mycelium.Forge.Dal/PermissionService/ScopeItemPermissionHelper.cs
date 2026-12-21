@@ -67,51 +67,5 @@ namespace Mycelium.Forge.Dal.PermissionService
 
             return Error.Forbidden(description: "Access denied: user is not an administrator of the target organization.");
         }
-
-        /// <summary>
-        /// Determines whether the user described by <paramref name="userContext" /> is allowed to read
-        /// an entity owned by <paramref name="ownerScopeId" />.
-        /// </summary>
-        /// <param name="userContext">The contextual user information and assigned roles.</param>
-        /// <param name="ownerScopeId">The unique identifier of the owning scope.</param>
-        /// <param name="organizationService">The organization service.</param>
-        /// <param name="transaction">The database transaction.</param>
-        /// <param name="readBypassPermissions">The optional permissions that bypass membership checks for read access.</param>
-        /// <returns>An awaitable <see cref="Task{ErrorOr}" /> indicating whether reading is permitted.</returns>
-        public static async Task<ErrorOr<Success>> IsAllowedToReadScopeItem(IUserContext userContext, Guid ownerScopeId, IOrganizationService organizationService, NpgsqlTransaction transaction, IEnumerable<PermissionKind> readBypassPermissions = null)
-        {
-            if (userContext.AccountId.HasValue && ownerScopeId == userContext.AccountId.Value)
-            {
-                return Result.Success;
-            }
-
-            var bypassArray = readBypassPermissions?.ToArray() ?? [];
-
-            if (bypassArray.Length > 0 && PermissionGuard.HasAnyPermission(userContext, bypassArray))
-            {
-                return Result.Success;
-            }
-
-            if (!userContext.AccountId.HasValue)
-            {
-                return Error.Forbidden(description: "Access denied: cannot view this item.");
-            }
-
-            var organizationResult = await organizationService.ReadAsync(userContext, transaction, CancellationToken.None, [ownerScopeId]);
-
-            if (organizationResult.IsError || organizationResult.Value == null || organizationResult.Value.Count == 0)
-            {
-                return Error.Forbidden(description: "Access denied: cannot read this item.");
-            }
-
-            var organization = organizationResult.Value[0];
-
-            if (organization.Member.Contains(userContext.AccountId.Value) || organization.Administrator.Contains(userContext.AccountId.Value))
-            {
-                return Result.Success;
-            }
-
-            return Error.Forbidden(description: "Access denied: cannot read this item.");
-        }
     }
 }

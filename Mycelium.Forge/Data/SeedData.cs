@@ -55,6 +55,11 @@ namespace Mycelium.Forge.Data
         public IReadOnlyList<Organization> Organizations { get; init; } = [];
 
         /// <summary>
+        /// Gets the list of initial addresses associated with seeded accounts and organizations.
+        /// </summary>
+        public IReadOnlyList<Address> Addresses { get; init; } = [];
+
+        /// <summary>
         /// Gets the master list of seeded organization invitations.
         /// </summary>
         public IReadOnlyList<OrganizationInvitation> OrganizationInvitations { get; init; } = [];

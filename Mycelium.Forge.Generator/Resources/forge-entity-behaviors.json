@@ -8,12 +8,7 @@
         "OwnerProperty": "Owner",
         "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
-        "PlatformManagePermission": "ManageOrganizations",
-        "ReadBypassPermissions": [
-          "ViewOrganizationMemberList",
-          "ViewAllOrganizations",
-          "ViewAllAccounts"
-        ]
+        "PlatformManagePermission": "ManageOrganizations"
       }
     },
     {
@@ -23,12 +18,7 @@
         "OwnerProperty": "Owner",
         "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
-        "PlatformManagePermission": "ManageOrganizations",
-        "ReadBypassPermissions": [
-          "ViewOrganizationMemberList",
-          "ViewAllOrganizations",
-          "ViewAllAccounts"
-        ]
+        "PlatformManagePermission": "ManageOrganizations"
       }
     },
     {

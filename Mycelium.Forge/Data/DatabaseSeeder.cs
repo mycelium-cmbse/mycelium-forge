@@ -34,6 +34,11 @@ namespace Mycelium.Forge.Data
         private readonly IAccountService accountService;
 
         /// <summary>
+        /// The domain service for <see cref="IAddress" /> entities.
+        /// </summary>
+        private readonly IAddressService addressService;
+
+        /// <summary>
         /// The domain service for <see cref="IAPIKey" /> entities.
         /// </summary>
         private readonly IAPIKeyService apiKeyService;
@@ -127,6 +132,7 @@ namespace Mycelium.Forge.Data
         /// <param name="licenseService">The domain service for <see cref="ILicense" /> entities.</param>
         /// <param name="accountService">The domain service for <see cref="IAccount" /> entities.</param>
         /// <param name="organizationService">The domain service for <see cref="IOrganization" /> entities.</param>
+        /// <param name="addressService">The domain service for <see cref="IAddress" /> entities.</param>
         /// <param name="organizationInvitationService">The domain service for <see cref="IOrganizationInvitation" /> entities.</param>
         /// <param name="packageService">The domain service for <see cref="IPackage" /> entities.</param>
         /// <param name="packageVersionService">The domain service for <see cref="IPackageVersion" /> entities.</param>
@@ -139,7 +145,7 @@ namespace Mycelium.Forge.Data
         /// <param name="bootstrapAdminOptions">The bootstrap administrator configuration options.</param>
         /// <param name="seedDataProvider">The seed data provider service.</param>
         /// <param name="artifactStore">The optional artifact storage service for seed archive blobs.</param>
-        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, IArtifactStore artifactStore = null)
+        public DatabaseSeeder(IForgeService forgeService, ICountryService countryService, IPackageTypeService packageTypeService, ILicenseService licenseService, IAccountService accountService, IOrganizationService organizationService, IAddressService addressService, IOrganizationInvitationService organizationInvitationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageInvitationService packageInvitationService, IAPIKeyService apiKeyService, DatabaseConfig databaseConfig, ILogger<DatabaseSeeder> logger, IDatabaseMigrator databaseMigrator, IDatabaseSource databaseSource, IOptions<BootstrapAdminOptions> bootstrapAdminOptions, ISeedDataProvider seedDataProvider, IArtifactStore artifactStore = null)
         {
             this.forgeService = forgeService;
             this.countryService = countryService;
@@ -147,6 +153,7 @@ namespace Mycelium.Forge.Data
             this.licenseService = licenseService;
             this.accountService = accountService;
             this.organizationService = organizationService;
+            this.addressService = addressService;
             this.organizationInvitationService = organizationInvitationService;
             this.packageService = packageService;
             this.packageVersionService = packageVersionService;
@@ -357,6 +364,7 @@ namespace Mycelium.Forge.Data
                    await this.SeedThing(userContext, transaction, this.licenseService, seedData.Licenses, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.accountService, seedData.Accounts, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationService, seedData.Organizations, cancellationToken) &&
+                   await this.SeedThing(userContext, transaction, this.addressService, seedData.Addresses, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.organizationInvitationService, seedData.OrganizationInvitations, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageService, seedData.Packages, cancellationToken) &&
                    await this.SeedThing(userContext, transaction, this.packageVersionService, seedData.PackageVersions, cancellationToken) &&

@@ -157,27 +157,18 @@ All behavior keys are defined under `ConfigurationKeys` in `Mycelium.Forge.Gener
 
 ### 5.1 ScopeItem Behavior (`BehaviorTypes.ScopeItem`)
 
-- **Purpose:** Entities owned by a parent Account or Organization (e.g. `Address`, `ProfileLink`).
+- **Purpose:** Entities owned by a parent `Scope` (`Account` or `Organization`, e.g., `Address`, `ProfileLink`). Governs Create, Read, Update, and Delete operations by delegating authorization to the owning scope.
 - **Configuration Keys:** `ConfigurationKeys`
-  - `ScopeEntity`: Target scope entity name (e.g., `Organization`).
+  - `ScopeEntity`: Target scope entity name (e.g., `Scope`).
   - `OwnerProperty`: Property indicating the owner (e.g., `Owner`).
-  - `ReadBypassPermissions`: Array of permissions that bypass ownership checks on read (e.g., `ViewOrganizationMemberList`, `ViewAllOrganizations`, `ViewAllAccounts`).
   - `PersonalManagePermission`: Permission required when managing personal items (`ManageOwnProfile`).
   - `PlatformManagePermission`: Permission bypassing organization management (`ManageOrganizations`).
 - **Enforcement Logic:**
-  - Delegates management to `ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, ownerId, scopeService, entityName)`.
+  - Delegates Create, Update, and Delete management to `ScopeItemPermissionHelper.IsAllowedToManageScopeItem(userContext, ownerId, scopeService, entityName, transaction, personalManagePermission, platformManagePermission)` via `IScopeService`.
   - On update, changing the owner property (`existingThing.Owner != updatedThing.Owner`) additionally requires `PlatformManagePermission`.
-  - Reading delegates to `ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, ownerId, scopeService)`.
+  - Delegates Read authorization to `ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, ownerId, scopeService, entityName, transaction)`, which delegates to `IScopeService.ReadAsync` so read access tracks the owning scope's visibility rules.
 - **SQL Read Filter:**
-  Generates an SQL predicate verifying whether the caller is the owner or a member/administrator of the owning organization:
-  ```sql
-  @canViewOrganizationMemberList = true OR @canViewAllOrganizations = true OR @canViewAllAccounts = true
-  OR (@callerAccountId IS NOT NULL AND (
-      address.owner = @callerAccountId
-      OR EXISTS (SELECT 1 FROM forge.organization_member__account WHERE source_organization = address.owner AND target_account = @callerAccountId)
-      OR EXISTS (SELECT 1 FROM forge.organization_administrator__account WHERE source_organization = address.owner AND target_account = @callerAccountId)
-  ))
-  ```
+  Composes polymorphic `EXISTS` clauses across the concrete subclasses of the configured `ScopeEntity` (e.g., `Account` and `Organization` for `Scope`) by resolving each concrete scope's read filter predicate. Emits `SqlFilter.Empty` when all concrete scopes are unrestricted.
 
 ---
 
@@ -295,12 +286,10 @@ All behavior keys are defined under `ConfigurationKeys` in `Mycelium.Forge.Gener
      "entity": "MyNewEntity",
      "behaviorType": "ScopeItem",
      "configuration": {
-       "ScopeEntity": "Organization",
+       "ScopeEntity": "Scope",
        "OwnerProperty": "Owner",
-       "ReadBypassPermissions": [
-         "ViewOrganizationMemberList",
-         "ViewAllOrganizations"
-       ]
+       "PersonalManagePermission": "ManageOwnProfile",
+       "PlatformManagePermission": "ManageOrganizations"
      }
    }
    ```

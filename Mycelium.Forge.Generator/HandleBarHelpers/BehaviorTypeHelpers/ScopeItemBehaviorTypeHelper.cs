@@ -13,7 +13,6 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
 
     using Mycelium.Forge.Generator.Constants;
     using Mycelium.Forge.Generator.DataLoaders.PermissionModels;
-    using Mycelium.Forge.Generator.Extensions;
     using Mycelium.Forge.Generator.Models;
 
     using uml4net.StructuredClassifiers;
@@ -31,7 +30,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <returns><c>true</c> if the behavior handles the operation; otherwise <c>false</c>.</returns>
         public override bool HandlesOperation(Operations operation)
         {
-            return true;
+            return operation != Operations.Read;
         }
 
         /// <summary>
@@ -41,7 +40,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <returns><c>true</c> if the operation is asynchronous; otherwise <c>false</c>.</returns>
         public override bool IsAsyncMethod(Operations operation)
         {
-            return true;
+            return operation != Operations.Read;
         }
 
         /// <summary>
@@ -67,13 +66,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <param name="behavior">The behavior definition.</param>
         public override void WriteIsAllowedToRead(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
         {
-            var config = this.GetConfiguration(definition, behavior);
-
-            var bypassArg = config.ReadBypassPermissions.Length > 0
-                ? $"[{string.Join(", ", config.ReadBypassPermissions.Select(p => $"PermissionKind.{p}"))}]"
-                : "null";
-
-            stringBuilder.Append($"            return await ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, thing.{config.OwnerProperty}, this.{config.ScopeServiceField}, transaction, {bypassArg});");
+            throw new NotSupportedException("ScopeItem behavior does not handle Read operations.");
         }
 
         /// <summary>
@@ -130,20 +123,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <returns>The SQL predicate string, or empty string if unrestricted.</returns>
         public override string BuildReadFilterPredicate(IClass @class, EntityPermissionDefinition definition, EntityBehaviorDefinition behavior, Func<string, string> resolveEntityPredicate)
         {
-            var entityName = behavior.EntityName;
-            var config = this.GetConfiguration(definition, behavior);
-            var bypassSql = string.Join(" OR ", config.ReadBypassPermissions.Select(p => $"@can{p} = true"));
-            var memberCheck = ManyToManyPredicateBuilder.BuildCallerAccountExistsClause(config.ScopeEntity, "member", entityName, config.OwnerColumn);
-            var administratorCheck = ManyToManyPredicateBuilder.BuildCallerAccountExistsClause(config.ScopeEntity, "administrator", entityName, config.OwnerColumn);
-
-            return $"""
-                                        {bypassSql}
-                                        OR (@callerAccountId IS NOT NULL AND (
-                                            {entityName.ToSnakeCase()}.{config.OwnerColumn} = @callerAccountId
-                                            OR {memberCheck}
-                                            OR {administratorCheck}
-                                        ))
-                    """;
+            throw new NotSupportedException("ScopeItem behavior does not handle Read operations.");
         }
 
         /// <summary>

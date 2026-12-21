@@ -70,9 +70,9 @@ namespace Mycelium.Forge.Dal.AutoGenPermissionService
         /// <param name="thing">The entity to read.</param>
         /// <param name="transaction">The database transaction.</param>
         /// <returns>An awaitable <see cref="Task{ErrorOr}"/> indicating whether reading is permitted.</returns>
-        protected override async Task<ErrorOr<Success>> IsAllowedToReadImplementation(IUserContext userContext, IProfileLink thing, NpgsqlTransaction transaction)
+        protected override Task<ErrorOr<Success>> IsAllowedToReadImplementation(IUserContext userContext, IProfileLink thing, NpgsqlTransaction transaction)
         {
-            return await ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, thing.Owner, this.organizationService, transaction, [PermissionKind.ViewOrganizationMemberList, PermissionKind.ViewAllOrganizations, PermissionKind.ViewAllAccounts]);
+            return ErrorOrFactory.FromAsync(Result.Success);
         }
 
         /// <summary>

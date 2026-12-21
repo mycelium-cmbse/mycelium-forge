@@ -170,13 +170,6 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 AddressLine1 = "123 Main St"
             };
 
-            var org = new Organization
-            {
-                Id = this.organizationId,
-                Administrator = [this.userId],
-                Member = [this.userId, this.otherUserId]
-            };
-
             var orgAddress = new Address
             {
                 Id = Guid.NewGuid(),
@@ -184,16 +177,7 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
                 AddressLine1 = "456 Corp Ave"
             };
 
-            this.organizationServiceMock.Setup(x => x.ReadAsync(
-                    It.IsAny<IUserContext>(),
-                    It.IsAny<NpgsqlTransaction>(),
-                    It.IsAny<CancellationToken>(),
-                    It.IsAny<Guid[]>()))
-                .ReturnsAsync((IUserContext _, NpgsqlTransaction _, CancellationToken _, Guid[] ids) =>
-                    ids is { Length: > 0 } && ids[0] == this.organizationId
-                        ? ImmutableList.Create<IOrganization>(org)
-                        : ImmutableList<IOrganization>.Empty);
-
+            var anonymousResult = await this.permissionService.IsAllowedToRead(this.anonymousUserContext, personalAddress, this.transaction);
             var ownerResult = await this.permissionService.IsAllowedToRead(this.ownerUserContext, personalAddress, this.transaction);
             var nonOwnerResult = await this.permissionService.IsAllowedToRead(this.otherUserContext, personalAddress, this.transaction);
             var adminResult = await this.permissionService.IsAllowedToRead(this.adminUserContext, personalAddress, this.transaction);
@@ -201,8 +185,9 @@ namespace Mycelium.Forge.Dal.Tests.AutoGenPermissionService
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(anonymousResult.IsError, Is.False);
                 Assert.That(ownerResult.IsError, Is.False);
-                Assert.That(nonOwnerResult.IsError, Is.True);
+                Assert.That(nonOwnerResult.IsError, Is.False);
                 Assert.That(adminResult.IsError, Is.False);
                 Assert.That(orgMemberResult.IsError, Is.False);
             }
