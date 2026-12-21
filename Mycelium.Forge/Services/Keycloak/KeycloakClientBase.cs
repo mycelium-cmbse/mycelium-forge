@@ -24,12 +24,6 @@ namespace Mycelium.Forge.Services.Keycloak
         public const string SyncFailedErrorCode = "Keycloak.SyncFailed";
 
         /// <summary>
-        /// The logical client name registered with <c>Duende.AccessTokenManagement</c> for runtime Keycloak user
-        /// synchronization.
-        /// </summary>
-        public const string SyncTokenClientName = "keycloak-sync";
-
-        /// <summary>
         /// The endpoint template used when logging failures for single-user Keycloak requests.
         /// </summary>
         protected const string UserByIdEndpoint = "users/{id}";

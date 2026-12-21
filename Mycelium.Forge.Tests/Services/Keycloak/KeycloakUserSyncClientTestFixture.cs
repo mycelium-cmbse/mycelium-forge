@@ -43,6 +43,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
         private Mock<HttpMessageHandler> httpMessageHandlerMock;
         private Mock<ILogger<KeycloakUserSyncClient>> loggerMock;
         private IOptions<KeycloakSyncOptions> options;
+        private HttpClient httpClient;
         private KeycloakUserSyncClient client;
 
         [SetUp]
@@ -59,8 +60,14 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 ClientSecret = "secret"
             });
 
-            var httpClient = new HttpClient(this.httpMessageHandlerMock.Object);
-            this.client = new KeycloakUserSyncClient(httpClient, this.options, this.loggerMock.Object);
+            this.httpClient = new HttpClient(this.httpMessageHandlerMock.Object);
+            this.client = new KeycloakUserSyncClient(this.httpClient, this.options, this.loggerMock.Object);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            this.httpClient.Dispose();
         }
 
         [Test]
@@ -218,7 +225,9 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
             });
 
             var expiringServices = new ServiceCollection();
+            var fakeTimeProvider = new ManualTimeProvider(DateTimeOffset.UtcNow);
             expiringServices.AddLogging();
+            expiringServices.AddSingleton<TimeProvider>(fakeTimeProvider);
             expiringServices.AddKeycloakUserSync(configuration);
             expiringServices.Configure<ClientCredentialsTokenManagementOptions>(x => x.CacheLifetimeBuffer = 1);
             expiringServices.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName).ConfigurePrimaryHttpMessageHandler(() => expiringBackChannelHandlerMock.Object);
@@ -232,7 +241,7 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 var cachedResult = await expiringSyncClient.UpdateUserAsync(userId, "Alex", "Second", CancellationToken.None);
                 var countBeforeExpiry = expiringTokenCount;
 
-                await Task.Delay(TimeSpan.FromMilliseconds(1200));
+                fakeTimeProvider.Advance(TimeSpan.FromMilliseconds(1200));
 
                 var refreshedResult = await expiringSyncClient.UpdateUserAsync(userId, "Alex", "Third", CancellationToken.None);
 
@@ -314,7 +323,9 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 new() { { "Keycloak:BaseUrl", "not-a-uri" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "secret" } },
                 new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "   " }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "secret" } },
                 new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "   " }, { "Keycloak:ClientSecret", "secret" } },
-                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "   " } }
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", "   " } },
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", new string('a', 1025) }, { "Keycloak:ClientSecret", "secret" } },
+                new() { { "Keycloak:BaseUrl", "http://localhost:8080/" }, { "Keycloak:Realm", "forge" }, { "Keycloak:ClientId", "forge-sync" }, { "Keycloak:ClientSecret", new string('a', 1025) } }
             ];
 
             foreach (var invalidConfig in invalidConfigs)
@@ -325,9 +336,8 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                 services.AddKeycloakUserSync(configuration);
 
                 using var serviceProvider = services.BuildServiceProvider();
-                var syncOptions = serviceProvider.GetRequiredService<IOptions<KeycloakSyncOptions>>();
-
-                Assert.That(() => syncOptions.Value, Throws.InstanceOf<OptionsValidationException>());
+                var startupValidator = serviceProvider.GetRequiredService<IStartupValidator>();
+                Assert.That(startupValidator.Validate, Throws.InstanceOf<OptionsValidationException>());
             }
         }
 
@@ -478,7 +488,8 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                     ClientSecret = "secret"
                 });
 
-                var relativeClient = new KeycloakUserSyncClient(new HttpClient(relativeHandlerMock.Object), relativeOptions, this.loggerMock.Object);
+                using var relativeHttpClient = new HttpClient(relativeHandlerMock.Object);
+                var relativeClient = new KeycloakUserSyncClient(relativeHttpClient, relativeOptions, this.loggerMock.Object);
                 var relativeResult = await relativeClient.UpdateUserAsync(userId, "Alex", "Rivera", CancellationToken.None);
 
                 using (Assert.EnterMultipleScope())
@@ -487,6 +498,21 @@ namespace Mycelium.Forge.Tests.Services.Keycloak
                     relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Get && req.RequestUri != null && req.RequestUri.ToString() == expectedUserUri), ItExpr.IsAny<CancellationToken>());
                     relativeHandlerMock.Protected().Verify(SendAsync, Times.Once(), ItExpr.Is<HttpRequestMessage>(req => req.Method == HttpMethod.Put && req.RequestUri != null && req.RequestUri.ToString() == expectedUserUri), ItExpr.IsAny<CancellationToken>());
                 }
+            }
+        }
+
+        private sealed class ManualTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
+        {
+            private DateTimeOffset utcNow = initialUtcNow;
+
+            public override DateTimeOffset GetUtcNow()
+            {
+                return this.utcNow;
+            }
+
+            public void Advance(TimeSpan delta)
+            {
+                this.utcNow = this.utcNow.Add(delta);
             }
         }
     }

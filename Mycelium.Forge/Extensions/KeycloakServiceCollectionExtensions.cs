@@ -35,23 +35,26 @@ namespace Mycelium.Forge.Extensions
             /// <returns>The configured <see cref="IServiceCollection" /> instance.</returns>
             public IServiceCollection AddKeycloakUserSync(IConfiguration configuration)
             {
+                ArgumentNullException.ThrowIfNull(services);
+                ArgumentNullException.ThrowIfNull(configuration);
+
                 services.AddOptions<KeycloakSyncOptions>()
                     .Bind(configuration.GetSection(KeycloakSyncOptions.SectionName))
                     .Validate(options => UrlValidator.IsValidHttpUrl(options.BaseUrl), "Keycloak:BaseUrl must be a valid absolute HTTP or HTTPS URL.")
                     .Validate(options => !string.IsNullOrWhiteSpace(options.Realm), "Keycloak:Realm is required.")
-                    .Validate(options => !string.IsNullOrWhiteSpace(options.ClientId), "Keycloak:ClientId is required.")
-                    .Validate(options => !string.IsNullOrWhiteSpace(options.ClientSecret), "Keycloak:ClientSecret is required.")
+                    .Validate(options => !string.IsNullOrWhiteSpace(options.ClientId) && ClientId.TryParse(options.ClientId, out _, out _), "Keycloak:ClientId is required and must be a valid client identifier.")
+                    .Validate(options => !string.IsNullOrWhiteSpace(options.ClientSecret) && ClientSecret.TryParse(options.ClientSecret, out _, out _), "Keycloak:ClientSecret is required and must be a valid client secret.")
                     .ValidateOnStart();
 
                 services.AddHttpClient(ClientCredentialsTokenManagementDefaults.BackChannelHttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
                 services.AddClientCredentialsTokenManagement();
 
-                services.AddOptions<ClientCredentialsClient>(KeycloakClientBase.SyncTokenClientName)
+                services.AddOptions<ClientCredentialsClient>(KeycloakUserSyncClient.SyncTokenClientName)
                     .Configure<IOptionsMonitor<KeycloakSyncOptions>>(ConfigureSyncTokenClient);
 
                 services.AddHttpClient<IKeycloakUserSyncClient, KeycloakUserSyncClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
                     .AddDefaultAccessTokenResiliency()
-                    .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(KeycloakClientBase.SyncTokenClientName));
+                    .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(KeycloakUserSyncClient.SyncTokenClientName));
 
                 return services;
             }
@@ -64,6 +67,9 @@ namespace Mycelium.Forge.Extensions
             /// <returns>The configured <see cref="IServiceCollection" /> instance.</returns>
             public IServiceCollection AddKeycloakSeeder(IConfiguration configuration)
             {
+                ArgumentNullException.ThrowIfNull(services);
+                ArgumentNullException.ThrowIfNull(configuration);
+
                 services.AddOptions<KeycloakSeedOptions>()
                     .Bind(configuration.GetSection(KeycloakSeedOptions.SectionName))
                     .Validate(options => UrlValidator.IsValidHttpUrl(options.BaseUrl), "Keycloak:BaseUrl must be a valid absolute HTTP or HTTPS URL.")
@@ -89,7 +95,8 @@ namespace Mycelium.Forge.Extensions
         private static void ConfigureSyncTokenClient(ClientCredentialsClient client, IOptionsMonitor<KeycloakSyncOptions> optionsMonitor)
         {
             var syncOptions = optionsMonitor.CurrentValue;
-            client.TokenEndpoint = new Uri($"{syncOptions.BaseUrl.TrimEnd('/')}/realms/{syncOptions.Realm}/protocol/openid-connect/token");
+
+            client.TokenEndpoint = new Uri($"{syncOptions.BaseUrl.Trim().TrimEnd('/')}/realms/{syncOptions.Realm.Trim()}/protocol/openid-connect/token");
             client.ClientId = ClientId.Parse(syncOptions.ClientId);
             client.ClientSecret = ClientSecret.Parse(syncOptions.ClientSecret);
         }

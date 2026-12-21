@@ -33,6 +33,8 @@ namespace Mycelium.Forge.Extensions
             /// </returns>
             public ErrorOr<Success> ToErrorOr(string errorCode, string description)
             {
+                ArgumentNullException.ThrowIfNull(response);
+
                 if (response.IsSuccessStatusCode)
                 {
                     return Result.Success;

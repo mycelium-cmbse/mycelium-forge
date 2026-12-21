@@ -24,9 +24,11 @@ namespace Mycelium.Forge.Extensions
             /// <param name="baseUrl">The base URL to assign.</param>
             public void ConfigureBaseAddress(string baseUrl)
             {
+                ArgumentNullException.ThrowIfNull(httpClient);
+
                 if (!string.IsNullOrWhiteSpace(baseUrl))
                 {
-                    httpClient.BaseAddress = new Uri($"{baseUrl.TrimEnd('/')}/");
+                    httpClient.BaseAddress = new Uri($"{baseUrl.Trim().TrimEnd('/')}/");
                 }
             }
         }

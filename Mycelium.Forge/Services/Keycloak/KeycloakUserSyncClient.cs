@@ -24,6 +24,12 @@ namespace Mycelium.Forge.Services.Keycloak
     public class KeycloakUserSyncClient : KeycloakClientBase, IKeycloakUserSyncClient
     {
         /// <summary>
+        /// The logical client name registered with <c>Duende.AccessTokenManagement</c> for runtime Keycloak user
+        /// synchronization.
+        /// </summary>
+        public const string SyncTokenClientName = "keycloak-sync";
+
+        /// <summary>
         /// The injected <see cref="KeycloakSyncOptions" /> holding the runtime synchronization settings.
         /// </summary>
         private readonly KeycloakSyncOptions options;

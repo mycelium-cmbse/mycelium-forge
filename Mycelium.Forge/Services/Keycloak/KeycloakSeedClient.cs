@@ -67,7 +67,7 @@ namespace Mycelium.Forge.Services.Keycloak
                 var requestUri = $"admin/realms/{this.options.Realm}/users/{userId}";
                 using var response = await this.SendAuthenticatedAsync(HttpMethod.Get, requestUri, accessToken, null, cancellationToken);
 
-                if (response.StatusCode == HttpStatusCode.OK)
+                if (response.IsSuccessStatusCode)
                 {
                     return true;
                 }

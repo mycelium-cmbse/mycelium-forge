@@ -74,6 +74,7 @@ namespace Mycelium.Forge.Tests.Services
             }
 
             // Case 3: Invalid JSON payload returns validation error without calling KeycloakUserSyncClient
+            this.keycloakUserSyncClientMock.Invocations.Clear();
             var invalidJsonMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = "{not-valid-json" };
 
             var invalidJsonResult = await this.handler.HandleAsync(invalidJsonMessage, CancellationToken.None);
@@ -83,9 +84,11 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(invalidJsonResult.IsError, Is.True);
                 Assert.That(invalidJsonResult.FirstError.Type, Is.EqualTo(ErrorType.Validation));
                 Assert.That(invalidJsonResult.FirstError.Code, Is.EqualTo("Outbox.InvalidPayload"));
+                this.keycloakUserSyncClientMock.Verify(x => x.UpdateUserAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
             // Case 4: Null or empty AccountId payload returns validation error without calling KeycloakUserSyncClient
+            this.keycloakUserSyncClientMock.Invocations.Clear();
             var nullPayloadMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = "null" };
             var emptyAccountPayload = JsonSerializer.Serialize(new AccountProfileChanged(Guid.Empty, "Alex", "Rivera"));
             var emptyAccountMessage = new OutboxMessage { Id = Guid.NewGuid(), AggregateId = accountId, EventType = AccountProfileChanged.EventType, Payload = emptyAccountPayload };
@@ -101,6 +104,7 @@ namespace Mycelium.Forge.Tests.Services
                 Assert.That(emptyAccountResult.IsError, Is.True);
                 Assert.That(emptyAccountResult.FirstError.Type, Is.EqualTo(ErrorType.Validation));
                 Assert.That(emptyAccountResult.FirstError.Code, Is.EqualTo("Outbox.InvalidPayload"));
+                this.keycloakUserSyncClientMock.Verify(x => x.UpdateUserAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             }
 
             // Case 5: Downstream Keycloak errors propagate directly without in-process retries
