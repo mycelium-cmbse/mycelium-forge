@@ -14,7 +14,6 @@ namespace Mycelium.Forge.Extensions
     using Mycelium.Forge.Data;
     using Mycelium.Forge.Orm;
     using Mycelium.Forge.Orm.Outbox;
-    using Mycelium.Forge.Services;
     using Mycelium.Forge.Storage.Extensions;
 
     /// <summary>
@@ -50,8 +49,7 @@ namespace Mycelium.Forge.Extensions
                 services.AddOptionsSection<SeedOptions>(configuration);
                 services.AddSingleton<ISeedDataProvider, SeedDataProvider>();
                 services.AddOptionsSection<BootstrapAdminOptions>(configuration);
-                services.AddOptionsSection<KeycloakOptions>(configuration);
-                services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
+                services.AddKeycloakSeeder(configuration);
                 services.AddScoped<IKeycloakUserSeeder, KeycloakUserSeeder>();
 
                 return services;

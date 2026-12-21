@@ -103,6 +103,11 @@ spec:
                 secretKeyRef:
                   name: keycloak
                   key: client-secret
+            - name: FORGE_SYNC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak
+                  key: sync-client-secret
             - name: FORGE_SPI_BASE_URL
               value: http://forge:8080
             - name: FORGE_SPI_API_KEY

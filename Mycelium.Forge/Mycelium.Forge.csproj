@@ -38,11 +38,13 @@
         <PackageReference Include="BlazorBlueprint.Primitives" Version="4.1.0" />
         <PackageReference Include="BlazorBlueprint.Icons.Lucide" Version="2.0.2" />
         <PackageReference Include="Carter" Version="10.0.0" />
+        <PackageReference Include="Duende.AccessTokenManagement" Version="4.3.0" />
         <PackageReference Include="ErrorOr" Version="2.1.1" />
         <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
         <PackageReference Include="HtmlSanitizer" Version="11.0.74" />
         <PackageReference Include="Markdig" Version="1.6.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.14" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
         <PackageReference Include="Mycelium.Design.Forge" Version="1.0.0" />
         <PackageReference Include="Npgsql" Version="10.0.3" />
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />

@@ -1,0 +1,92 @@
+// ------------------------------------------------------------------------------------------------
+// <copyright file="KeycloakUserSyncClient.cs" company="Starion Group S.A.">
+// 
+//   Copyright 2026 Starion Group S.A.
+//   SPDX-License-Identifier: Apache-2.0
+// 
+// </copyright>
+// ------------------------------------------------------------------------------------------------
+
+namespace Mycelium.Forge.Services.Keycloak
+{
+    using System.Text.Json.Nodes;
+
+    using ErrorOr;
+
+    using Microsoft.Extensions.Options;
+
+    using Mycelium.Forge.Common;
+
+    /// <summary>
+    /// Executes runtime user profile synchronization against the Keycloak Admin REST API using an <see cref="HttpClient" />
+    /// whose bearer token lifecycle is managed by <c>Duende.AccessTokenManagement</c>.
+    /// </summary>
+    public class KeycloakUserSyncClient : KeycloakClientBase, IKeycloakUserSyncClient
+    {
+        /// <summary>
+        /// The logical client name registered with <c>Duende.AccessTokenManagement</c> for runtime Keycloak user
+        /// synchronization.
+        /// </summary>
+        public const string SyncClientName = "keycloak-sync";
+
+        /// <summary>
+        /// The dedicated back-channel <see cref="HttpClient" /> name used by <c>Duende.AccessTokenManagement</c> when
+        /// requesting client-credentials tokens for runtime Keycloak user synchronization.
+        /// </summary>
+        public const string SyncBackChannelHttpClientName = "keycloak-sync-backchannel";
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="KeycloakUserSyncClient" /> class.
+        /// </summary>
+        /// <param name="httpClient">The injected <see cref="HttpClient" />.</param>
+        /// <param name="options">The injected <see cref="KeycloakSyncOptions" />.</param>
+        /// <param name="logger">The injected <see cref="ILogger{KeycloakUserSyncClient}" />.</param>
+        public KeycloakUserSyncClient(HttpClient httpClient, IOptions<KeycloakSyncOptions> options, ILogger<KeycloakUserSyncClient> logger) : base(httpClient, options.Value.BaseUrl, options.Value.Realm, logger)
+        {
+        }
+
+        /// <summary>
+        /// Asynchronously updates the profile attributes of an existing Keycloak user by fetching the current representation
+        /// and merging the updated fields so existing metadata such as <c>createdTimestamp</c> is preserved.
+        /// </summary>
+        /// <remarks>
+        /// The <c>email</c> field is owned by Keycloak via the <c>kc_action=UPDATE_EMAIL</c> OIDC flow and the
+        /// <c>username</c> field is intentionally left untouched because <c>editUsernameAllowed</c> is <c>false</c> in
+        /// <c>forge-realm.json</c> and scope rename (<c>ScopeAlias</c>, design section 8.5) is not yet implemented.
+        /// </remarks>
+        /// <param name="userId">The unique identifier of the Keycloak user.</param>
+        /// <param name="firstName">The updated first name.</param>
+        /// <param name="lastName">The updated last name.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the update succeeded.</returns>
+        public Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default)
+        {
+            return this.ExecuteOperationAsync(async () =>
+            {
+                var requestUri = $"{this.AdminRealmPath}/users/{userId}";
+                using var getResponse = await this.HttpClient.GetAsync(requestUri, cancellationToken);
+                var getStatus = this.ValidateResponse(getResponse, HttpMethod.Get, UserByIdEndpoint);
+
+                if (getStatus.IsError)
+                {
+                    return getStatus.Errors;
+                }
+
+                var user = await getResponse.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
+
+                if (user == null)
+                {
+                    return Error.Failure(SyncFailedErrorCode, "Keycloak returned an empty user representation.");
+                }
+
+                user["firstName"] = firstName;
+                user["lastName"] = lastName;
+
+                using var content = JsonContent.Create(user);
+                using var putResponse = await this.HttpClient.PutAsync(requestUri, content, cancellationToken);
+
+                return this.ValidateResponse(putResponse, HttpMethod.Put, UserByIdEndpoint);
+            }, "update Keycloak user", cancellationToken);
+        }
+    }
+}

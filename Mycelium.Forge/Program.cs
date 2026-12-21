@@ -16,6 +16,7 @@ namespace Mycelium.Forge
     using Carter;
 
     using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+    using Microsoft.Extensions.Options;
 
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Components;
@@ -253,6 +254,8 @@ namespace Mycelium.Forge
                 });
 
             using var host = hostBuilder.Build();
+            host.Services.GetRequiredService<IStartupValidator>().Validate();
+
             using var scope = host.Services.CreateScope();
             var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeeder>();
             var keycloakSeeder = scope.ServiceProvider.GetRequiredService<IKeycloakUserSeeder>();

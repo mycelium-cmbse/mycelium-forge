@@ -69,9 +69,8 @@ namespace Mycelium.Forge.Extensions
                 builder.Services.AddAuthorization();
                 builder.Services.AddCascadingAuthenticationState();
 
-                builder.Services.AddOptionsSection<KeycloakOptions>(builder.Configuration);
+                builder.Services.AddKeycloakUserSync(builder.Configuration);
                 builder.Services.AddOptionsSection<PackageLimitsOptions>(builder.Configuration);
-                builder.Services.AddHttpClient<IKeycloakAdminClient, KeycloakAdminClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
                 builder.Services.AddOutbox(builder.Configuration);
                 builder.Services.AddScoped<IOutboxEventHandler, KeycloakAccountSyncOutboxHandler>();
 

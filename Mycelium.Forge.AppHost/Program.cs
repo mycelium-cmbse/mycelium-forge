@@ -69,6 +69,7 @@ namespace Mycelium.Forge.AppHost
             var authenticationDatabasePassword = builder.AddSecretParameter("keycloak-db-password", "keycloak-dev-password");
             var keycloakAdminPassword = builder.AddSecretParameter("keycloak-admin-password", "admin");
             var clientSecret = builder.AddSecretParameter("forge-client-secret", "forge-dev-client-secret");
+            var syncClientSecret = builder.AddSecretParameter("forge-sync-client-secret", "forge-dev-sync-client-secret");
             var spiApiKey = builder.AddSecretParameter("keycloak-spi-api-key", "forge-dev-keycloak-spi-key");
             var storageAccessKey = builder.AddSecretParameter("artifact-store-access-key", "GKdevlocal000000000");
             var storageSecretKey = builder.AddSecretParameter("artifact-store-secret-key", "dev0000000000000000000000000000000000000000000000000000000000");
@@ -117,6 +118,7 @@ namespace Mycelium.Forge.AppHost
                 .WithEnvironment("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
                 .WithEnvironment("KC_HEALTH_ENABLED", "true")
                 .WithEnvironment("FORGE_CLIENT_SECRET", clientSecret)
+                .WithEnvironment("FORGE_SYNC_CLIENT_SECRET", syncClientSecret)
                 .WithEnvironment("FORGE_SPI_API_KEY", spiApiKey)
                 .WithHttpEndpoint(8081, 8080, "http")
                 .WithHttpEndpoint(null, 9000, "management")
@@ -161,7 +163,7 @@ namespace Mycelium.Forge.AppHost
                 .WithEnvironment("KeycloakSpi__ApiKey", spiApiKey)
                 .WaitFor(garage)
                 .WaitFor(keycloak)
-                .WithForgeEnvironmentAndPublishConfiguration(builder, keycloakPublicUrlParameter, verifyEmailParameter, keycloakAdminPassword, migrator, seeder);
+                .WithForgeEnvironmentAndPublishConfiguration(builder, keycloakPublicUrlParameter, verifyEmailParameter, syncClientSecret, migrator, seeder);
 
             if (!builder.ExecutionContext.IsPublishMode)
             {

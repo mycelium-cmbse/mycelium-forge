@@ -50,6 +50,8 @@ namespace Mycelium.Forge.Tests
                     builder.UseSetting("https_port", "443");
                     builder.UseSetting("Authentication:ClientId", "forge-web");
                     builder.UseSetting("Authentication:Authority", "https://localhost");
+                    builder.UseSetting("Keycloak:BaseUrl", "http://localhost:8081");
+                    builder.UseSetting("Keycloak:ClientSecret", "test-secret");
                     builder.UseSetting("ReverseProxy:KnownNetwork", "10.128.0.0/14");
 
                     builder.ConfigureTestServices(services => { services.AddSingleton(forgeContextMock.Object); });

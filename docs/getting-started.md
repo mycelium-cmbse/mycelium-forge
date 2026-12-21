@@ -159,13 +159,14 @@ don't trust, or after pulling changes that touch the database schema.
 
 ## Upgrading an existing Keycloak realm (from 0.3.0)
 
-Keycloak starts with `--import-realm`, which skips realms that already exist. On an upgrade from 0.3.0 (where `forge` already exists in Keycloak's database), apply these settings once on the `forge` realm in the Keycloak Admin Console before enabling `FORGE_KEYCLOAK_VERIFY_EMAIL=true`:
+Keycloak starts with `--import-realm`, which skips realms that already exist. On an upgrade from 0.3.0 (where `forge` already exists in Keycloak's database), apply these settings once on the `forge` realm in the Keycloak Admin Console. Step 6 (`forge-sync` runtime sync client) is **required for every upgrade**, regardless of email verification; steps 1–5 are needed before enabling `FORGE_KEYCLOAK_VERIFY_EMAIL=true`:
 
 1. **Event listener**: **Realm settings → Events → Event listeners** → add `forge-email-updated` (keeping `jboss-logging`) → **Save**.
 2. **Required actions**: **Authentication → Required actions** → confirm **Verify Email** (`VERIFY_EMAIL`) is enabled and toggle **Update Email** (`UPDATE_EMAIL`) **On** *(unregistered actions appear at the bottom with **Enabled** off; toggling it on registers and enables it in one step)*.
 3. **Email verification**: **Realm settings → Login** → enable **Verify email** (to match `FORGE_KEYCLOAK_VERIFY_EMAIL=true`).
 4. **SMTP settings**: **Realm settings → Email** → configure **Host**, **Port**, **From**, **From display name**, and authentication/SSL/StartTLS fields to match `FORGE_SMTP_*` → **Save** and **Test connection** *(requires an email address set on the logged-in admin account in the `master` realm)*.
 5. **Client Home URL**: **Clients → `forge-web` → Settings → Access settings → Home URL** → set to your `FORGE_PUBLIC_URL` → **Save** *(enables the "Back to Application" link on email verification and email update info screens)*.
+6. **Runtime sync client**: **Clients → Create client** → enter Client ID `forge-sync`, in **Capability config** turn **Client authentication** On, tick **Service account roles**, untick **Standard flow** (leave **Direct access grants** unticked), then **Save**. Open **Credentials**, type the value of `FORGE_SYNC_CLIENT_SECRET` into **Client Secret** and **Save**. Then open **Service account roles** → **Assign role** → **Filter by clients** → assign `realm-management` roles `manage-users` and `view-users`. Finally, open **Client scopes** → **Add client scope** → select `kc-admin-api` and add it as **Default**, then open **`forge-sync-dedicated` → Scope** → turn **Full scope allowed** Off → **Assign role** → **Filter by clients** → assign `realm-management` roles `manage-users` and `view-users`.
 
 For local development, removing the `forge-keycloak-postgres-data` volume (see [Resetting local state](#resetting-local-state)) lets Keycloak re-import `docker/keycloak/forge-realm.json` cleanly.
 

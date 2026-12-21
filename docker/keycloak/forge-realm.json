@@ -113,6 +113,38 @@
         "post.logout.redirect.uris": "+"
       },
       "defaultClientScopes": ["web-origins", "profile", "roles", "email"]
+    },
+    {
+      "clientId": "forge-sync",
+      "name": "Mycelium Forge runtime sync",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${FORGE_SYNC_CLIENT_SECRET:forge-dev-sync-client-secret}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["service_account", "basic", "roles", "kc-admin-api"]
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "forge-sync",
+        "roles": ["manage-users", "view-users"]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-forge-sync",
+      "enabled": true,
+      "serviceAccountClientId": "forge-sync",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      }
     }
   ],
   "components": {

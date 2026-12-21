@@ -1,5 +1,5 @@
-﻿// ------------------------------------------------------------------------------------------------
-// <copyright file="IKeycloakAdminClient.cs" company="Starion Group S.A.">
+// ------------------------------------------------------------------------------------------------
+// <copyright file="IKeycloakSeedClient.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -7,31 +7,16 @@
 // </copyright>
 // ------------------------------------------------------------------------------------------------
 
-namespace Mycelium.Forge.Services
+namespace Mycelium.Forge.Services.Keycloak
 {
     using ErrorOr;
 
     /// <summary>
-    /// Defines administration operations against the Keycloak Admin REST API.
+    /// Defines user seeding and realm role assignment operations against the Keycloak Admin REST API for the one-shot
+    /// bootstrap and development seeding commands.
     /// </summary>
-    public interface IKeycloakAdminClient
+    public interface IKeycloakSeedClient
     {
-        /// <summary>
-        /// Asynchronously updates the profile attributes of an existing Keycloak user by fetching the current representation
-        /// and merging the updated fields so existing metadata such as <c>createdTimestamp</c> is preserved.
-        /// </summary>
-        /// <remarks>
-        /// The <c>email</c> field is owned by Keycloak via the <c>kc_action=UPDATE_EMAIL</c> OIDC flow and the
-        /// <c>username</c> field is intentionally left untouched because <c>editUsernameAllowed</c> is <c>false</c> in
-        /// <c>forge-realm.json</c> and scope rename (<c>ScopeAlias</c>, design section 8.5) is not yet implemented.
-        /// </remarks>
-        /// <param name="userId">The unique identifier of the Keycloak user.</param>
-        /// <param name="firstName">The updated first name.</param>
-        /// <param name="lastName">The updated last name.</param>
-        /// <param name="cancellationToken">The cancellation token.</param>
-        /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the update succeeded.</returns>
-        Task<ErrorOr<Success>> UpdateUserAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken = default);
-
         /// <summary>
         /// Asynchronously checks whether a Keycloak user with the specified identifier exists in the configured realm.
         /// </summary>
@@ -44,7 +29,7 @@ namespace Mycelium.Forge.Services
         Task<ErrorOr<bool>> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Asynchronously deletes all existing users in the configured Keycloak realm.
+        /// Asynchronously deletes all non-service-account users in the configured Keycloak realm across paginated batches.
         /// </summary>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>An <see cref="ErrorOr{Success}" /> indicating whether the deletion succeeded.</returns>

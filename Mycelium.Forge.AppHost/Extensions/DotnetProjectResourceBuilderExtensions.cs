@@ -108,7 +108,7 @@ namespace Mycelium.Forge.AppHost.Extensions
             }
 
             /// <summary>
-            /// Adds the <c>Keycloak</c> administration settings used by Forge and the seeder to reach Keycloak's Admin REST API.
+            /// Adds the <c>Keycloak</c> administration settings used by the seeder to reach Keycloak's Admin REST API.
             /// </summary>
             /// <param name="isPublish">
             /// <see langword="true" /> when publishing the Docker Compose manifest (uses the internal container endpoint);
@@ -118,15 +118,29 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
             public IResourceBuilder<DotnetProjectResource> WithKeycloakAdminEnvironment(bool isPublish, IResourceBuilder<ParameterResource> keycloakAdminPassword)
             {
-                var baseUrl = isPublish
-                    ? $"http://{AppHostConstants.Keycloak}:8080"
-                    : AppHostConstants.DevelopmentKeycloakPublicUrl;
-
                 return project
-                    .WithEnvironment("Keycloak__BaseUrl", baseUrl)
+                    .WithEnvironment("Keycloak__BaseUrl", ResolveKeycloakBaseUrl(isPublish))
                     .WithEnvironment("Keycloak__Realm", "forge")
                     .WithEnvironment("Keycloak__AdminUsername", AppHostConstants.DefaultAdminUsername)
                     .WithEnvironment("Keycloak__AdminPassword", keycloakAdminPassword);
+            }
+
+            /// <summary>
+            /// Adds the <c>Keycloak</c> runtime synchronization settings used by Forge to authenticate with the <c>forge-sync</c> service-account client.
+            /// </summary>
+            /// <param name="isPublish">
+            /// <see langword="true" /> when publishing the Docker Compose manifest (uses the internal container endpoint);
+            /// <see langword="false" /> for local run mode (uses <see cref="AppHostConstants.DevelopmentKeycloakPublicUrl" />).
+            /// </param>
+            /// <param name="syncClientSecret">The <c>forge-sync</c> confidential client secret parameter.</param>
+            /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
+            public IResourceBuilder<DotnetProjectResource> WithKeycloakSyncEnvironment(bool isPublish, IResourceBuilder<ParameterResource> syncClientSecret)
+            {
+                return project
+                    .WithEnvironment("Keycloak__BaseUrl", ResolveKeycloakBaseUrl(isPublish))
+                    .WithEnvironment("Keycloak__Realm", "forge")
+                    .WithEnvironment("Keycloak__ClientId", "forge-sync")
+                    .WithEnvironment("Keycloak__ClientSecret", syncClientSecret);
             }
 
             /// <summary>
@@ -135,13 +149,13 @@ namespace Mycelium.Forge.AppHost.Extensions
             /// <param name="builder">The distributed application builder.</param>
             /// <param name="keycloakPublicUrlParameter">The publish-mode parameter representing the public Keycloak URL.</param>
             /// <param name="verifyEmailParameter">The publish-mode parameter controlling whether email changes are enabled.</param>
-            /// <param name="keycloakAdminPassword">The Keycloak administrator password parameter.</param>
+            /// <param name="syncClientSecret">The <c>forge-sync</c> confidential client secret parameter.</param>
             /// <param name="migrator">The migrator project resource builder.</param>
             /// <param name="seeder">The seeder project resource builder.</param>
             /// <returns>The configured <see cref="IResourceBuilder{DotnetProjectResource}" /> instance.</returns>
-            public IResourceBuilder<DotnetProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> verifyEmailParameter, IResourceBuilder<ParameterResource> keycloakAdminPassword, IResourceBuilder<DotnetProjectResource> migrator, IResourceBuilder<DotnetProjectResource> seeder)
+            public IResourceBuilder<DotnetProjectResource> WithForgeEnvironmentAndPublishConfiguration(IDistributedApplicationBuilder builder, IResourceBuilder<ParameterResource> keycloakPublicUrlParameter, IResourceBuilder<ParameterResource> verifyEmailParameter, IResourceBuilder<ParameterResource> syncClientSecret, IResourceBuilder<DotnetProjectResource> migrator, IResourceBuilder<DotnetProjectResource> seeder)
             {
-                project.WithKeycloakAdminEnvironment(builder.ExecutionContext.IsPublishMode, keycloakAdminPassword);
+                project.WithKeycloakSyncEnvironment(builder.ExecutionContext.IsPublishMode, syncClientSecret);
 
                 if (builder.ExecutionContext.IsPublishMode)
                 {
@@ -181,6 +195,20 @@ namespace Mycelium.Forge.AppHost.Extensions
                     service.DependsOn[AppHostConstants.Keycloak].Condition = ServiceConditionConstants.ServiceHealthy;
                 });
             }
+        }
+
+        /// <summary>
+        /// Resolves the Keycloak base URL for the current execution mode.
+        /// </summary>
+        /// <param name="isPublish">
+        /// <see langword="true" /> when publishing the Docker Compose manifest; <see langword="false" /> for local run mode.
+        /// </param>
+        /// <returns>The Keycloak base URL string.</returns>
+        private static string ResolveKeycloakBaseUrl(bool isPublish)
+        {
+            return isPublish
+                ? $"http://{AppHostConstants.Keycloak}:8080"
+                : AppHostConstants.DevelopmentKeycloakPublicUrl;
         }
     }
 }
