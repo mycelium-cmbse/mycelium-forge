@@ -14,7 +14,7 @@
 
 <DialogComponent Class="flex flex-col gap-3 px-6 py-4">
     <ChildContent>
-        <div class="max-h-96 w-full overflow-y-auto whitespace-pre-wrap rounded-md bg-background border border-border p-3.5 text-xs leading-normal text-foreground-muted select-text @(this.AdditionalClasses)">@(this.Text)</div>
+        <div id="text-dialog-content" class="max-h-96 w-full overflow-y-auto whitespace-pre-wrap rounded-md bg-background border border-border p-3.5 leading-normal text-foreground-muted select-text @(this.AdditionalClasses)">@(this.Text)</div>
     </ChildContent>
     <Footer>
         <BbButton id="text-dialog-close-button"

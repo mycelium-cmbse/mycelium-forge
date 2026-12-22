@@ -111,7 +111,7 @@ namespace Mycelium.Forge.Tests.Components.Common
             var dialogProvider = this.context.Render<BbDialogProvider>();
             var badgesComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, [this.apacheLicense, this.mitLicense]));
 
-            // Case 1: Clicking a license button opens TextDialog with license text and font-mono AdditionalClasses
+            // Case 1: Clicking a license button opens TextDialog with license text and font-mono text-xs AdditionalClasses
             var buttons = badgesComponent.FindComponents<BbButton>();
             Assert.That(buttons, Has.Count.EqualTo(2));
 
@@ -123,7 +123,7 @@ namespace Mycelium.Forge.Tests.Components.Common
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(textDialog.Instance.Text, Is.EqualTo(this.apacheLicense.LicenseText));
-                Assert.That(textDialog.Instance.AdditionalClasses, Is.EqualTo("font-mono"));
+                Assert.That(textDialog.Instance.AdditionalClasses, Is.EqualTo("font-mono text-xs"));
             }
 
             // Case 2: Null license does not open a dialog

@@ -217,6 +217,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails.Tabs
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(textDialog.Instance.Text, Is.EqualTo("Fixed telemetry drift"));
+                Assert.That(textDialog.Instance.AdditionalClasses, Is.EqualTo("text-sm"));
                 Assert.That(dialogProvider.Markup, Does.Contain("Release notes \u2014 1.3.0"));
             }
         }

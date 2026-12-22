@@ -89,7 +89,8 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         {
             var parameters = new Dictionary<string, object>
             {
-                { nameof(TextDialog.Text), version.ReleaseNotes }
+                { nameof(TextDialog.Text), version.ReleaseNotes },
+                { nameof(TextDialog.AdditionalClasses), "text-sm" }
             };
 
             var options = new DialogOpenOptions

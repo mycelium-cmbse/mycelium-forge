@@ -67,7 +67,7 @@ namespace Mycelium.Forge.Components.Common
             var parameters = new Dictionary<string, object>
             {
                 { nameof(TextDialog.Text), license.LicenseText },
-                { nameof(TextDialog.AdditionalClasses), "font-mono" }
+                { nameof(TextDialog.AdditionalClasses), "font-mono text-xs" }
             };
 
             var options = new DialogOpenOptions
