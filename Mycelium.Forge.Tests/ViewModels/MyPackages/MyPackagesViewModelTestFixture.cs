@@ -44,6 +44,8 @@ namespace Mycelium.Forge.Tests.ViewModels.MyPackages
         private Package testPackage2;
         private Organization testOrg;
         private PackageVersion version1;
+        private PackageVersion version1NewerDateLowerSemver;
+        private PackageVersion version1UnlistedHigherSemver;
         private PackageVersion version2;
 
         /// <summary>
@@ -91,6 +93,24 @@ namespace Mycelium.Forge.Tests.ViewModels.MyPackages
                 PublicationDate = DateTime.UtcNow.AddDays(-10)
             };
 
+            this.version1NewerDateLowerSemver = new PackageVersion
+            {
+                Id = Guid.NewGuid(),
+                Owner = this.version1.Owner,
+                Version = "0.9.0",
+                Listed = true,
+                PublicationDate = DateTime.UtcNow.AddDays(-1)
+            };
+
+            this.version1UnlistedHigherSemver = new PackageVersion
+            {
+                Id = Guid.NewGuid(),
+                Owner = this.version1.Owner,
+                Version = "3.0.0",
+                Listed = false,
+                PublicationDate = DateTime.UtcNow
+            };
+
             this.version2 = new PackageVersion
             {
                 Id = Guid.NewGuid(),
@@ -108,7 +128,7 @@ namespace Mycelium.Forge.Tests.ViewModels.MyPackages
                 Owner = this.testOrg.Id,
                 PackageOwner = [this.testAccount.Id],
                 PackageMaintainer = [],
-                Version = [this.version1.Id],
+                Version = [this.version1.Id, this.version1NewerDateLowerSemver.Id, this.version1UnlistedHigherSemver.Id],
                 Visibility = VisibilityKind.PUBLIC
             };
 
@@ -132,7 +152,7 @@ namespace Mycelium.Forge.Tests.ViewModels.MyPackages
 
             this.scopeServiceMock.Setup(s => s.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IScope>(this.testOrg, this.testAccount));
 
-            this.packageVersionServiceMock.Setup(s => s.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.version1, this.version2));
+            this.packageVersionServiceMock.Setup(s => s.ReadAsync(this.userContext, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.version1NewerDateLowerSemver, this.version1UnlistedHigherSemver, this.version1, this.version2));
 
             this.viewModel = new MyPackagesViewModel(this.packageServiceMock.Object, this.scopeServiceMock.Object, this.packageVersionServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
         }

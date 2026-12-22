@@ -65,6 +65,12 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         /// Method invoked when the component has received parameters from its parent in
         /// the render tree, and the incoming values have been assigned to properties.
         /// </summary>
+        /// <remarks>
+        /// <see cref="PackageDetails" /> renders with static SSR while this tab runs with InteractiveServer, so Blazor
+        /// JSON-serializes component parameters across the boundary. Receiving concrete public DTOs and building
+        /// <see cref="PackageVersionRowViewModel" /> instances here keeps the row view model free of JSON serialization
+        /// attributes while preserving its private constructor and init-only properties.
+        /// </remarks>
         protected override void OnParametersSet()
         {
             base.OnParametersSet();
