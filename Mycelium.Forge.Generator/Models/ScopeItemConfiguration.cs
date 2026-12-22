@@ -11,12 +11,18 @@ namespace Mycelium.Forge.Generator.Models
 {
     using Mycelium.Forge.Generator.Constants;
     using Mycelium.Forge.Generator.DataLoaders.PermissionModels;
+    using Mycelium.Forge.Generator.Extensions;
 
     /// <summary>
     /// Configuration class holding resolved values for scope item permission behavior.
     /// </summary>
     public class ScopeItemConfiguration : BehaviorConfigurationBase, IScopeConfiguration
     {
+        /// <summary>
+        /// The fixed scope entity name bound to <see cref="ScopeItemConfiguration" />.
+        /// </summary>
+        private const string ScopeEntityName = "Scope";
+
         /// <summary>
         /// Initializes a new instance of the <see cref="ScopeItemConfiguration" /> class.
         /// </summary>
@@ -26,11 +32,6 @@ namespace Mycelium.Forge.Generator.Models
             : base(definition, behavior)
         {
             var config = behavior.Configuration;
-
-            if (!config.TryGetValue(ConfigurationKeys.ScopeEntity, out var scopeEntity) || string.IsNullOrWhiteSpace(scopeEntity))
-            {
-                throw new InvalidOperationException($"Entity '{this.EntityName}' with ScopeItem behavior must configure '{ConfigurationKeys.ScopeEntity}'.");
-            }
 
             var ownerProp = config.TryGetValue(ConfigurationKeys.OwnerProperty, out var op) && !string.IsNullOrWhiteSpace(op) ? op : definition.OwnerProperty;
 
@@ -42,9 +43,10 @@ namespace Mycelium.Forge.Generator.Models
             var personalManage = GetValue(config, ConfigurationKeys.PersonalManagePermission, string.Empty, true);
             var platformManage = GetValue(config, ConfigurationKeys.PlatformManagePermission, string.Empty, true);
 
-            this.ScopeEntity = scopeEntity;
-            this.ScopeServiceField = FormatServiceField(scopeEntity);
+            this.ScopeEntity = ScopeEntityName;
+            this.ScopeServiceField = FormatServiceField(ScopeEntityName);
             this.OwnerProperty = ownerProp;
+            this.OwnerColumn = ownerProp.ToSnakeCase();
             this.PersonalManagePermission = personalManage;
             this.PlatformManagePermission = platformManage;
         }
@@ -63,6 +65,11 @@ namespace Mycelium.Forge.Generator.Models
         /// Gets the owner property name on the scope item.
         /// </summary>
         public string OwnerProperty { get; }
+
+        /// <summary>
+        /// Gets the SQL column name for the owner property on the scope item.
+        /// </summary>
+        public string OwnerColumn { get; }
 
         /// <summary>
         /// Gets the permission required to manage personal scope items.

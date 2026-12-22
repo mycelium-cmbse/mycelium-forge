@@ -5,8 +5,6 @@
       "entity": "Address",
       "behaviorType": "ScopeItem",
       "configuration": {
-        "OwnerProperty": "Owner",
-        "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
         "PlatformManagePermission": "ManageOrganizations"
       }
@@ -15,8 +13,6 @@
       "entity": "ProfileLink",
       "behaviorType": "ScopeItem",
       "configuration": {
-        "OwnerProperty": "Owner",
-        "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
         "PlatformManagePermission": "ManageOrganizations"
       }

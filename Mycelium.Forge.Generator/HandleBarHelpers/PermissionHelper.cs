@@ -58,14 +58,16 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         /// <param name="entityDefinitions">The dictionary of entity permission definitions.</param>
         /// <param name="propertyDefinitions">The dictionary of property permission definitions grouped by entity name.</param>
         /// <param name="behaviorDefinitions">The dictionary of entity behavior definitions.</param>
-        public static void SetConfigurations(
-            Dictionary<string, EntityPermissionDefinition> entityDefinitions,
-            Dictionary<string, List<PropertyPermissionDefinition>> propertyDefinitions,
-            Dictionary<string, EntityBehaviorDefinition> behaviorDefinitions)
+        public static void SetConfigurations(Dictionary<string, EntityPermissionDefinition> entityDefinitions, Dictionary<string, List<PropertyPermissionDefinition>> propertyDefinitions, Dictionary<string, EntityBehaviorDefinition> behaviorDefinitions)
         {
             entityPermissions = entityDefinitions ?? [];
             propertyPermissions = propertyDefinitions ?? [];
             entityBehaviors = behaviorDefinitions ?? [];
+
+            foreach (var helper in BehaviorTypeHelpers.Values)
+            {
+                helper.ClearConfigurationCache();
+            }
         }
 
         /// <summary>
@@ -81,6 +83,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             RegisterAsyncModifier(handlebars, "Permission.WriteAsyncModifierUpdate", Operations.Update);
             RegisterAsyncModifier(handlebars, "Permission.WriteAsyncModifierDelete", Operations.Delete);
 
+            RegisterAdditionalUsings(handlebars);
             RegisterFieldsAndConstructors(handlebars);
             RegisterIsAllowedToCreate(handlebars);
             RegisterIsAllowedToRead(handlebars);
@@ -105,6 +108,40 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Registers the Permission.WriteAdditionalUsings helper.
+        /// </summary>
+        /// <param name="handlebars">The <see cref="IHandlebars" /> instance to register with.</param>
+        private static void RegisterAdditionalUsings(IHandlebars handlebars)
+        {
+            handlebars.RegisterHelper("Permission.WriteAdditionalUsings", (writer, _, arguments) =>
+            {
+                var @class = arguments.QuerySingle<IClass>("Permission.WriteAdditionalUsings");
+
+                entityPermissions.TryGetValue(@class.Name, out var definition);
+                entityBehaviors.TryGetValue(@class.Name, out var behavior);
+
+                if (behavior == null || !BehaviorTypeHelpers.TryGetValue(behavior.BehaviorType, out var helper))
+                {
+                    return;
+                }
+
+                var namespaces = helper.GetAdditionalUsings(definition, behavior)
+                    .Where(ns => !string.IsNullOrWhiteSpace(ns))
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(ns => ns, StringComparer.Ordinal);
+
+                var stringBuilder = new StringBuilder();
+
+                foreach (var ns in namespaces)
+                {
+                    stringBuilder.Append($"\r\n    using {ns};");
+                }
+
+                writer.WriteSafeString(stringBuilder.ToString());
+            });
         }
 
         /// <summary>

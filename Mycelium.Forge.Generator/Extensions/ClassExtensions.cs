@@ -327,6 +327,24 @@ namespace Mycelium.Forge.Generator.Extensions
                     .DistinctBy(p => p.Name)
                     .OrderBy(p => p.Name, StringComparer.Ordinal);
             }
+
+            /// <summary>
+            /// Searches the model package tree of this class for a class with the specified name (case-insensitive).
+            /// </summary>
+            /// <param name="className">The name of the target class to find.</param>
+            /// <returns>The matching <see cref="IClass" />, or <c>null</c> if not found or if the class has no root package.</returns>
+            public IClass QueryClassByName(string className)
+            {
+                ArgumentNullException.ThrowIfNull(@class);
+                ArgumentException.ThrowIfNullOrWhiteSpace(className);
+
+                var rootPackage = @class.QueryRootPackage();
+
+                return rootPackage?
+                    .QueryAllNestedAndImportedPackages()
+                    .SelectMany(p => p.PackagedElement.OfType<IClass>())
+                    .FirstOrDefault(x => x.Name.Equals(className, StringComparison.OrdinalIgnoreCase));
+            }
         }
     }
 }

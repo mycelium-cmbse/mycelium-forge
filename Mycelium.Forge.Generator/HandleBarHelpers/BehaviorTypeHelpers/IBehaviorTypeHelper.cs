@@ -36,6 +36,14 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         bool IsAsyncMethod(Operations operation);
 
         /// <summary>
+        /// Returns any additional namespaces required as <c>using</c> directives by the generated permission service.
+        /// </summary>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="behavior">The behavior definition.</param>
+        /// <returns>The collection of additional namespace names.</returns>
+        IEnumerable<string> GetAdditionalUsings(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior);
+
+        /// <summary>
         /// Writes fields, constructors, and dependency injection parameters for the entity class.
         /// </summary>
         /// <param name="stringBuilder">The <see cref="StringBuilder" /> to write code into.</param>
@@ -80,6 +88,11 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <param name="definition">The entity permission definition.</param>
         /// <param name="behavior">The behavior definition.</param>
         void WriteIsAllowedToDelete(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, EntityBehaviorDefinition behavior);
+
+        /// <summary>
+        /// Clears any cached entity behavior configurations.
+        /// </summary>
+        void ClearConfigurationCache();
 
         /// <summary>
         /// Builds the SQL read filter predicate for an entity configured with this behavior.

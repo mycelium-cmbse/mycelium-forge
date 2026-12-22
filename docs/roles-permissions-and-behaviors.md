@@ -157,9 +157,8 @@ All behavior keys are defined under `ConfigurationKeys` in `Mycelium.Forge.Gener
 
 ### 5.1 ScopeItem Behavior (`BehaviorTypes.ScopeItem`)
 
-- **Purpose:** Entities owned by a parent `Scope` (`Account` or `Organization`, e.g., `Address`, `ProfileLink`). Governs Create, Read, Update, and Delete operations by delegating authorization to the owning scope.
+- **Purpose:** Entities owned by a parent `Scope` (`Account` or `Organization`, e.g., `Address`, `ProfileLink`). Always binds to `Scope` (`IScopeService`) and governs Create, Read, Update, and Delete operations by delegating authorization to the owning scope.
 - **Configuration Keys:** `ConfigurationKeys`
-  - `ScopeEntity`: Target scope entity name (e.g., `Scope`).
   - `OwnerProperty`: Property indicating the owner (e.g., `Owner`).
   - `PersonalManagePermission`: Permission required when managing personal items (`ManageOwnProfile`).
   - `PlatformManagePermission`: Permission bypassing organization management (`ManageOrganizations`).
@@ -168,7 +167,7 @@ All behavior keys are defined under `ConfigurationKeys` in `Mycelium.Forge.Gener
   - On update, changing the owner property (`existingThing.Owner != updatedThing.Owner`) additionally requires `PlatformManagePermission`.
   - Delegates Read authorization to `ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, ownerId, scopeService, entityName, transaction)`, which delegates to `IScopeService.ReadAsync` so read access tracks the owning scope's visibility rules.
 - **SQL Read Filter:**
-  Composes polymorphic `EXISTS` clauses across the concrete subclasses of the configured `ScopeEntity` (e.g., `Account` and `Organization` for `Scope`) by resolving each concrete scope's read filter predicate. Emits `SqlFilter.Empty` when all concrete scopes are unrestricted.
+  Composes polymorphic `EXISTS` clauses across the concrete subclasses of `Scope` (e.g., `Account` and `Organization`) by resolving each concrete scope's read filter predicate. Emits `SqlFilter.Empty` when all concrete scopes are unrestricted.
 
 ---
 
@@ -286,7 +285,6 @@ All behavior keys are defined under `ConfigurationKeys` in `Mycelium.Forge.Gener
      "entity": "MyNewEntity",
      "behaviorType": "ScopeItem",
      "configuration": {
-       "ScopeEntity": "Scope",
        "OwnerProperty": "Owner",
        "PersonalManagePermission": "ManageOwnProfile",
        "PlatformManagePermission": "ManageOrganizations"

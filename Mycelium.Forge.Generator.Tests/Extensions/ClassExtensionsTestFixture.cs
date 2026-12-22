@@ -97,6 +97,24 @@ namespace Mycelium.Forge.Generator.Tests.Extensions
         }
 
         [Test]
+        public void VerifyQueryClassByName()
+        {
+            var isolatedClass = new Class { Name = "Isolated" };
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => GeneratorClassExtensions.QueryClassByName(null!, "Scope"), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => GeneratorClassExtensions.QueryClassByName(this.accountClass, null!), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => GeneratorClassExtensions.QueryClassByName(this.accountClass, string.Empty), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => GeneratorClassExtensions.QueryClassByName(this.accountClass, "   "), Throws.TypeOf<ArgumentException>());
+                Assert.That(GeneratorClassExtensions.QueryClassByName(isolatedClass, "Scope"), Is.Null);
+                Assert.That(GeneratorClassExtensions.QueryClassByName(this.accountClass, "Scope"), Is.SameAs(this.scopeClass));
+                Assert.That(GeneratorClassExtensions.QueryClassByName(this.accountClass, "scope"), Is.SameAs(this.scopeClass));
+                Assert.That(GeneratorClassExtensions.QueryClassByName(this.accountClass, "NonExistentClass"), Is.Null);
+            }
+        }
+
+        [Test]
         public void VerifyQueryDerivesFrom()
         {
             using (Assert.EnterMultipleScope())
