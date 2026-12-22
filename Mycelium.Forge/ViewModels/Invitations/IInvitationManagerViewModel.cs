@@ -20,7 +20,7 @@ namespace Mycelium.Forge.ViewModels.Invitations
     /// specific invitation domain interface type.
     /// </summary>
     /// <typeparam name="TInvitation">The invitation domain interface type.</typeparam>
-    public interface IInvitationManagerViewModel<TInvitation> where TInvitation : class, IInvitation
+    public interface IInvitationManagerViewModel<TInvitation> : IDisposable where TInvitation : class, IInvitation
     {
         /// <summary>
         /// Gets the reactive source list of pending invitations.

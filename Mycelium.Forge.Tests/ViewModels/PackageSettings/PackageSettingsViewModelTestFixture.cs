@@ -143,6 +143,12 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
             this.viewModel = new PackageSettingsViewModel(this.databaseSourceMock.Object, this.packageServiceMock.Object, this.scopeServiceMock.Object, this.packageVersionServiceMock.Object, this.accountServiceMock.Object, this.invitationManagerMock.Object, this.userServiceMock.Object, this.packagePermissionServiceMock.Object, this.notificationServiceMock.Object, this.loggerMock.Object);
         }
 
+        [TearDown]
+        public void TearDown()
+        {
+            this.viewModel.Dispose();
+        }
+
         [Test]
         public async Task VerifyChangeCollaboratorRole()
         {
@@ -671,6 +677,18 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
                 Assert.That(this.version.Listed, Is.True);
                 this.notificationServiceMock.Verify(x => x.AddNotification("Version 1.0.0 has been unlisted.", "Version Unlisted", NotificationType.Success), Times.Once);
             }
+        }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            // Case 1: Disposing releases owned invitation manager
+            this.viewModel.Dispose();
+            this.invitationManagerMock.Verify(x => x.Dispose(), Times.Once);
+
+            // Case 2: Subsequent Dispose calls are idempotent
+            this.viewModel.Dispose();
+            this.invitationManagerMock.Verify(x => x.Dispose(), Times.Once);
         }
 
         private void SetupPackageReadServices(UserContext context, Package targetPackage)

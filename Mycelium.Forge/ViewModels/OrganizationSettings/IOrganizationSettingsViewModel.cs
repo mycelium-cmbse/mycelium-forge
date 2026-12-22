@@ -18,7 +18,7 @@ namespace Mycelium.Forge.ViewModels.OrganizationSettings
     /// <summary>
     /// Defines the view model contract for managing organization settings, members, and team roles.
     /// </summary>
-    public interface IOrganizationSettingsViewModel
+    public interface IOrganizationSettingsViewModel : IDisposable
     {
         /// <summary>
         /// Gets or sets the organization profile details.

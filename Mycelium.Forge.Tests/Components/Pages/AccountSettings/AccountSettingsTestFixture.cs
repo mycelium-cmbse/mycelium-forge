@@ -408,5 +408,19 @@ namespace Mycelium.Forge.Tests.Components.Pages.AccountSettings
                 Assert.That(badges[1].TextContent.Trim(), Is.EqualTo("Member"));
             }
         }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            var accountSettingsPage = this.context.Render<AccountSettings>();
+
+            // Case 1: Disposing the component disposes its injected IDisposable ViewModel
+            accountSettingsPage.Instance.Dispose();
+            this.viewModelMock.Verify(x => x.Dispose(), Times.Once);
+
+            // Case 2: Subsequent Dispose calls do not dispose the ViewModel again
+            accountSettingsPage.Instance.Dispose();
+            this.viewModelMock.Verify(x => x.Dispose(), Times.Once);
+        }
     }
 }

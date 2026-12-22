@@ -8,6 +8,8 @@
 ------------------------------------------------------------------------------------------------ *@
 
 @attribute [Route(PageRoutes.Account)]
+@using Mycelium.Forge.ViewModels.AccountDetails
+@inherits ViewModelComponent<IAccountDetailsViewModel>
 
 @if (this.ViewModel.Account == null)
 {

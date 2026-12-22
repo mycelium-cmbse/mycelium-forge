@@ -23,7 +23,7 @@ namespace Mycelium.Forge.Components.Pages.PackageSettings
     /// <summary>
     /// Represents the package settings and governance management view of the Mycelium Forge registry.
     /// </summary>
-    public partial class PackageSettings : ComponentBase
+    public partial class PackageSettings : ViewModelComponent<IPackageSettingsViewModel>
     {
         /// <summary>
         /// Gets or sets the scope segment supplied from the URL route.
@@ -36,12 +36,6 @@ namespace Mycelium.Forge.Components.Pages.PackageSettings
         /// </summary>
         [Parameter]
         public string PackageShortname { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the view model for the package settings page.
-        /// </summary>
-        [Inject]
-        public IPackageSettingsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.

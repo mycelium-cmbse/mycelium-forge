@@ -9,6 +9,8 @@
 ------------------------------------------------------------------------------------------------ *@
 @attribute [Route(PageRoutes.Accounts)]
 @rendermode InteractiveServer
+@using Mycelium.Forge.ViewModels.AdminAccounts
+@inherits ViewModelComponent<IAdminAccountsViewModel>
 
 <PageTitle>Accounts &mdash; Mycelium Forge</PageTitle>
 

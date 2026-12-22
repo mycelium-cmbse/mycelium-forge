@@ -10,6 +10,8 @@
 @attribute [Route(PageRoutes.PackageSettings)]
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(false))
+@using Mycelium.Forge.ViewModels.PackageSettings
+@inherits ViewModelComponent<IPackageSettingsViewModel>
 
 @if (!this.CanRenderSettings)
 {

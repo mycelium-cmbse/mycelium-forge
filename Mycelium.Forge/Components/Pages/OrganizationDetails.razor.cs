@@ -16,19 +16,13 @@ namespace Mycelium.Forge.Components.Pages
     /// <summary>
     /// Represents the organization publisher profile and packages view of the Mycelium Forge registry.
     /// </summary>
-    public partial class OrganizationDetails : ComponentBase
+    public partial class OrganizationDetails : ViewModelComponent<IOrganizationDetailsViewModel>
     {
         /// <summary>
         /// Gets or sets the organization short name supplied from the URL route.
         /// </summary>
         [Parameter]
         public string ShortName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the view model for the organization profile page.
-        /// </summary>
-        [Inject]
-        public IOrganizationDetailsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Handles component parameter updates and initializes the view model with the organization short name asynchronously.

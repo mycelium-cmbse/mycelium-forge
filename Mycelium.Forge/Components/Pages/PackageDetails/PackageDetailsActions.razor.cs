@@ -22,19 +22,13 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
     /// <summary>
     /// Represents the interactive action buttons and installation commands panel for package details.
     /// </summary>
-    public partial class PackageDetailsActions : ComponentBase
+    public partial class PackageDetailsActions : ViewModelComponent<IPackageDetailsActionsViewModel>
     {
         /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.
         /// </summary>
         [Inject]
         public DialogService DialogService { get; set; }
-
-        /// <summary>
-        /// Gets or sets the view model for the package details actions.
-        /// </summary>
-        [Inject]
-        public IPackageDetailsActionsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the package DTO.

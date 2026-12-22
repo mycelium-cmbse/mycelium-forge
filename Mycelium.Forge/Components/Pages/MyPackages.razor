@@ -11,7 +11,8 @@
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(false))
 @using BlazorBlueprint.Primitives.Table
-@inherits DisposableComponent
+@using Mycelium.Forge.ViewModels.MyPackages
+@inherits ViewModelComponent<IMyPackagesViewModel>
 
 <PageTitle>My Packages &mdash; Mycelium Forge</PageTitle>
 

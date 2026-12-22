@@ -1,5 +1,5 @@
-﻿// ------------------------------------------------------------------------------------------------
-// <copyright file="DisposableComponent.razor.cs" company="Starion Group S.A.">
+// ------------------------------------------------------------------------------------------------
+// <copyright file="DisposableComponent.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -15,12 +15,17 @@ namespace Mycelium.Forge.Components
     /// Base component that implements <see cref="IDisposable" /> and manages a collection of disposable resources.
     /// Inherit from this class to simplify cleanup of event subscriptions and other disposable resources.
     /// </summary>
-    public partial class DisposableComponent : ComponentBase, IDisposable
+    public abstract class DisposableComponent : ComponentBase, IDisposable
     {
         /// <summary>
         /// Gets the collection of <see cref="IDisposable" /> instances to be disposed when this component is disposed.
         /// </summary>
         protected List<IDisposable> Disposables { get; } = [];
+
+        /// <summary>
+        /// Gets a value indicating whether this component has already been disposed.
+        /// </summary>
+        protected bool IsDisposed { get; private set; }
 
         /// <summary>
         /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
@@ -40,17 +45,22 @@ namespace Mycelium.Forge.Components
         /// </param>
         protected virtual void Dispose(bool disposing)
         {
-            if (!disposing)
+            if (this.IsDisposed)
             {
                 return;
             }
 
-            foreach (var disposable in this.Disposables)
+            if (disposing)
             {
-                disposable.Dispose();
+                foreach (var disposable in this.Disposables)
+                {
+                    disposable.Dispose();
+                }
+
+                this.Disposables.Clear();
             }
 
-            this.Disposables.Clear();
+            this.IsDisposed = true;
         }
     }
 }

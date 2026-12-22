@@ -10,8 +10,9 @@
 @attribute [Route(PageRoutes.PublishPackage)]
 @attribute [Authorize]
 @rendermode InteractiveServer
-@inherits DisposableComponent
 @using Mycelium.Forge.Components.Pages.Publish.Steps
+@using Mycelium.Forge.ViewModels.Publish
+@inherits ViewModelComponent<IPublishViewModel>
 
 <PageTitle>Publish to Forge &mdash; Mycelium Forge</PageTitle>
 

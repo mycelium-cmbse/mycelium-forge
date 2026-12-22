@@ -18,7 +18,7 @@ namespace Mycelium.Forge.ViewModels.Publish
     /// <summary>
     /// Defines the view model contract for the Mycelium Forge package publishing wizard page.
     /// </summary>
-    public interface IPublishViewModel
+    public interface IPublishViewModel : IDisposable
     {
         /// <summary>
         /// Gets the package being published.

@@ -24,19 +24,13 @@ namespace Mycelium.Forge.Components.Pages.OrganizationSettings
     /// Represents the organization settings, membership administration, and scope management view of the Mycelium Forge
     /// registry.
     /// </summary>
-    public partial class OrganizationSettings : ComponentBase
+    public partial class OrganizationSettings : ViewModelComponent<IOrganizationSettingsViewModel>
     {
         /// <summary>
         /// Gets or sets the organization short name supplied from the URL route.
         /// </summary>
         [Parameter]
         public string ShortName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the view model for the organization settings page.
-        /// </summary>
-        [Inject]
-        public IOrganizationSettingsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.

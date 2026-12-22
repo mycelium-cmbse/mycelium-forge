@@ -8,6 +8,8 @@
 ------------------------------------------------------------------------------------------------ *@
 
 @attribute [Route(PageRoutes.Organization)]
+@using Mycelium.Forge.ViewModels.OrganizationDetails
+@inherits ViewModelComponent<IOrganizationDetailsViewModel>
 
 @if (this.ViewModel.Organization == null)
 {

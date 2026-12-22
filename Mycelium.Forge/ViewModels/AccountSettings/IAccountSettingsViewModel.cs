@@ -20,7 +20,7 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
     /// <summary>
     /// Defines the view model contract for the user account settings and profile page.
     /// </summary>
-    public interface IAccountSettingsViewModel
+    public interface IAccountSettingsViewModel : IDisposable
     {
         /// <summary>
         /// Gets or sets the user profile account DTO.

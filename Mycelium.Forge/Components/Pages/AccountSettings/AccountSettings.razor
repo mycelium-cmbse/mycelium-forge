@@ -10,7 +10,8 @@
 @attribute [Route(PageRoutes.AccountSettings)]
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(false))
-@inherits DisposableComponent
+@using Mycelium.Forge.ViewModels.AccountSettings
+@inherits ViewModelComponent<IAccountSettingsViewModel>
 
 @if (this.ViewModel.Profile == null)
 {

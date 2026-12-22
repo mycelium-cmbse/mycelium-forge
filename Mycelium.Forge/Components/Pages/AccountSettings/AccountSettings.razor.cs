@@ -28,7 +28,7 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
     /// <summary>
     /// Represents the user account settings and profile configuration view of the Mycelium Forge registry.
     /// </summary>
-    public partial class AccountSettings : DisposableComponent
+    public partial class AccountSettings : ViewModelComponent<IAccountSettingsViewModel>
     {
         /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.
@@ -41,12 +41,6 @@ namespace Mycelium.Forge.Components.Pages.AccountSettings
         /// </summary>
         [Inject]
         public NavigationManager NavigationManager { get; set; }
-
-        /// <summary>
-        /// Gets or sets the view model for the account settings page.
-        /// </summary>
-        [Inject]
-        public IAccountSettingsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Method invoked when the component is ready to start, having received its

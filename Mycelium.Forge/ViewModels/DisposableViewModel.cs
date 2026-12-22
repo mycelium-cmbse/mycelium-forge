@@ -22,6 +22,11 @@ namespace Mycelium.Forge.ViewModels
         protected List<IDisposable> Disposables { get; } = [];
 
         /// <summary>
+        /// Gets a value indicating whether this view model has already been disposed.
+        /// </summary>
+        protected bool IsDisposed { get; private set; }
+
+        /// <summary>
         /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
         /// </summary>
         public void Dispose()
@@ -39,17 +44,22 @@ namespace Mycelium.Forge.ViewModels
         /// </param>
         protected virtual void Dispose(bool disposing)
         {
-            if (!disposing)
+            if (this.IsDisposed)
             {
                 return;
             }
 
-            foreach (var disposable in this.Disposables)
+            if (disposing)
             {
-                disposable.Dispose();
+                foreach (var disposable in this.Disposables)
+                {
+                    disposable.Dispose();
+                }
+
+                this.Disposables.Clear();
             }
 
-            this.Disposables.Clear();
+            this.IsDisposed = true;
         }
     }
 }

@@ -10,6 +10,8 @@
 @attribute [Route(PageRoutes.OrganizationSettings)]
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(false))
+@using Mycelium.Forge.ViewModels.OrganizationSettings
+@inherits ViewModelComponent<IOrganizationSettingsViewModel>
 
 @if (this.ViewModel.Organization == null || !this.ViewModel.CanManageOrganization)
 {

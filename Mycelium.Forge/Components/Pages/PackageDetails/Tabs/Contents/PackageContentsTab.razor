@@ -6,7 +6,8 @@
 
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
-@inherits DisposableComponent
+@using Mycelium.Forge.ViewModels.PackageDetails
+@inherits ViewModelComponent<IPackageContentsTabViewModel>
 @rendermode @(new InteractiveServerRenderMode(false))
 
 @if (!this.HasRequiredParameters)

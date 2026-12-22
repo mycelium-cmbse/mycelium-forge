@@ -11,8 +11,6 @@ namespace Mycelium.Forge.Components.Pages
 {
     using BlazorBlueprint.Components;
 
-    using Microsoft.AspNetCore.Components;
-
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Extensions;
     using Mycelium.Forge.Models.Package;
@@ -24,7 +22,7 @@ namespace Mycelium.Forge.Components.Pages
     /// Represents the My Packages page, which lists all packages owned or maintained
     /// by the current user across their account and organizations.
     /// </summary>
-    public partial class MyPackages : DisposableComponent
+    public partial class MyPackages : ViewModelComponent<IMyPackagesViewModel>
     {
         /// <summary>
         /// The identifier representing all publisher filter options.
@@ -36,12 +34,6 @@ namespace Mycelium.Forge.Components.Pages
         /// Defaults to <see cref="AllPublishers" />.
         /// </summary>
         public string SelectedPublisher { get; set; } = AllPublishers;
-
-        /// <summary>
-        /// Gets or sets the view model for the My Packages page.
-        /// </summary>
-        [Inject]
-        public IMyPackagesViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets the filtered collection of package DTOs based on the selected publisher.

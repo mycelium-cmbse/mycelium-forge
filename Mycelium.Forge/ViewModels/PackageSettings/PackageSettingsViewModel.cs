@@ -27,7 +27,7 @@ namespace Mycelium.Forge.ViewModels.PackageSettings
     /// <summary>
     /// Provides view model state and management logic for the Mycelium Forge package settings page.
     /// </summary>
-    public class PackageSettingsViewModel : IPackageSettingsViewModel
+    public class PackageSettingsViewModel : DisposableViewModel, IPackageSettingsViewModel
     {
         /// <summary>
         /// The (injected) <see cref="IAccountService" /> used to retrieve account data.
@@ -99,6 +99,8 @@ namespace Mycelium.Forge.ViewModels.PackageSettings
             this.packagePermissionService = packagePermissionService;
             this.notificationService = notificationService;
             this.logger = logger;
+
+            this.Disposables.Add(this.InvitationManager);
         }
 
         /// <summary>

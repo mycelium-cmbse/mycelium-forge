@@ -9,6 +9,8 @@
 
 @attribute [Route(PageRoutes.Documentation.PackagesAndKparFormat)]
 @rendermode InteractiveServer
+@using Mycelium.Forge.ViewModels.Documentation
+@inherits ViewModelComponent<IDocumentationViewModel>
 
 <PageTitle>Packages & the kpar format &mdash; Documentation &mdash; Mycelium Forge</PageTitle>
 

@@ -331,5 +331,17 @@ namespace Mycelium.Forge.Tests.ViewModels.AccountSettings
                 this.userServiceMock.Verify(x => x.GetCurrentUser(true), Times.Once);
             }
         }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            // Case 1: Disposing releases owned addresses manager
+            this.viewModel.Dispose();
+            this.addressesManagerViewModelMock.Verify(x => x.Dispose(), Times.Once);
+
+            // Case 2: Subsequent Dispose calls are idempotent
+            this.viewModel.Dispose();
+            this.addressesManagerViewModelMock.Verify(x => x.Dispose(), Times.Once);
+        }
     }
 }

@@ -103,5 +103,17 @@ namespace Mycelium.Forge.Tests.Components.Pages
                 this.viewModelMock.Verify(x => x.InitializeViewModel(), Times.Once);
             }
         }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            var homePage = this.context.Render<Home>();
+
+            // Case 1: Disposing a ViewModelComponent with a non-IDisposable ViewModel succeeds
+            Assert.That(() => homePage.Instance.Dispose(), Throws.Nothing);
+
+            // Case 2: Subsequent Dispose calls remain safe
+            Assert.That(() => homePage.Instance.Dispose(), Throws.Nothing);
+        }
     }
 }
