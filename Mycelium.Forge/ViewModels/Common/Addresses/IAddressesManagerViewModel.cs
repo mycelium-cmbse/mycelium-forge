@@ -18,7 +18,7 @@ namespace Mycelium.Forge.ViewModels.Common.Addresses
     /// <summary>
     /// Defines the view model contract for managing the addresses of an <see cref="IScope" />.
     /// </summary>
-    public interface IAddressesManagerViewModel
+    public interface IAddressesManagerViewModel : IDisposable
     {
         /// <summary>
         /// Gets the collection of addresses owned by the scope.

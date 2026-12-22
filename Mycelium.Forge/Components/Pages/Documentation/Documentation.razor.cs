@@ -16,14 +16,8 @@ namespace Mycelium.Forge.Components.Pages.Documentation
     /// <summary>
     /// Code-behind logic for the Mycelium Forge documentation overview and index page.
     /// </summary>
-    public partial class Documentation : ComponentBase
+    public partial class Documentation : ViewModelComponent<IDocumentationViewModel>
     {
-        /// <summary>
-        /// Gets or sets the documentation view model dependency.
-        /// </summary>
-        [Inject]
-        public IDocumentationViewModel ViewModel { get; set; }
-
         /// <summary>
         /// Gets or sets the navigation manager for URL resolution.
         /// </summary>

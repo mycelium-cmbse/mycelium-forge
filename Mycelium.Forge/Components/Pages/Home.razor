@@ -8,6 +8,8 @@
 ------------------------------------------------------------------------------------------------ *@
 
 @attribute [Route(PageRoutes.Home)]
+@using Mycelium.Forge.ViewModels.Home
+@inherits ViewModelComponent<IHomeViewModel>
 
 <PageTitle>Mycelium Forge &mdash; The MBSE model and package registry</PageTitle>
 

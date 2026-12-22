@@ -9,8 +9,6 @@
 
 namespace Mycelium.Forge.Components.Pages
 {
-    using Microsoft.AspNetCore.Components;
-
     using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Extensions;
@@ -21,14 +19,8 @@ namespace Mycelium.Forge.Components.Pages
     /// <summary>
     /// Code-behind logic for the installation administration accounts management page.
     /// </summary>
-    public partial class Accounts : ComponentBase
+    public partial class Accounts : ViewModelComponent<IAdminAccountsViewModel>
     {
-        /// <summary>
-        /// Gets or sets the view model managing installation administration accounts state.
-        /// </summary>
-        [Inject]
-        public IAdminAccountsViewModel ViewModel { get; set; }
-
         /// <summary>
         /// Gets or sets the search filter query string.
         /// </summary>

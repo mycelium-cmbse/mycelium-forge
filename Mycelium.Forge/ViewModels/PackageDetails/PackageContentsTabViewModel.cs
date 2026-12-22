@@ -206,6 +206,11 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
         /// </param>
         protected override void Dispose(bool disposing)
         {
+            if (this.IsDisposed)
+            {
+                return;
+            }
+
             if (disposing && !this.disposalToken.IsCancellationRequested)
             {
                 this.disposalTokenSource.Cancel();

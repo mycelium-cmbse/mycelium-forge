@@ -16,19 +16,13 @@ namespace Mycelium.Forge.Components.Pages
     /// <summary>
     /// Represents the account publisher profile and packages view of the Mycelium Forge registry.
     /// </summary>
-    public partial class AccountDetails : ComponentBase
+    public partial class AccountDetails : ViewModelComponent<IAccountDetailsViewModel>
     {
         /// <summary>
         /// Gets or sets the account short name supplied from the URL route.
         /// </summary>
         [Parameter]
         public string ShortName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the view model for the account profile page.
-        /// </summary>
-        [Inject]
-        public IAccountDetailsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Handles component parameter updates and initializes the view model with the account short name asynchronously.

@@ -17,7 +17,7 @@ namespace Mycelium.Forge.ViewModels.PackageSettings
     /// <summary>
     /// Defines the view model contract for the Mycelium Forge package settings page.
     /// </summary>
-    public interface IPackageSettingsViewModel
+    public interface IPackageSettingsViewModel : IDisposable
     {
         /// <summary>
         /// Gets the authenticated user context resolved on initialization.

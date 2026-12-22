@@ -21,19 +21,13 @@ namespace Mycelium.Forge.Components.Pages.ApiKeys
     /// Represents the API keys management page, allowing users to view, create, and revoke
     /// authentication tokens for CLI and CI package publication.
     /// </summary>
-    public partial class ApiKeys : ComponentBase
+    public partial class ApiKeys : ViewModelComponent<IApiKeysViewModel>
     {
         /// <summary>
         /// Gets or sets the dialog service used to display modal dialogs.
         /// </summary>
         [Inject]
         public DialogService DialogService { get; set; }
-
-        /// <summary>
-        /// Gets or sets the view model for the API keys page.
-        /// </summary>
-        [Inject]
-        public IApiKeysViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the navigation manager instance.

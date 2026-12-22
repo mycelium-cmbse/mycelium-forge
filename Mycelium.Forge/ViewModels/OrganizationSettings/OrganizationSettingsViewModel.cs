@@ -24,7 +24,7 @@ namespace Mycelium.Forge.ViewModels.OrganizationSettings
     /// <summary>
     /// Provides view model state and operations for managing organization members, invitations, and scope configuration.
     /// </summary>
-    public class OrganizationSettingsViewModel : IOrganizationSettingsViewModel
+    public class OrganizationSettingsViewModel : DisposableViewModel, IOrganizationSettingsViewModel
     {
         /// <summary>
         /// The (injected) <see cref="IAccountService" /> domain service.
@@ -87,6 +87,8 @@ namespace Mycelium.Forge.ViewModels.OrganizationSettings
             this.notificationService = notificationService;
             this.userService = userService;
             this.logger = logger;
+
+            this.Disposables.Add(this.InvitationManager);
         }
 
         /// <summary>

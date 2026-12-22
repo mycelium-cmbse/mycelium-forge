@@ -417,6 +417,11 @@ namespace Mycelium.Forge.ViewModels.Publish
         /// </param>
         protected override void Dispose(bool disposing)
         {
+            if (this.IsDisposed)
+            {
+                return;
+            }
+
             if (disposing)
             {
                 this.DiscardStagedFile();

@@ -16,14 +16,8 @@ namespace Mycelium.Forge.Components.Pages.Documentation.CoreConcepts
     /// <summary>
     /// Code-behind logic for the Packages and kpar format documentation topic page.
     /// </summary>
-    public partial class PackagesAndKparFormat : ComponentBase
+    public partial class PackagesAndKparFormat : ViewModelComponent<IDocumentationViewModel>
     {
-        /// <summary>
-        /// Gets or sets the documentation view model dependency.
-        /// </summary>
-        [Inject]
-        public IDocumentationViewModel ViewModel { get; set; }
-
         /// <summary>
         /// Gets or sets the navigation manager for URL resolution.
         /// </summary>

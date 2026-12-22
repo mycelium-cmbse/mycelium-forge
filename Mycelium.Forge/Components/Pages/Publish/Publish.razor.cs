@@ -21,18 +21,12 @@ namespace Mycelium.Forge.Components.Pages.Publish
     /// <summary>
     /// Represents the package publishing wizard page of the Mycelium Forge registry.
     /// </summary>
-    public partial class Publish : DisposableComponent
+    public partial class Publish : ViewModelComponent<IPublishViewModel>
     {
         /// <summary>
         /// A unique key to force re-mounting and clearing of the upload step component upon artefact replacement.
         /// </summary>
         private Guid uploadStepKey = Guid.NewGuid();
-
-        /// <summary>
-        /// Gets or sets the view model for the package publishing page.
-        /// </summary>
-        [Inject]
-        public IPublishViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the notification service.
@@ -178,23 +172,6 @@ namespace Mycelium.Forge.Components.Pages.Publish
         public string GetStepClass(int stepIndex, string activeClasses = "w-full")
         {
             return this.ActiveStep == stepIndex ? activeClasses : "hidden";
-        }
-
-        /// <summary>
-        /// Releases unmanaged and - optionally - managed resources.
-        /// </summary>
-        /// <param name="disposing">
-        /// <c>true</c> to release both managed and unmanaged resources; <c>false</c> to release only
-        /// unmanaged resources.
-        /// </param>
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                this.ViewModel.DiscardStagedFile();
-            }
-
-            base.Dispose(disposing);
         }
 
         /// <summary>

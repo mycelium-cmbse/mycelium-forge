@@ -9,8 +9,10 @@
 
 @using BlazorBlueprint.Primitives.Table
 @using Mycelium.Forge.Models.ApiKey
+@using Mycelium.Forge.ViewModels.ApiKeys
 @attribute [Route(PageRoutes.ApiKeys)]
 @rendermode InteractiveServer
+@inherits ViewModelComponent<IApiKeysViewModel>
 
 <PageTitle>API Keys &mdash; Mycelium Forge</PageTitle>
 

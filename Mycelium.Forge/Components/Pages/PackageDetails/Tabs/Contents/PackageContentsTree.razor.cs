@@ -17,18 +17,12 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
     /// <summary>
     /// Renders the filterable archive file tree sidebar inside <see cref="PackageContentsTab" />.
     /// </summary>
-    public partial class PackageContentsTree : DisposableComponent
+    public partial class PackageContentsTree : ViewModelComponent<IPackageContentsTreeViewModel>
     {
         /// <summary>
         /// Tracks the last <see cref="Nodes" /> reference passed into <see cref="IPackageContentsTreeViewModel.Initialize" />.
         /// </summary>
         private IReadOnlyList<ArchiveTreeNode> initializedNodes;
-
-        /// <summary>
-        /// Gets or sets the view model managing tree filtering and selection state.
-        /// </summary>
-        [Inject]
-        public IPackageContentsTreeViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets or sets the root folder and file nodes of the package archive.
@@ -62,15 +56,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
         /// Gets a value indicating whether the active search filter matched no entries.
         /// </summary>
         private bool IsFilterEmpty => this.FilteredNodes.Count == 0;
-
-        /// <summary>
-        /// Registers the view model for automatic disposal with this component.
-        /// </summary>
-        protected override void OnInitialized()
-        {
-            base.OnInitialized();
-            this.Disposables.Add(this.ViewModel);
-        }
 
         /// <summary>
         /// Synchronizes the tree view model when a new <see cref="Nodes" /> reference is supplied.

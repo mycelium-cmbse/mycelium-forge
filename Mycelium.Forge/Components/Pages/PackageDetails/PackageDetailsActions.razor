@@ -7,6 +7,8 @@
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
 @rendermode InteractiveServer
+@using Mycelium.Forge.ViewModels.PackageDetails
+@inherits ViewModelComponent<IPackageDetailsActionsViewModel>
 
 @if (this.ViewModel.Package == null || this.ViewModel.Owner == null || this.ViewModel.SelectedVersion == null)
 {

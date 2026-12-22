@@ -20,7 +20,7 @@ namespace Mycelium.Forge.Components.Pages
     /// <summary>
     /// Represents the package discovery and facet filtering page of the Mycelium Forge registry.
     /// </summary>
-    public partial class Packages : ComponentBase
+    public partial class Packages : ViewModelComponent<IPackagesViewModel>
     {
         /// <summary>
         /// Gets or sets the search query parameter supplied from the URL route.
@@ -71,12 +71,6 @@ namespace Mycelium.Forge.Components.Pages
             PackageSortOption.RecentlyUpdated,
             PackageSortOption.Alphabetical
         ];
-
-        /// <summary>
-        /// Gets or sets the view model for the packages discovery page.
-        /// </summary>
-        [Inject]
-        public IPackagesViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Handles changes to the sort option selection and updates search results.

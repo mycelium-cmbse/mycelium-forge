@@ -92,6 +92,12 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationSettings
             this.viewModel = new OrganizationSettingsViewModel(this.databaseSourceMock.Object, this.organizationServiceMock.Object, this.accountServiceMock.Object, this.invitationManagerMock.Object, this.organizationPermissionServiceMock.Object, this.notificationServiceMock.Object, this.userServiceMock.Object, this.loggerMock.Object);
         }
 
+        [TearDown]
+        public void TearDown()
+        {
+            this.viewModel.Dispose();
+        }
+
         [Test]
         public async Task VerifyChangeMemberRole()
         {
@@ -261,6 +267,18 @@ namespace Mycelium.Forge.Tests.ViewModels.OrganizationSettings
                 Assert.That(this.org.Administrator, Does.Not.Contain(newRecipient.Id));
                 this.notificationServiceMock.Verify(x => x.AddNotification(It.IsAny<string>(), "Ownership Transferred", NotificationType.Success), Times.Once);
             }
+        }
+
+        [Test]
+        public void VerifyDispose()
+        {
+            // Case 1: Disposing releases owned invitation manager
+            this.viewModel.Dispose();
+            this.invitationManagerMock.Verify(x => x.Dispose(), Times.Once);
+
+            // Case 2: Subsequent Dispose calls are idempotent
+            this.viewModel.Dispose();
+            this.invitationManagerMock.Verify(x => x.Dispose(), Times.Once);
         }
     }
 }

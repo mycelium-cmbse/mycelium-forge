@@ -94,6 +94,9 @@ namespace Mycelium.Forge.ViewModels.AccountSettings
             this.IsEmailChangeEnabled = authenticationOptions.Value.AllowEmailChange;
 
             this.PendingRequestsManagerViewModel.OnOrganizationAccepted = acceptedOrg => { this.Organizations.Edit(innerList => innerList.AddOrReplace(acceptedOrg)); };
+
+            this.Disposables.Add(this.Organizations);
+            this.Disposables.Add(this.AddressesManagerViewModel);
         }
 
         /// <summary>

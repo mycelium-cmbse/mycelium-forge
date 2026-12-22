@@ -19,7 +19,7 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
     /// <summary>
     /// Represents the package details and release overview page for Mycelium Forge packages.
     /// </summary>
-    public partial class PackageDetails : ComponentBase
+    public partial class PackageDetails : ViewModelComponent<IPackageDetailsViewModel>
     {
         /// <summary>
         /// Gets or sets the navigation manager used for URI navigation.
@@ -44,12 +44,6 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         /// </summary>
         [Parameter]
         public string Tab { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the view model for the package details page.
-        /// </summary>
-        [Inject]
-        public IPackageDetailsViewModel ViewModel { get; set; }
 
         /// <summary>
         /// Gets the available package content tabs.

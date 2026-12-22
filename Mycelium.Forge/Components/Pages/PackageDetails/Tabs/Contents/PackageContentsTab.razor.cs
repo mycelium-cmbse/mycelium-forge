@@ -21,14 +21,8 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
     /// <summary>
     /// Represents the interactive package archive browser tab component for package details.
     /// </summary>
-    public partial class PackageContentsTab : DisposableComponent
+    public partial class PackageContentsTab : ViewModelComponent<IPackageContentsTabViewModel>
     {
-        /// <summary>
-        /// Gets or sets the view model managing archive loading and preview selection.
-        /// </summary>
-        [Inject]
-        public IPackageContentsTabViewModel ViewModel { get; set; }
-
         /// <summary>
         /// Gets or sets the package DTO.
         /// </summary>
@@ -78,13 +72,12 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs.Contents
             : ApiRoutes.GetPackageVersionRawFileRoute(this.Owner.ShortName, this.Package.ShortName, this.PackageVersion.GetVersion(), this.ViewModel.SelectedNode.FullPath);
 
         /// <summary>
-        /// Registers the view model for disposal, subscribes to reactive state changes, and initializes the archive browser asynchronously.
+        /// Subscribes to reactive state changes and initializes the archive browser asynchronously.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous initialization.</returns>
         protected override async Task OnInitializedAsync()
         {
             await base.OnInitializedAsync();
-            this.Disposables.Add(this.ViewModel);
 
             this.Disposables.Add(this.ViewModel.WhenAnyValue(
                 x => x.IsLoading,

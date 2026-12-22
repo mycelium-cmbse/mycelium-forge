@@ -14,7 +14,7 @@ namespace Mycelium.Forge.ViewModels.MyPackages
     /// <summary>
     /// Defines the view model contract for the My Packages page.
     /// </summary>
-    public interface IMyPackagesViewModel
+    public interface IMyPackagesViewModel : IDisposable
     {
         /// <summary>
         /// Gets or sets a value indicating whether the view model is currently loading data.

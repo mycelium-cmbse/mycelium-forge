@@ -21,14 +21,8 @@ namespace Mycelium.Forge.Components.Pages.PackageSettings.Dialogs
     /// <summary>
     /// Represents a modal dialog for transferring package ownership to another account or organization.
     /// </summary>
-    public partial class TransferPackageOwnershipDialog : ComponentBase
+    public partial class TransferPackageOwnershipDialog : ViewModelComponent<ITransferPackageOwnershipDialogViewModel>
     {
-        /// <summary>
-        /// Gets or sets the (injected) <see cref="ITransferPackageOwnershipDialogViewModel" /> used to validate the target scope.
-        /// </summary>
-        [Inject]
-        public ITransferPackageOwnershipDialogViewModel ViewModel { get; set; }
-
         /// <summary>
         /// Gets or sets the cascading dialog reference used to control and close the dialog.
         /// </summary>
