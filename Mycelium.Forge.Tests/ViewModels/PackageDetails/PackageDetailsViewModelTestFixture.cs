@@ -48,6 +48,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
         private UserContext userContext;
         private PackageDetailsViewModel viewModel;
         private PackageVersion version;
+        private PackageVersion newerLowerVersion;
         private Package package;
         private Organization org;
         private PackageType packageType;
@@ -91,7 +92,15 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             {
                 Id = Guid.NewGuid(),
                 Version = "1.3.0",
-                PublicationDate = DateTime.UtcNow.AddDays(-2),
+                PublicationDate = DateTime.UtcNow.AddDays(-10),
+                ApplicableLicenses = [this.license.Id]
+            };
+
+            this.newerLowerVersion = new PackageVersion
+            {
+                Id = Guid.NewGuid(),
+                Version = "1.2.0",
+                PublicationDate = DateTime.UtcNow.AddDays(-1),
                 ApplicableLicenses = [this.license.Id]
             };
 
@@ -102,7 +111,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 ShortName = "ecss-mm-pwr",
                 Owner = orgId,
                 PackageType = typeId,
-                Version = [this.version.Id],
+                Version = [this.version.Id, this.newerLowerVersion.Id],
                 PackageMaintainer = [maintainerId]
             };
 
@@ -150,7 +159,9 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
                 Assert.That(this.viewModel.Package.Name, Is.EqualTo("ECSS-MM-PWR"));
                 Assert.That(this.viewModel.Owner, Is.EqualTo(this.org));
                 Assert.That(this.viewModel.PackageType, Is.EqualTo(this.packageType));
-                Assert.That(this.viewModel.Versions, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.Versions, Has.Count.EqualTo(2));
+                Assert.That(this.viewModel.Versions[0], Is.EqualTo(this.version));
+                Assert.That(this.viewModel.Versions[1], Is.EqualTo(this.newerLowerVersion));
                 Assert.That(this.viewModel.CurrentVersion, Is.EqualTo(this.version));
                 Assert.That(this.viewModel.ApplicableLicenses, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.ApplicableLicenses[0], Is.EqualTo(this.license));
@@ -213,7 +224,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             // Owning organization administrator (not in PackageOwner/PackageMaintainer) has IsUserAdmin == true, CanManageVersions == true, CanManagePackageTeam == true, and duplicate maintainer DTOs are deduplicated
             var orgAdminId = Guid.NewGuid();
             this.org.Administrator = [orgAdminId];
-            
+
             var orgAdminContext = new UserContext
             {
                 AccountId = orgAdminId,
@@ -273,7 +284,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageDetails
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(context, "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>())).ReturnsAsync(ErrorOrFactory.From<IPackage>(this.package));
             this.scopeServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IScope>(this.org)));
             this.packageTypeServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IPackageType>(this.packageType)));
-            this.packageVersionServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IPackageVersion>(this.version)));
+            this.packageVersionServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IPackageVersion>(this.newerLowerVersion, this.version)));
             this.licenseServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == this.license.Id))).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<ILicense>(this.license)));
             this.accountServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ErrorOrFactory.From(ImmutableList.Create<IAccount>(this.maintainer)));
         }

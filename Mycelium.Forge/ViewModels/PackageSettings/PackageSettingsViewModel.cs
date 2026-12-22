@@ -200,7 +200,7 @@ namespace Mycelium.Forge.ViewModels.PackageSettings
 
             this.Maintainers = [.. maintainersTask.Result];
             this.Owners = [.. ownersTask.Result];
-            this.Versions = [.. versionsTask.Result.Cast<PackageVersion>().OrderByDescending(v => v.PublicationDate)];
+            this.Versions = [.. versionsTask.Result.Cast<PackageVersion>().OrderByDescending(v => v.Version, SemanticVersionComparer.Instance)];
             this.CanManagePackage = canUpdatePackageTask.Result.IsSuccess;
             this.CanManageVersions = this.Package.CanManageVersions(this.UserContext, this.Owner);
             this.CanDeletePackage = canDeletePackageTask.Result.IsSuccess;

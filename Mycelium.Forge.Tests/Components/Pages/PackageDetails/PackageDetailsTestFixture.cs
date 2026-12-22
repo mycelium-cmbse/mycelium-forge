@@ -329,6 +329,23 @@ namespace Mycelium.Forge.Tests.Components.Pages.PackageDetails
                 Assert.That(activeSettingsButton, Is.Not.Null);
             }
 
+            // Case: Versions tab receives concrete PackageVersion list
+            var versionsDetailsPage = this.context.Render<PackageDetails>(parameters =>
+            {
+                parameters.Add(p => p.Scope, "starion");
+                parameters.Add(p => p.PackageShortname, "ecss-mm-pwr");
+                parameters.Add(p => p.Tab, PackageTabConstants.Versions);
+            });
+
+            var versionsTab = versionsDetailsPage.FindComponents<PackageVersionsTab>();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(versionsTab, Has.Count.EqualTo(1));
+                Assert.That(versionsTab[0].Instance.Versions, Has.Count.EqualTo(1));
+                Assert.That(versionsTab[0].Instance.Versions[0], Is.EqualTo(this.packageVersion));
+            }
+
             this.SetupAccessFlags(false, true);
             var maintainerPackageDetailsPage = this.context.Render<PackageDetails>();
             var maintainerSettingsButton = maintainerPackageDetailsPage.FindComponents<BbButton>().FirstOrDefault(x => x.Instance.HasId("package-details-settings-button"));

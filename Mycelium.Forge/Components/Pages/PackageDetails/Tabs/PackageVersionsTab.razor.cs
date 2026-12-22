@@ -9,10 +9,13 @@
 
 namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
 {
+    using BlazorBlueprint.Components;
+
     using Microsoft.AspNetCore.Components;
 
     using Mycelium.Forge.Common;
-    using Mycelium.Forge.Extensions;
+    using Mycelium.Forge.Components.Common;
+    using Mycelium.Forge.ViewModels.Rows;
 
     /// <summary>
     /// Represents the release versions history tab component for package details.
@@ -20,10 +23,21 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
     public partial class PackageVersionsTab : ComponentBase
     {
         /// <summary>
-        /// Gets or sets the collection of released version DTOs for the package.
+        /// The default number of versions displayed per page in the versions table.
+        /// </summary>
+        private const int PageSize = 10;
+
+        /// <summary>
+        /// Gets or sets the dialog service used to display the release notes modal.
+        /// </summary>
+        [Inject]
+        public DialogService DialogService { get; set; }
+
+        /// <summary>
+        /// Gets or sets the collection of published package version DTOs for the package.
         /// </summary>
         [Parameter]
-        public IReadOnlyList<IPackageVersion> Versions { get; set; } = [];
+        public List<PackageVersion> Versions { get; set; } = [];
 
         /// <summary>
         /// Gets or sets the owning scope DTO.
@@ -38,49 +52,54 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails.Tabs
         public IPackage Package { get; set; }
 
         /// <summary>
-        /// Gets or sets the collection of quality validation check tuples (Title, Detail, Passed).
+        /// Gets the generated display row view models for the versions table.
         /// </summary>
-        [Parameter]
-        public IReadOnlyList<(string Title, string Detail, bool Passed)> QualityChecks { get; set; } = [];
+        private List<PackageVersionRowViewModel> VersionRows { get; set; } = [];
 
         /// <summary>
-        /// Gets the number of dependent packages or projects using the specified package version.
+        /// Gets a value indicating whether pagination controls should be shown.
         /// </summary>
-        /// <param name="version">The package version DTO.</param>
-        /// <returns>The count of dependents; currently returns 0 because version-specific dependent tracking is not yet supported.</returns>
-        public static int GetDependentCount(IPackageVersion version)
+        private bool HasPagination => this.VersionRows.Count > PageSize;
+
+        /// <summary>
+        /// Method invoked when the component has received parameters from its parent in
+        /// the render tree, and the incoming values have been assigned to properties.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="PackageDetails" /> renders with static SSR while this tab runs with InteractiveServer, so Blazor
+        /// JSON-serializes component parameters across the boundary. Receiving concrete public DTOs and building
+        /// <see cref="PackageVersionRowViewModel" /> instances here keeps the row view model free of JSON serialization
+        /// attributes while preserving its private constructor and init-only properties.
+        /// </remarks>
+        protected override void OnParametersSet()
         {
-            return 0;
+            base.OnParametersSet();
+
+            this.VersionRows = this.Versions?.Count > 0
+                ? [.. PackageVersionRowViewModel.GenerateRows(this.Versions, [this.Package, this.Owner])]
+                : [];
         }
 
         /// <summary>
-        /// Determines whether the specified package version is the latest release.
+        /// Opens the <see cref="TextDialog" /> displaying the release notes for the specified version.
         /// </summary>
-        /// <param name="version">The package version DTO.</param>
-        /// <returns><see langword="true" /> if the version is the latest release; otherwise, <see langword="false" />.</returns>
-        public bool IsLatestVersion(IPackageVersion version)
+        /// <param name="version">The selected package version row view model.</param>
+        /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
+        private async Task OpenReleaseNotesDialog(PackageVersionRowViewModel version)
         {
-            return this.Versions.Count > 0 && version == this.Versions[0];
-        }
+            var parameters = new Dictionary<string, object>
+            {
+                { nameof(TextDialog.Text), version.ReleaseNotes },
+                { nameof(TextDialog.AdditionalClasses), "text-sm" }
+            };
 
-        /// <summary>
-        /// Determines whether the specified package version has passed automated validation checks.
-        /// </summary>
-        /// <param name="version">The package version DTO.</param>
-        /// <returns><see langword="true" /> if the version has passed all quality checks; otherwise, <see langword="false" />.</returns>
-        public bool IsValidated(IPackageVersion version)
-        {
-            return this.QualityChecks.Count > 0 && this.QualityChecks.All(check => check.Passed);
-        }
+            var options = new DialogOpenOptions
+            {
+                Title = $"Release notes \u2014 {version.Version}",
+                Size = DialogSize.Large
+            };
 
-        /// <summary>
-        /// Generates the direct download URL for a package version artifact.
-        /// </summary>
-        /// <param name="version">The package version DTO.</param>
-        /// <returns>The formatted download route URL string.</returns>
-        public string GetDownloadUrl(IPackageVersion version)
-        {
-            return ApiRoutes.GetPackageVersionArtifactRoute(this.Owner.ShortName, this.Package.ShortName, version.GetVersion());
+            await this.DialogService.OpenAsync<TextDialog>(parameters, options);
         }
     }
 }

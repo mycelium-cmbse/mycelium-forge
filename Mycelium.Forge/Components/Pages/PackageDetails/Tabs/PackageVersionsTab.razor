@@ -6,8 +6,11 @@
 
 </copyright>
 ------------------------------------------------------------------------------------------------ *@
+@using Mycelium.Forge.ViewModels.Rows
 
-@if (this.Versions == null || this.Versions.Count == 0)
+@rendermode InteractiveServer
+
+@if (this.VersionRows.Count == 0)
 {
     return;
 }
@@ -20,46 +23,27 @@
         Published versions are immutable: a correction means a new version. Yanked/unlisted versions stay downloadable to existing consumers.
     </p>
 
-    <div class="w-full rounded-lg bg-card border border-border overflow-x-auto mt-1">
-        <BlazorBlueprint.Primitives.Table.BbTable Data="@(this.Versions)"
-                                                  class="w-full text-left text-xs leading-2xs">
-            <BlazorBlueprint.Primitives.Table.BbTableHeader Class="px-4 py-2.5 bg-secondary flex items-center text-3xs leading-4xs font-semibold text-muted-foreground uppercase tracking-wider">
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-40 shrink-0 p-0 text-left font-semibold">
-                    VERSION
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-36 shrink-0 p-0 text-left font-semibold">
-                    PUBLISHED
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-28 shrink-0 p-0 text-left font-semibold">
-                    DEPENDENTS
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-36 shrink-0 p-0 text-left font-semibold">
-                    VALIDATION
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-24 shrink-0 p-0 text-left font-semibold">
-                    SIZE
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-                <div class="flex-1"></div>
-                <BlazorBlueprint.Primitives.Table.BbTableHeaderCell TData="IPackageVersion"
-                                                                    Class="w-13 shrink-0 p-0 text-right font-semibold">
-                </BlazorBlueprint.Primitives.Table.BbTableHeaderCell>
-            </BlazorBlueprint.Primitives.Table.BbTableHeader>
-            <BlazorBlueprint.Primitives.Table.BbTableBody class="divide-y divide-border">
-                @foreach (var ver in this.Versions)
-                {
-                    <BlazorBlueprint.Primitives.Table.BbTableRow @key="ver.Id"
-                                                                 Item="@ver"
-                                                                 class="px-4 py-2.5 flex items-center hover:bg-muted/50 transition-colors">
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-40 shrink-0 flex items-center gap-1.5 p-0">
+    <div class="w-full mt-1">
+        <BbDataTable TData="PackageVersionRowViewModel"
+                     Data="@(this.VersionRows)"
+                     SelectionMode="DataTableSelectionMode.None"
+                     ShowToolbar="false"
+                     ShowPagination="@(this.HasPagination)"
+                     InitialPageSize="@(PageSize)"
+                     AriaLabel="Package versions"
+                     Class="w-full">
+            <Columns>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="string"
+                                   Property="@(ver => ver.Version)"
+                                   Header="Version"
+                                   CellClass="text-xs leading-2xs whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        <div class="flex items-center gap-1.5">
                             <span class="font-semibold @(ver.Listed ? "text-primary" : "text-muted-foreground")">
-                                @(ver.GetVersion())
+                                @(ver.Version)
                             </span>
-                            @if (this.IsLatestVersion(ver))
+                            @if (ver.IsLatest)
                             {
                                 <ForgeBadge Text="Latest"
                                             Class="badge-lifecycle-open"/>
@@ -69,44 +53,100 @@
                                 <ForgeBadge Text="Unlisted"
                                             Class="badge-lifecycle-archived"/>
                             }
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-36 shrink-0 text-muted-foreground p-0">
-                            @(ver.PublicationDate.ToTimeAgo())
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-28 shrink-0 text-foreground-muted p-0">
-                            @(GetDependentCount(ver))
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-36 shrink-0 flex items-center gap-1.5 p-0">
-                            @if (this.IsValidated(ver))
-                            {
-                                <BbBadge Variant="BadgeVariant.Secondary"
-                                         Class="badge-version-state text-success-vivid">
-                                    Validated
-                                </BbBadge>
-                            }
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-24 shrink-0 text-muted-foreground p-0">
-                            @(((long)ver.SizeInBytes).FormatFileSize())
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                        <div class="flex-1"></div>
-                        <BlazorBlueprint.Primitives.Table.BbTableCell class="w-13 shrink-0 text-right p-0">
-                            @if (!ver.Listed)
-                            {
-                                <ForgeBadge Text="Unlisted"
-                                            Class="badge-lifecycle-archived"/>
-                            }
-                            else
-                            {
-                                <a href="@(this.GetDownloadUrl(ver))"
-                                   data-enhance-nav="false"
-                                   class="font-semibold text-primary hover:underline">
-                                    Download
-                                </a>
-                            }
-                        </BlazorBlueprint.Primitives.Table.BbTableCell>
-                    </BlazorBlueprint.Primitives.Table.BbTableRow>
-                }
-            </BlazorBlueprint.Primitives.Table.BbTableBody>
-        </BlazorBlueprint.Primitives.Table.BbTable>
+                        </div>
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="DateTime"
+                                   Property="@(ver => ver.PublicationDate)"
+                                   Header="Published"
+                                   CellClass="text-xs leading-2xs text-muted-foreground whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @(ver.PublicationDate.ToTimeAgo())
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="int"
+                                   Property="@(ver => ver.DependentCount)"
+                                   Header="Dependents"
+                                   CellClass="text-xs leading-2xs text-foreground-muted whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @(ver.DependentCount)
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="bool"
+                                   Property="@(ver => ver.IsValidated)"
+                                   Header="Validation"
+                                   CellClass="text-xs leading-2xs whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @if (ver.IsValidated)
+                        {
+                            <BbBadge Variant="BadgeVariant.Secondary"
+                                     Class="badge-version-state text-success-vivid">
+                                Validated
+                            </BbBadge>
+                        }
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="long"
+                                   Property="@(ver => ver.SizeInBytes)"
+                                   Header="Size"
+                                   CellClass="text-xs leading-2xs text-muted-foreground whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @(ver.SizeInBytes.FormatFileSize())
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="string"
+                                   Id="release-notes"
+                                   Property="@(ver => ver.ReleaseNotes)"
+                                   Header="Release notes"
+                                   CellClass="text-xs leading-2xs whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @if (ver.HasReleaseNotes)
+                        {
+                            <BbButton Variant="ButtonVariant.Ghost"
+                                      Size="ButtonSize.Small"
+                                      Type="ButtonType.Button"
+                                      OnClick="@(() => this.OpenReleaseNotesDialog(ver))"
+                                      Class="h-7 px-2 text-xs font-medium text-primary hover:text-primary">
+                                <LucideIcon Name="file-text"
+                                            Size="13"
+                                            Class="shrink-0"/>
+                                <span>View</span>
+                            </BbButton>
+                        }
+                        else
+                        {
+                            <span class="text-muted-foreground">&mdash;</span>
+                        }
+                    </CellTemplate>
+                </BbDataTableColumn>
+                <BbDataTableColumn TData="PackageVersionRowViewModel"
+                                   TValue="string"
+                                   Id="actions"
+                                   Property="@(ver => ver.DownloadUrl)"
+                                   Header=""
+                                   CellClass="text-xs leading-2xs text-right whitespace-nowrap">
+                    <CellTemplate Context="ver">
+                        @if (!ver.Listed)
+                        {
+                            <ForgeBadge Text="Unlisted"
+                                        Class="badge-lifecycle-archived"/>
+                        }
+                        else
+                        {
+                            <a href="@(ver.DownloadUrl)"
+                               data-enhance-nav="false"
+                               class="font-semibold text-primary hover:underline">
+                                Download
+                            </a>
+                        }
+                    </CellTemplate>
+                </BbDataTableColumn>
+            </Columns>
+        </BbDataTable>
     </div>
 </ForgeCard>

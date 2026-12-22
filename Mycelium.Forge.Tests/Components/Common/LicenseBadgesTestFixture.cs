@@ -108,15 +108,25 @@ namespace Mycelium.Forge.Tests.Components.Common
         public async Task VerifyOpenLicenseTextDialog()
         {
             var dialogService = this.context.Services.GetRequiredService<DialogService>();
+            var dialogProvider = this.context.Render<BbDialogProvider>();
             var badgesComponent = this.context.Render<LicenseBadges>(parameters => parameters.Add(x => x.Licenses, [this.apacheLicense, this.mitLicense]));
 
+            // Case 1: Clicking a license button opens TextDialog with license text and font-mono text-xs AdditionalClasses
             var buttons = badgesComponent.FindComponents<BbButton>();
             Assert.That(buttons, Has.Count.EqualTo(2));
 
             _ = badgesComponent.InvokeAsync(() => buttons[0].Find("button").ClickAsync());
+            await dialogProvider.WaitForAssertionAsync(() => Assert.That(dialogService.Dialogs, Has.Count.EqualTo(1)));
 
-            Assert.That(dialogService.Dialogs, Has.Count.EqualTo(1));
+            var textDialog = dialogProvider.FindComponent<TextDialog>();
 
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(textDialog.Instance.Text, Is.EqualTo(this.apacheLicense.LicenseText));
+                Assert.That(textDialog.Instance.AdditionalClasses, Is.EqualTo("font-mono text-xs"));
+            }
+
+            // Case 2: Null license does not open a dialog
             await badgesComponent.Instance.OpenLicenseTextDialog(null!);
             Assert.That(dialogService.Dialogs, Has.Count.EqualTo(1));
         }

@@ -55,6 +55,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
         private Organization ownerScope;
         private Account userAccount;
         private PackageVersion version;
+        private PackageVersion newerLowerVersion;
 
         [SetUp]
         public void SetUp()
@@ -74,6 +75,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
             var ownerScopeId = Guid.NewGuid();
             var packageId = Guid.NewGuid();
             var versionId = Guid.NewGuid();
+            var newerLowerVersionId = Guid.NewGuid();
 
             this.userContext = new UserContext
             {
@@ -95,7 +97,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
                 Owner = ownerScopeId,
                 PackageOwner = [userId],
                 PackageMaintainer = [userId],
-                Version = [versionId],
+                Version = [versionId, newerLowerVersionId],
                 Visibility = VisibilityKind.PUBLIC
             };
 
@@ -128,6 +130,15 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
                 Id = versionId,
                 Owner = packageId,
                 Version = "1.0.0",
+                Listed = true,
+                PublicationDate = DateTime.UtcNow.AddDays(-10)
+            };
+
+            this.newerLowerVersion = new PackageVersion
+            {
+                Id = newerLowerVersionId,
+                Owner = packageId,
+                Version = "0.9.0",
                 Listed = true,
                 PublicationDate = DateTime.UtcNow
             };
@@ -275,7 +286,9 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
                 Assert.That(this.viewModel.Owner, Is.EqualTo(this.ownerScope));
                 Assert.That(this.viewModel.Maintainers, Has.Count.EqualTo(1));
                 Assert.That(this.viewModel.Owners, Has.Count.EqualTo(1));
-                Assert.That(this.viewModel.Versions, Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.Versions, Has.Count.EqualTo(2));
+                Assert.That(this.viewModel.Versions[0], Is.EqualTo(this.version));
+                Assert.That(this.viewModel.Versions[1], Is.EqualTo(this.newerLowerVersion));
                 Assert.That(this.viewModel.CanManagePackage, Is.True);
                 Assert.That(this.viewModel.CanManagePackageTeam, Is.True);
                 Assert.That(this.viewModel.CanManageVersions, Is.True);
@@ -335,7 +348,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
             // Scenario 5: Owning organization administrator (not in PackageOwner/Maintainer) gets full owner capabilities
             var orgAdminId = Guid.NewGuid();
             this.ownerScope.Administrator = [orgAdminId];
-           
+
             var orgAdminContext = new UserContext
             {
                 AccountId = orgAdminId,
@@ -362,7 +375,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
             // Scenario 6: Owning organization member (not Administrator, not in PackageOwner/Maintainer) has no management capabilities
             var orgMemberId = Guid.NewGuid();
             this.ownerScope.Member = [orgMemberId];
-            
+
             var orgMemberContext = new UserContext
             {
                 AccountId = orgMemberId,
@@ -679,7 +692,7 @@ namespace Mycelium.Forge.Tests.ViewModels.PackageSettings
             this.packageServiceMock.Setup(x => x.ReadByCoordinateAsync(context, "starion", "ecss-mm-pwr", false, It.IsAny<CancellationToken>())).ReturnsAsync(targetPackage);
             this.scopeServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IScope>(this.ownerScope));
             this.accountServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IAccount>(this.userAccount));
-            this.packageVersionServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.version));
+            this.packageVersionServiceMock.Setup(x => x.ReadAsync(context, It.IsAny<CancellationToken>(), It.IsAny<Guid[]>())).ReturnsAsync(ImmutableList.Create<IPackageVersion>(this.newerLowerVersion, this.version));
         }
     }
 }

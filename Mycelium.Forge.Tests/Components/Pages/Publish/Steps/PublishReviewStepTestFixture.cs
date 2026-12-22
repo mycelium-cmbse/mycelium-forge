@@ -11,7 +11,6 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
 {
     using System;
     using System.Collections.Generic;
-    using System.Linq;
     using System.Threading.Tasks;
 
     using BlazorBlueprint.Components;
@@ -66,7 +65,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.apacheLicense = new License { Id = Guid.NewGuid(), Name = "Apache License 2.0", SpdxIdentifier = "Apache-2.0", LicenseText = "Apache text" };
             this.mitLicense = new License { Id = Guid.NewGuid(), Name = "MIT License", SpdxIdentifier = "MIT", LicenseText = "MIT text" };
 
-            this.packageVersion = new PackageVersion { Version = "1.0.0", ApplicableLicenses = [this.mitLicense.Id] };
+            this.packageVersion = new PackageVersion { Version = "1.0.0", ApplicableLicenses = [this.mitLicense.Id], ReleaseNotes = "Initial release notes" };
             this.scope = new Organization { Id = Guid.NewGuid(), Name = "Org", ShortName = "org" };
             this.validationChecks = [];
             this.stagedArtefact = new PublishArtefactModel { FileName = "pkg.kpar", Format = "SysML v2", SizeInBytes = 1024 };
@@ -105,6 +104,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("https://github.com/org/repo"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("tag1, tag2"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("dep1 >=1.0.0"));
+                Assert.That(step.GetReleaseNotesText(), Is.EqualTo("Initial release notes"));
+                Assert.That(renderedStep.Markup, Does.Contain("Release notes"));
+                Assert.That(renderedStep.Markup, Does.Contain("Initial release notes"));
                 Assert.That(step.GetValidationStatusText(), Is.EqualTo("Passed all validation checks"));
             }
 
@@ -119,6 +121,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
             this.package.HomepageUrl = string.Empty;
             this.package.DocumentationUrl = "   ";
             this.package.RepositoryUrl = null;
+            this.packageVersion.ReleaseNotes = "   ";
+
+            var emptyReleaseNotesStep = this.context.Render<PublishReviewStep>(p => p.Add(x => x.ViewModel, this.viewModelMock.Object));
 
             using (Assert.EnterMultipleScope())
             {
@@ -128,6 +133,9 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(step.GetRepositoryUrlText(), Is.EqualTo("None"));
                 Assert.That(step.GetTagsText(), Is.EqualTo("None"));
                 Assert.That(step.GetDependenciesText(), Is.EqualTo("None"));
+                Assert.That(step.GetReleaseNotesText(), Is.EqualTo("None"));
+                Assert.That(emptyReleaseNotesStep.Markup, Does.Contain("Release notes"));
+                Assert.That(emptyReleaseNotesStep.Markup, Does.Contain("None"));
             }
 
             // Case 4: Validation warnings and errors affect review status text
@@ -231,7 +239,7 @@ namespace Mycelium.Forge.Tests.Components.Pages.Publish.Steps
                 Assert.That(populatedStep.Instance.HasReadme, Is.True);
                 Assert.That(collapsible, Is.Not.Null);
                 Assert.That(markdown, Is.Not.Null);
-                Assert.That(markdown!.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
+                Assert.That(markdown.Instance.Content, Is.EqualTo(this.packageVersion.Readme));
                 Assert.That(populatedStep.Markup, Does.Contain("README preview"));
                 Assert.That(populatedStep.Markup, Does.Contain("<h1"));
                 Assert.That(populatedStep.Markup, Does.Contain("Review Title</h1>"));

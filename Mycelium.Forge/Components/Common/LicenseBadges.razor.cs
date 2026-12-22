@@ -16,7 +16,7 @@ namespace Mycelium.Forge.Components.Common
     using Mycelium.Forge.Common;
 
     /// <summary>
-    /// Displays one or more interactive license badges that open <see cref="LicenseTextDialog" /> on click,
+    /// Displays one or more interactive license badges that open <see cref="TextDialog" /> on click,
     /// or render as navigation links when <see cref="HrefSelector" /> is supplied.
     /// </summary>
     public partial class LicenseBadges : ComponentBase
@@ -47,13 +47,13 @@ namespace Mycelium.Forge.Components.Common
 
         /// <summary>
         /// Gets or sets an optional URL selector for each license badge.
-        /// When provided, badges render as anchor links instead of buttons opening <see cref="LicenseTextDialog" />.
+        /// When provided, badges render as anchor links instead of buttons opening <see cref="TextDialog" />.
         /// </summary>
         [Parameter]
         public Func<ILicense, string> HrefSelector { get; set; }
 
         /// <summary>
-        /// Opens the <see cref="LicenseTextDialog" /> showing the full legal text for the selected <see cref="ILicense" />.
+        /// Opens the <see cref="TextDialog" /> showing the full legal text for the selected <see cref="ILicense" />.
         /// </summary>
         /// <param name="license">The <see cref="ILicense" /> to display.</param>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
@@ -66,7 +66,8 @@ namespace Mycelium.Forge.Components.Common
 
             var parameters = new Dictionary<string, object>
             {
-                { nameof(LicenseTextDialog.License), license }
+                { nameof(TextDialog.Text), license.LicenseText },
+                { nameof(TextDialog.AdditionalClasses), "font-mono text-xs" }
             };
 
             var options = new DialogOpenOptions
@@ -76,7 +77,7 @@ namespace Mycelium.Forge.Components.Common
                 Size = DialogSize.Large
             };
 
-            await this.DialogService.OpenAsync<LicenseTextDialog>(parameters, options);
+            await this.DialogService.OpenAsync<TextDialog>(parameters, options);
         }
     }
 }
