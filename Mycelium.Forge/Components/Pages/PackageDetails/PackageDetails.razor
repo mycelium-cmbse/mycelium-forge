@@ -146,8 +146,7 @@
             }
             else if (this.SelectedContentTab == PackageTabConstants.Versions)
             {
-                <PackageVersionsTab Versions="@(this.ViewModel.Versions)"
-                                    QualityChecks="@(this.ViewModel.QualityChecks)"
+                <PackageVersionsTab Versions="@(this.GetPackageVersions())"
                                     Owner="@(this.ViewModel.Owner)"
                                     Package="@(this.ViewModel.Package)"/>
             }

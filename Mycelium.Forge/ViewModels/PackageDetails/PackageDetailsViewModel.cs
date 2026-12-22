@@ -300,7 +300,7 @@ namespace Mycelium.Forge.ViewModels.PackageDetails
             var packageType = packageTypeTask.Result;
 
             var versions = versionsTask.Result
-                .OrderByDescending(v => v.PublicationDate)
+                .OrderByDescending(v => v.Version, SemanticVersionComparer.Instance)
                 .ToList();
 
             var selectedVersion = versions[0];

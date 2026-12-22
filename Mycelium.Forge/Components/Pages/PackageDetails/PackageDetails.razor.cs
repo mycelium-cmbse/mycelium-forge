@@ -220,6 +220,15 @@ namespace Mycelium.Forge.Components.Pages.PackageDetails
         }
 
         /// <summary>
+        /// Gets the concrete package version DTOs for the interactive versions tab.
+        /// </summary>
+        /// <returns>A list of <see cref="PackageVersion" /> instances.</returns>
+        private List<PackageVersion> GetPackageVersions()
+        {
+            return this.ViewModel.Versions.OfType<PackageVersion>().ToList();
+        }
+
+        /// <summary>
         /// Collects the configured external links for the package in display order.
         /// </summary>
         /// <returns>A read-only list of link labels and target URLs.</returns>

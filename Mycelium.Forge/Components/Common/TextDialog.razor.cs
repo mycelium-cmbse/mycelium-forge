@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-// <copyright file="LicenseTextDialog.razor.cs" company="Starion Group S.A.">
+// <copyright file="TextDialog.razor.cs" company="Starion Group S.A.">
 // 
 //   Copyright 2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -13,12 +13,10 @@ namespace Mycelium.Forge.Components.Common
 
     using Microsoft.AspNetCore.Components;
 
-    using Mycelium.Forge.Common;
-
     /// <summary>
-    /// Represents a modal dialog displaying the full legal text of a supported <see cref="ILicense" />.
+    /// Represents a reusable modal dialog for displaying read-only plain or monospace text content.
     /// </summary>
-    public partial class LicenseTextDialog : ComponentBase
+    public partial class TextDialog : ComponentBase
     {
         /// <summary>
         /// Gets or sets the cascading dialog reference used to close the dialog.
@@ -27,13 +25,24 @@ namespace Mycelium.Forge.Components.Common
         public IDialogReference DialogReference { get; set; }
 
         /// <summary>
-        /// Gets or sets the <see cref="ILicense" /> whose details and full text are displayed.
+        /// Gets or sets the text content displayed in the dialog.
         /// </summary>
         [Parameter]
-        public ILicense License { get; set; }
+        public string Text { get; set; }
 
         /// <summary>
-        /// Closes the license text dialog.
+        /// Gets or sets optional additional CSS classes applied to the scrollable text container.
+        /// </summary>
+        [Parameter]
+        public string AdditionalClasses { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets a value indicating whether the dialog has text content to render.
+        /// </summary>
+        public bool HasText => !string.IsNullOrWhiteSpace(this.Text);
+
+        /// <summary>
+        /// Closes the text dialog.
         /// </summary>
         /// <returns>A <see cref="Task" /> representing the asynchronous operation.</returns>
         public async Task OnCloseClicked()

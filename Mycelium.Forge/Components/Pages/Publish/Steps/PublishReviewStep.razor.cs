@@ -140,6 +140,15 @@ namespace Mycelium.Forge.Components.Pages.Publish.Steps
         }
 
         /// <summary>
+        /// Gets the formatted release notes text or "None" when unspecified.
+        /// </summary>
+        /// <returns>The release notes display string.</returns>
+        public string GetReleaseNotesText()
+        {
+            return GetOptionalText(this.ViewModel.PackageVersion.ReleaseNotes);
+        }
+
+        /// <summary>
         /// Gets the formatted homepage URL text or "None" when unspecified.
         /// </summary>
         /// <returns>The homepage URL display string.</returns>
