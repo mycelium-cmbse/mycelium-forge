@@ -50,10 +50,12 @@ namespace Mycelium.Forge.ViewModels.OrganizationDetails
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="addressService">The (injected) <see cref="IAddressService" />.</param>
+        /// <param name="countryService">The (injected) <see cref="ICountryService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
         /// <param name="organizationPermissionService">The (injected) <see cref="IOrganizationPermissionService" />.</param>
         /// <param name="logger">The (injected) <see cref="ILogger{OrganizationDetailsViewModel}" />.</param>
-        public OrganizationDetailsViewModel(IDatabaseSource databaseSource, IOrganizationService organizationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService, IOrganizationPermissionService organizationPermissionService, ILogger<OrganizationDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, userService)
+        public OrganizationDetailsViewModel(IDatabaseSource databaseSource, IOrganizationService organizationService, IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IAddressService addressService, ICountryService countryService, IUserService userService, IOrganizationPermissionService organizationPermissionService, ILogger<OrganizationDetailsViewModel> logger) : base(packageService, packageVersionService, packageTypeService, addressService, countryService, userService)
         {
             this.databaseSource = databaseSource;
             this.organizationService = organizationService;
@@ -80,6 +82,7 @@ namespace Mycelium.Forge.ViewModels.OrganizationDetails
         public async Task InitializeViewModel(string shortName, CancellationToken cancellationToken = default)
         {
             this.Organization = null;
+            this.FormattedAddress = string.Empty;
             this.IsUserAdmin = false;
             this.Packages = [];
 
@@ -102,6 +105,7 @@ namespace Mycelium.Forge.ViewModels.OrganizationDetails
                 this.IsUserAdmin = updatePermissionResult.IsSuccess;
 
                 await this.LoadOwnedPackagesAsync(userContext, this.Organization, cancellationToken);
+                await this.LoadPrimaryAddressAsync(userContext, this.Organization, cancellationToken);
             }
             catch (Exception ex)
             {

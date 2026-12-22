@@ -5,30 +5,16 @@
       "entity": "Address",
       "behaviorType": "ScopeItem",
       "configuration": {
-        "OwnerProperty": "Owner",
-        "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
-        "PlatformManagePermission": "ManageOrganizations",
-        "ReadBypassPermissions": [
-          "ViewOrganizationMemberList",
-          "ViewAllOrganizations",
-          "ViewAllAccounts"
-        ]
+        "PlatformManagePermission": "ManageOrganizations"
       }
     },
     {
       "entity": "ProfileLink",
       "behaviorType": "ScopeItem",
       "configuration": {
-        "OwnerProperty": "Owner",
-        "ScopeEntity": "Organization",
         "PersonalManagePermission": "ManageOwnProfile",
-        "PlatformManagePermission": "ManageOrganizations",
-        "ReadBypassPermissions": [
-          "ViewOrganizationMemberList",
-          "ViewAllOrganizations",
-          "ViewAllAccounts"
-        ]
+        "PlatformManagePermission": "ManageOrganizations"
       }
     },
     {

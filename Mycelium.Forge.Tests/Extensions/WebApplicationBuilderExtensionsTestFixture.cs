@@ -79,9 +79,6 @@ namespace Mycelium.Forge.Tests.Extensions
             }
         }
 
-        /// <summary>
-        /// Verifies that <see cref="WebApplicationBuilderExtensions.RegisterServices" /> registers services and memory cache.
-        /// </summary>
         [Test]
         public void VerifyRegisterServices()
         {
@@ -91,12 +88,15 @@ namespace Mycelium.Forge.Tests.Extensions
             var memoryCache = app.Services.GetService<IMemoryCache>();
             var stagingService = app.Services.GetService<IFileUploadStagingService>();
             var publishServiceDescriptor = this.builder.Services.FirstOrDefault(x => x.ServiceType == typeof(IPackagePublishService));
+            var scopeServiceDescriptors = this.builder.Services.Where(x => x.ServiceType == typeof(IScopeService)).ToList();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(memoryCache, Is.Not.Null);
                 Assert.That(stagingService, Is.Not.Null);
                 Assert.That(publishServiceDescriptor, Is.Not.Null);
+                Assert.That(scopeServiceDescriptors, Has.Count.EqualTo(1));
+                Assert.That(scopeServiceDescriptors, Has.One.Matches<ServiceDescriptor>(d => d.ImplementationType == typeof(ScopeService) && d.Lifetime == ServiceLifetime.Scoped));
             }
         }
 

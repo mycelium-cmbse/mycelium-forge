@@ -120,11 +120,6 @@ namespace Mycelium.Forge.Generator.Constants
         public const string BypassPermissions = "BypassPermissions";
 
         /// <summary>
-        /// Configuration key for ReadBypassPermissions.
-        /// </summary>
-        public const string ReadBypassPermissions = "ReadBypassPermissions";
-
-        /// <summary>
         /// Configuration key for AdminPermission.
         /// </summary>
         public const string AdminPermission = "AdminPermission";

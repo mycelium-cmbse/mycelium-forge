@@ -21,6 +21,16 @@ namespace Mycelium.Forge.ViewModels
     public abstract class ScopeDetailsViewModelBase
     {
         /// <summary>
+        /// The (injected) <see cref="IAddressService" /> used to retrieve address data.
+        /// </summary>
+        private readonly IAddressService addressService;
+
+        /// <summary>
+        /// The (injected) <see cref="ICountryService" /> used to retrieve country data.
+        /// </summary>
+        private readonly ICountryService countryService;
+
+        /// <summary>
         /// The (injected) <see cref="IPackageService" /> used to retrieve package data.
         /// </summary>
         private readonly IPackageService packageService;
@@ -41,12 +51,16 @@ namespace Mycelium.Forge.ViewModels
         /// <param name="packageService">The (injected) <see cref="IPackageService" />.</param>
         /// <param name="packageVersionService">The (injected) <see cref="IPackageVersionService" />.</param>
         /// <param name="packageTypeService">The (injected) <see cref="IPackageTypeService" />.</param>
+        /// <param name="addressService">The (injected) <see cref="IAddressService" />.</param>
+        /// <param name="countryService">The (injected) <see cref="ICountryService" />.</param>
         /// <param name="userService">The (injected) <see cref="IUserService" />.</param>
-        protected ScopeDetailsViewModelBase(IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IUserService userService)
+        protected ScopeDetailsViewModelBase(IPackageService packageService, IPackageVersionService packageVersionService, IPackageTypeService packageTypeService, IAddressService addressService, ICountryService countryService, IUserService userService)
         {
             this.packageService = packageService;
             this.packageVersionService = packageVersionService;
             this.packageTypeService = packageTypeService;
+            this.addressService = addressService;
+            this.countryService = countryService;
             this.UserService = userService;
         }
 
@@ -54,6 +68,11 @@ namespace Mycelium.Forge.ViewModels
         /// Gets the (injected) <see cref="IUserService" /> used to retrieve the current user context.
         /// </summary>
         protected IUserService UserService { get; }
+
+        /// <summary>
+        /// Gets or sets the formatted primary address (locality and country) of the scope.
+        /// </summary>
+        public string FormattedAddress { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the collection of package rows published by the scope.
@@ -83,6 +102,37 @@ namespace Mycelium.Forge.ViewModels
             var packageTypes = packageTypesTask.Result;
 
             this.Packages = PackageRowViewModel.GenerateRows(packages, [scope, .. packageVersions, .. packageTypes]);
+        }
+
+        /// <summary>
+        /// Loads the primary address (falling back to the first address) for the specified scope and formats its locality and country.
+        /// </summary>
+        /// <param name="userContext">The contextual user information and assigned roles.</param>
+        /// <param name="scope">The owning <see cref="IScope" /> instance.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>A <see cref="Task" /> representing the asynchronous load operation.</returns>
+        protected async Task LoadPrimaryAddressAsync(IUserContext userContext, IScope scope, CancellationToken cancellationToken)
+        {
+            var addressId = scope.PrimaryAddress ?? (scope.Address.Count > 0 ? scope.Address[0] : null);
+
+            if (!addressId.HasValue)
+            {
+                this.FormattedAddress = string.Empty;
+                return;
+            }
+
+            var address = await this.addressService.ReadOrNull(userContext, addressId.Value, cancellationToken);
+
+            if (address == null)
+            {
+                this.FormattedAddress = string.Empty;
+                return;
+            }
+
+            var country = await this.countryService.ReadOrNull(userContext, address.Country, cancellationToken);
+
+            string[] parts = [address.Locality, country?.Name];
+            this.FormattedAddress = string.Join(", ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
         }
     }
 }

@@ -39,7 +39,11 @@
   {
     "@type": "Account",
     "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601",
-    "address": [],
+    "address": [
+      {
+        "@id": "f1a00001-4b95-4c00-8e18-2c3316010001"
+      }
+    ],
     "apiKey": [],
     "avatarBlobReference": null,
     "billingEmail": null,
@@ -48,7 +52,7 @@
     "email": "regis.andre@starion.eu",
     "modifiedAt": "0001-01-01T00:00:00",
     "name": "R. Andr\u00E9",
-    "origin": "Toulouse, France",
+    "origin": "local",
     "ownedOrganizationInvitation": [],
     "ownedPackage": [],
     "ownedPackageInvitation": [
@@ -59,7 +63,9 @@
     "owner": {
       "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
     },
-    "primaryAddress": null,
+    "primaryAddress": {
+      "@id": "f1a00001-4b95-4c00-8e18-2c3316010001"
+    },
     "profileLink": [],
     "shortName": "r-andre",
     "status": "ACTIVE",
@@ -184,7 +190,11 @@
   {
     "@type": "Organization",
     "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078",
-    "address": [],
+    "address": [
+      {
+        "@id": "f1a00002-4b95-4c00-8e18-a168662f0078"
+      }
+    ],
     "administrator": [
       {
         "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
@@ -214,12 +224,14 @@
     ],
     "modifiedAt": "0001-01-01T00:00:00",
     "name": "Starion Group",
-    "origin": "Systems engineering models and ECSS mission libraries for early-phase spacecraft design.",
+    "origin": "local",
     "ownedPackage": [],
     "owner": {
       "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
     },
-    "primaryAddress": null,
+    "primaryAddress": {
+      "@id": "f1a00002-4b95-4c00-8e18-a168662f0078"
+    },
     "profileLink": [],
     "shortName": "starion",
     "status": "ACTIVE",
@@ -228,7 +240,11 @@
   {
     "@type": "Organization",
     "@id": "d41ead96-135a-46c3-ba22-36078fa9fc40",
-    "address": [],
+    "address": [
+      {
+        "@id": "f1a00003-4b95-4c00-8e18-36078fa9fc40"
+      }
+    ],
     "administrator": [
       {
         "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331603"
@@ -249,12 +265,14 @@
     ],
     "modifiedAt": "0001-01-01T00:00:00",
     "name": "European Space Agency",
-    "origin": "European Space Agency engineering libraries and flight dynamics models.",
+    "origin": "local",
     "ownedPackage": [],
     "owner": {
       "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
     },
-    "primaryAddress": null,
+    "primaryAddress": {
+      "@id": "f1a00003-4b95-4c00-8e18-36078fa9fc40"
+    },
     "profileLink": [],
     "shortName": "esa",
     "status": "ACTIVE",
@@ -263,7 +281,11 @@
   {
     "@type": "Organization",
     "@id": "ab0fdd5a-156c-48a0-9d26-93bb9aec99e5",
-    "address": [],
+    "address": [
+      {
+        "@id": "f1a00004-4b95-4c00-8e18-93bb9aec99e5"
+      }
+    ],
     "administrator": [
       {
         "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
@@ -281,12 +303,14 @@
     ],
     "modifiedAt": "0001-01-01T00:00:00",
     "name": "Object Management Group",
-    "origin": "Official SysML v2 and KerML specification standard libraries.",
+    "origin": "local",
     "ownedPackage": [],
     "owner": {
       "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
     },
-    "primaryAddress": null,
+    "primaryAddress": {
+      "@id": "f1a00004-4b95-4c00-8e18-93bb9aec99e5"
+    },
     "profileLink": [],
     "shortName": "omg",
     "status": "ACTIVE",
@@ -1172,5 +1196,73 @@
       2,
       3
     ]
+  },
+  {
+    "@type": "Address",
+    "@id": "f1a00001-4b95-4c00-8e18-2c3316010001",
+    "addressLine1": "10 Avenue de l'Europe",
+    "addressLine2": null,
+    "country": {
+      "@id": "fddea958-57b9-400e-a44e-5a4781716164"
+    },
+    "createdAt": "0001-01-01T00:00:00",
+    "locality": "Toulouse",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "c7e6d9d6-f1c4-4b95-b66f-8e182c331601"
+    },
+    "postalCode": "31400",
+    "region": "Occitanie"
+  },
+  {
+    "@type": "Address",
+    "@id": "f1a00002-4b95-4c00-8e18-a168662f0078",
+    "addressLine1": "Keplerlaan 1",
+    "addressLine2": null,
+    "country": {
+      "@id": "30ff3e18-7a32-4669-a929-7b37e751936f"
+    },
+    "createdAt": "0001-01-01T00:00:00",
+    "locality": "Noordwijk",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "4d66a55b-0455-4ae0-9be8-a168662f0078"
+    },
+    "postalCode": "2201 AZ",
+    "region": "South Holland"
+  },
+  {
+    "@type": "Address",
+    "@id": "f1a00003-4b95-4c00-8e18-36078fa9fc40",
+    "addressLine1": "8-10 rue Mario Nikis",
+    "addressLine2": null,
+    "country": {
+      "@id": "fddea958-57b9-400e-a44e-5a4781716164"
+    },
+    "createdAt": "0001-01-01T00:00:00",
+    "locality": "Paris",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "d41ead96-135a-46c3-ba22-36078fa9fc40"
+    },
+    "postalCode": "75015",
+    "region": "Ile-de-France"
+  },
+  {
+    "@type": "Address",
+    "@id": "f1a00004-4b95-4c00-8e18-93bb9aec99e5",
+    "addressLine1": "9C Medway Road",
+    "addressLine2": null,
+    "country": {
+      "@id": "7ded82c6-b9d7-4daf-ae63-1e6c5351fb57"
+    },
+    "createdAt": "0001-01-01T00:00:00",
+    "locality": "Milford",
+    "modifiedAt": "0001-01-01T00:00:00",
+    "owner": {
+      "@id": "ab0fdd5a-156c-48a0-9d26-93bb9aec99e5"
+    },
+    "postalCode": "01757",
+    "region": "Massachusetts"
   }
 ]

@@ -3264,9 +3264,9 @@
     "@type": "PackageType",
     "@id": "2ba41b61-930d-4ff4-a3ca-5251fe1c8968",
     "createdAt": "0001-01-01T00:00:00",
-    "description": "Concurrent Design Platform COMET data definitions.",
+    "description": "ECSS-E-TM-10-25 Annex C concurrent engineering data model.",
     "modifiedAt": "0001-01-01T00:00:00",
-    "name": "Cdp4Comet",
+    "name": "ECSS-E-TM-10-25 Annex C",
     "owner": {
       "@id": "81c8e063-2ccc-4cd4-8b6c-44ed45d30730"
     }

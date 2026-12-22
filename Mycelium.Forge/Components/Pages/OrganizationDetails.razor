@@ -15,5 +15,6 @@
 }
 
 <ScopeDetails Scope="@(this.ViewModel.Organization)"
+              Address="@(this.ViewModel.FormattedAddress)"
               Packages="@(this.ViewModel.Packages)"
               ShowSettingsButton="@(this.ViewModel.IsUserAdmin)"/>

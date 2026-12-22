@@ -57,6 +57,11 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
         {
             entityPermissions = entityDefinitions ?? [];
             entityBehaviors = behaviorDefinitions ?? [];
+
+            foreach (var helper in BehaviorTypeHelpers.Values)
+            {
+                helper.ClearConfigurationCache();
+            }
         }
 
         /// <summary>
@@ -98,9 +103,9 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers
             entityBehaviors.TryGetValue(className, out var behavior);
             entityPermissions.TryGetValue(className, out var permission);
 
-            if (behavior != null && BehaviorTypeHelpers.TryGetValue(behavior.BehaviorType, out var helper))
+            if (behavior != null && BehaviorTypeHelpers.TryGetValue(behavior.BehaviorType, out var helper) && helper.HandlesOperation(Operations.Read))
             {
-                return helper.BuildReadFilterPredicate(@class, permission, behavior, name => BuildVisibilityPredicate(name));
+                return helper.BuildReadFilterPredicate(@class, permission, behavior, name => BuildVisibilityPredicate(name, @class?.QueryClassByName(name)));
             }
 
             return BuildDefaultVisibilityPredicate(className, permission);

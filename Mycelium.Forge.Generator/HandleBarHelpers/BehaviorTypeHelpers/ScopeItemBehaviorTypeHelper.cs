@@ -16,6 +16,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
     using Mycelium.Forge.Generator.Extensions;
     using Mycelium.Forge.Generator.Models;
 
+    using uml4net.Extensions;
     using uml4net.StructuredClassifiers;
 
     /// <summary>
@@ -45,6 +46,17 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         }
 
         /// <summary>
+        /// Returns any additional namespaces required as <c>using</c> directives by the generated permission service.
+        /// </summary>
+        /// <param name="definition">The entity permission definition.</param>
+        /// <param name="behavior">The behavior definition.</param>
+        /// <returns>The collection of additional namespace names.</returns>
+        public override IEnumerable<string> GetAdditionalUsings(EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
+        {
+            return ["Mycelium.Forge.Dal.Services"];
+        }
+
+        /// <summary>
         /// Writes the create permission verification implementation body.
         /// </summary>
         /// <param name="stringBuilder">The <see cref="StringBuilder" /> to write code into.</param>
@@ -68,12 +80,7 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         public override void WriteIsAllowedToRead(StringBuilder stringBuilder, IClass @class, EntityPermissionDefinition definition, EntityBehaviorDefinition behavior)
         {
             var config = this.GetConfiguration(definition, behavior);
-
-            var bypassArg = config.ReadBypassPermissions.Length > 0
-                ? $"[{string.Join(", ", config.ReadBypassPermissions.Select(p => $"PermissionKind.{p}"))}]"
-                : "null";
-
-            stringBuilder.Append($"            return await ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, thing.{config.OwnerProperty}, this.{config.ScopeServiceField}, transaction, {bypassArg});");
+            stringBuilder.Append($"            return await ScopeItemPermissionHelper.IsAllowedToReadScopeItem(userContext, thing.{config.OwnerProperty}, this.{config.ScopeServiceField}, \"{@class.Name.ToLowerInvariant()}\", transaction);");
         }
 
         /// <summary>
@@ -130,20 +137,34 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
         /// <returns>The SQL predicate string, or empty string if unrestricted.</returns>
         public override string BuildReadFilterPredicate(IClass @class, EntityPermissionDefinition definition, EntityBehaviorDefinition behavior, Func<string, string> resolveEntityPredicate)
         {
-            var entityName = behavior.EntityName;
             var config = this.GetConfiguration(definition, behavior);
-            var bypassSql = string.Join(" OR ", config.ReadBypassPermissions.Select(p => $"@can{p} = true"));
-            var memberCheck = ManyToManyPredicateBuilder.BuildCallerAccountExistsClause(config.ScopeEntity, "member", entityName, config.OwnerColumn);
-            var administratorCheck = ManyToManyPredicateBuilder.BuildCallerAccountExistsClause(config.ScopeEntity, "administrator", entityName, config.OwnerColumn);
+            var targetScopeClasses = ResolveTargetScopeClasses(@class, config.ScopeEntity);
+            var resolvedScopes = targetScopeClasses.Select(sc => (ScopeClass: sc, Predicate: resolveEntityPredicate(sc.Name))).ToList();
 
-            return $"""
-                                        {bypassSql}
-                                        OR (@callerAccountId IS NOT NULL AND (
-                                            {entityName.ToSnakeCase()}.{config.OwnerColumn} = @callerAccountId
-                                            OR {memberCheck}
-                                            OR {administratorCheck}
-                                        ))
-                    """;
+            if (resolvedScopes.All(x => string.IsNullOrWhiteSpace(x.Predicate)))
+            {
+                return string.Empty;
+            }
+
+            var entityTable = @class.QuerySqlTableName();
+            List<string> clauses = [];
+
+            foreach (var (scopeClass, scopePredicate) in resolvedScopes)
+            {
+                var scopeTable = scopeClass.QuerySqlTableName();
+
+                if (string.IsNullOrWhiteSpace(scopePredicate))
+                {
+                    clauses.Add($"EXISTS (SELECT 1 FROM forge.{scopeTable} AS {scopeTable} WHERE {scopeTable}.id = {entityTable}.{config.OwnerColumn})");
+                }
+                else
+                {
+                    var indentedPredicate = IndentPredicateLines(scopePredicate, 24);
+                    clauses.Add($"EXISTS (SELECT 1 FROM forge.{scopeTable} AS {scopeTable} INNER JOIN forge.thing AS thing ON thing.id = {scopeTable}.id WHERE {scopeTable}.id = {entityTable}.{config.OwnerColumn} AND (\r\n{indentedPredicate}\r\n                    ))");
+                }
+            }
+
+            return "                    " + string.Join("\r\n                    OR ", clauses);
         }
 
         /// <summary>
@@ -173,6 +194,59 @@ namespace Mycelium.Forge.Generator.HandleBarHelpers.BehaviorTypeHelpers
                 : "null";
 
             return (personalArg, platformArg);
+        }
+
+        /// <summary>
+        /// Resolves the target concrete scope entity classes for the configured scope entity name.
+        /// </summary>
+        /// <param name="class">The scope item UML <see cref="IClass" /> used to locate the root model package.</param>
+        /// <param name="scopeEntityName">The configured scope entity name.</param>
+        /// <returns>The list of concrete scope <see cref="IClass" /> definitions.</returns>
+        private static IReadOnlyList<IClass> ResolveTargetScopeClasses(IClass @class, string scopeEntityName)
+        {
+            if (@class.QueryRootPackage() == null)
+            {
+                throw new InvalidOperationException($"Class '{@class.Name}' has no root package.");
+            }
+
+            var scopeClass = @class.QueryClassByName(scopeEntityName) ?? throw new InvalidOperationException($"Scope entity class '{scopeEntityName}' referenced by '{@class.Name}' was not found in the model.");
+
+            if (!scopeClass.IsAbstract)
+            {
+                return [scopeClass];
+            }
+
+            var concreteSubclasses = scopeClass.QueryConcreteSubclasses();
+
+            if (concreteSubclasses.Count == 0)
+            {
+                throw new InvalidOperationException($"Abstract scope entity class '{scopeEntityName}' referenced by '{@class.Name}' has no concrete subclasses.");
+            }
+
+            return concreteSubclasses;
+        }
+
+        /// <summary>
+        /// Normalizes and re-indents a multi-line SQL predicate to the specified number of leading spaces while preserving
+        /// relative indentation.
+        /// </summary>
+        /// <param name="predicate">The SQL predicate text to indent.</param>
+        /// <param name="targetSpaces">The target number of leading spaces for the least-indented non-empty line.</param>
+        /// <returns>The re-indented SQL predicate joined with CRLF line endings.</returns>
+        private static string IndentPredicateLines(string predicate, int targetSpaces)
+        {
+            var lines = predicate.NormalizeLineEndings().Split("\r\n");
+
+            var minIndent = lines
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .Select(line => line.Length - line.TrimStart(' ').Length)
+                .DefaultIfEmpty(0)
+                .Min();
+
+            var indent = new string(' ', targetSpaces);
+            var reindented = lines.Select(line => string.IsNullOrWhiteSpace(line) ? string.Empty : indent + line[minIndent..]);
+
+            return string.Join("\r\n", reindented);
         }
     }
 }

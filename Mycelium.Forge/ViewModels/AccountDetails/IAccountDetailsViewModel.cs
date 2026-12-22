@@ -23,6 +23,11 @@ namespace Mycelium.Forge.ViewModels.AccountDetails
         IAccount Account { get; set; }
 
         /// <summary>
+        /// Gets or sets the formatted primary address (locality and country) of the account.
+        /// </summary>
+        string FormattedAddress { get; set; }
+
+        /// <summary>
         /// Gets or sets the collection of package rows published by the account.
         /// </summary>
         IReadOnlyList<PackageRowViewModel> Packages { get; set; }

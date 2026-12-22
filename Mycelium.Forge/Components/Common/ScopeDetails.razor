@@ -49,11 +49,22 @@
                     }
                 </div>
 
-                @if (this.HasSubtitle)
+                @if (this.HasAddress)
                 {
-                    <p class="text-base leading-normal text-muted-foreground truncate w-full">
-                        @(this.GetSubtitle())
+                    <p id="scope-details-address" class="text-sm leading-xs text-muted-foreground truncate w-full">
+                        @(this.Address)
                     </p>
+                }
+
+                @if (this.HasWebsite)
+                {
+                    <a id="scope-details-website"
+                       href="@(this.Scope.Website)"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="text-sm leading-xs text-primary hover:underline truncate max-w-full">
+                        @(this.Scope.Website)
+                    </a>
                 }
 
                 <p class="text-xs leading-2xs text-muted-foreground truncate w-full">

@@ -68,7 +68,7 @@ namespace Mycelium.Forge.ViewModels.Rows
         public string Version { get; private init; } = string.Empty;
 
         /// <summary>
-        /// Gets the format name (e.g. 'SysML v2', 'Cdp4Comet', 'Capella').
+        /// Gets the format name (e.g. 'SysML v2', 'ECSS-E-TM-10-25 Annex C', 'Capella').
         /// </summary>
         public string Format { get; private init; } = string.Empty;
 

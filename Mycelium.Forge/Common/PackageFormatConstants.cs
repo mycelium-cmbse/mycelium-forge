@@ -20,9 +20,9 @@ namespace Mycelium.Forge.Common
         public const string SysMlV2 = "SysML v2";
 
         /// <summary>
-        /// Constant representing the CDP4-COMET format name.
+        /// Constant representing the ECSS-E-TM-10-25 Annex C format name.
         /// </summary>
-        public const string Cdp4Comet = "Cdp4Comet";
+        public const string EcssETm1025AnnexC = "ECSS-E-TM-10-25 Annex C";
 
         /// <summary>
         /// Constant representing the Capella format name.

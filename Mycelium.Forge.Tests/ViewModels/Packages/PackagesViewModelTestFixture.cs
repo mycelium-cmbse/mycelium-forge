@@ -9,6 +9,9 @@
 
 namespace Mycelium.Forge.Tests.ViewModels.Packages
 {
+    using System.Linq;
+
+    using Mycelium.Forge.Common;
     using Mycelium.Forge.Enums;
     using Mycelium.Forge.Models.Package;
     using Mycelium.Forge.ViewModels.Packages;
@@ -81,6 +84,42 @@ namespace Mycelium.Forge.Tests.ViewModels.Packages
             this.viewModel.Search();
 
             Assert.That(this.viewModel.PackageResults, Is.Not.Null);
+
+            // Metamodel facet filtering: ECSS-E-TM-10-25 Annex C
+            this.viewModel.Facets.ForEach(facet => facet.IsChecked = false);
+            var ecssMetamodelFacet = this.viewModel.Facets.Find(facet => facet.Property == "Metamodel" && facet.Label == PackageFormatConstants.EcssETm1025AnnexC);
+            Assert.That(ecssMetamodelFacet, Is.Not.Null);
+            ecssMetamodelFacet!.IsChecked = true;
+            this.viewModel.Search();
+            var ecssResults = this.viewModel.PackageResults;
+
+            // Metamodel facet filtering: Capella
+            this.viewModel.Facets.ForEach(facet => facet.IsChecked = false);
+            var capellaMetamodelFacet = this.viewModel.Facets.Find(facet => facet.Property == "Metamodel" && facet.Label == PackageFormatConstants.Capella);
+            Assert.That(capellaMetamodelFacet, Is.Not.Null);
+            capellaMetamodelFacet!.IsChecked = true;
+            this.viewModel.Search();
+            var capellaResults = this.viewModel.PackageResults;
+
+            // Metamodel facet filtering: SysML v2 (2025-02)
+            this.viewModel.Facets.ForEach(facet => facet.IsChecked = false);
+            var sysmlMetamodelFacet = this.viewModel.Facets.Find(facet => facet.Property == "Metamodel" && facet.Label == "SysML v2 (2025-02)");
+            Assert.That(sysmlMetamodelFacet, Is.Not.Null);
+            sysmlMetamodelFacet!.IsChecked = true;
+            this.viewModel.Search();
+            var sysmlResults = this.viewModel.PackageResults;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ecssResults, Has.Count.EqualTo(1));
+                Assert.That(ecssResults[0].Name, Is.EqualTo("CDP4-COMET-Core"));
+                Assert.That(ecssResults[0].Format, Is.EqualTo(PackageFormatConstants.EcssETm1025AnnexC));
+                Assert.That(capellaResults, Has.Count.EqualTo(1));
+                Assert.That(capellaResults[0].Name, Is.EqualTo("Capella-System-Template"));
+                Assert.That(capellaResults[0].Format, Is.EqualTo(PackageFormatConstants.Capella));
+                Assert.That(sysmlResults, Has.Count.EqualTo(2));
+                Assert.That(sysmlResults, Has.All.Property(nameof(PackageModel.Format)).EqualTo(PackageFormatConstants.SysMlV2));
+            }
         }
 
         [Test]
@@ -88,10 +127,16 @@ namespace Mycelium.Forge.Tests.ViewModels.Packages
         {
             this.viewModel.InitializeViewModel(string.Empty, PackageSortOption.Relevance, false);
 
+            var metamodelLabels = this.viewModel.Facets
+                .Where(facet => facet.Property == "Metamodel")
+                .Select(facet => facet.Label)
+                .ToList();
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(this.viewModel.Facets, Has.Count.GreaterThan(0));
                 Assert.That(this.viewModel.PackageResults, Has.Count.GreaterThan(0));
+                Assert.That(metamodelLabels, Is.EquivalentTo(["SysML v2 (2025-02)", PackageFormatConstants.Capella, PackageFormatConstants.EcssETm1025AnnexC]));
             }
         }
 
